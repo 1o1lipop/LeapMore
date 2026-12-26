@@ -163,7 +163,12 @@ try {
   assert.deepEqual(await b.run('[document.querySelectorAll("dialog[open]").length, document.querySelectorAll("dialog[open] .grabber").length]'), [1, 1]);
   await click('取消');
   await until(`!!document.querySelector('.control-menu .sentry-slider[aria-valuenow="0"]')`);
-  await b.click('.control-menu [aria-label=中控手机遥控器]');
+  assert.equal(await b.run("!!document.querySelector('.control-menu [aria-label=中控手机遥控器]')"), false);
+  await b.click('.control-menu [aria-label=关闭]');
+  await route('mine', 'a[href="#/mine/appearance"]');
+  await click('演示情景');
+  await b.click('.demo-settings-sheet [aria-label=中控手机遥控器]');
+  await until('!!document.querySelector(".handset-sheet .handset-playback")');
   await click('下一首');
   await click('播放');
   await click('更多控制');
@@ -171,7 +176,8 @@ try {
   await b.click('.handset-sheet .sheet-back');
   await until('document.querySelector(".handset-playback")?.textContent.includes("暂停")');
   await b.click('.handset-sheet .sheet-back');
-  await b.click('.control-menu [aria-label=关闭]');
+  await until('!!document.querySelector(".demo-settings-sheet")');
+  await b.click('.demo-settings-sheet [aria-label=关闭]');
   await route('charging', '.charging-status');
   const limit = '.charge-options [aria-label=充电上限]';
   const health = '.charge-options [role=switch][aria-label=健康充电]';
@@ -431,7 +437,9 @@ try {
     const map = rect('.widget-map'), area = rect('.widget-overview'), pin = rect('.widget-map .map-pin');
     return Math.abs(map.width - area.width) < 1 && Math.abs(map.height - area.height) < 1 &&
       pin.left > rect('.widget-readings').right && pin.top >= rect('.widget-main').bottom &&
-      rect('.widget-telemetry').top >= rect('.widget-stat').bottom;
+      rect('.widget-telemetry').left >= rect('.widget-stat').right &&
+      rect('.widget-charge-state').top >= rect('.widget-energy').bottom &&
+      rect('.widget-telemetry').bottom <= pin.top;
   })()`));
   assert.equal(await b.run('document.querySelector(".widget-desktop").dataset.columns'), '4');
   assert.equal(await b.run('!!document.querySelector(".widget-columns")'), false);

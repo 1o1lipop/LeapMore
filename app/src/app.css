@@ -199,7 +199,7 @@ html.widget-control-window, .widget-control-window body, .widget-control-window 
 .app-toast { z-index: 50; bottom: calc(76px + var(--safe-bottom)); }
 .app-screen :where(input:not([type=range],[type=checkbox],[type=color],[type=file]), select, textarea) { font-size: 16px; }
 .app-dialog :where(input:not([type=range],[type=checkbox],[type=color],[type=file]), select, textarea) { font-size: 16px; }
-.home-mini-map .amap-view { border-radius: 0; }
+.home-mini-map, .home-mini-map .amap-preview { border-radius: inherit; overflow: hidden; }
 .vehicle-surfaces { position: relative; }
 .vehicle-surfaces[data-view='appearance'] { height: 100%; }
 .vehicle-scene { position: absolute; z-index: 2; }
@@ -689,11 +689,6 @@ html[data-theme="dark"] { color-scheme: dark; }
 .bluetooth-key-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
 .bluetooth-key-setting + .bluetooth-key-setting { border-top: 1px solid var(--line); }
 .bluetooth-key-setting input { flex: none; width: 19px; height: 19px; margin: 0; accent-color: var(--icon-outline); }
-.proximity-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.proximity-controls button { display: grid; justify-items: center; gap: 8px; padding: 14px 2px; border: 0; border-radius: var(--r-sm); background: var(--card-2); color: var(--text2); font: inherit; font-size: 12px; }
-.vehicle-controls .proximity-controls [aria-disabled=true] { color: var(--text2); opacity: .7; }
-.vehicle-controls .proximity-controls [aria-disabled=true] svg { color: inherit; }
-.proximity-controls button[aria-disabled=false] { color: var(--icon-outline); cursor: pointer; }
 .prepare-card .more { gap: 3px; min-height: 32px; }
 .prepare-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr)); gap: 8px; }
 .prepare-options button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 8px 5px; border: 0; border-radius: var(--r-xs); background: rgba(var(--accent-rgb), .1); color: var(--icon-outline); font: inherit; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
@@ -1067,6 +1062,6 @@ html[data-theme="dark"] .cabin-stage::before { opacity: .9; }
 .scene-picker button { display: grid; justify-items: center; gap: 5px; padding: 3px 3px 6px; border: 1.5px solid transparent; border-radius: 13px; color: var(--text); background: var(--card-2); font-size: 13px; }
 .scene-picker button[aria-pressed=true] { border-color: var(--accent); background: rgba(var(--accent-rgb),.07); color: var(--accent); font-weight: 600; }
 .scene-picker [data-sky] { width: 100%; aspect-ratio: 2.25; border-radius: 9px; background-size: 120% 202%; background-position: center top; }
-.scene-picker [data-sky=day] { background: linear-gradient(#b0cee9,#eef3f9); }
-.scene-picker [data-sky=night] { background: radial-gradient(circle at 73% 28%, #fbf9de 5%,transparent 6%),linear-gradient(#0b1424,#334967); }
-.scene-picker [data-sky=auto] { background: linear-gradient(120deg,#c6daef 48%,#26384e 49%); }
+:is(.scene-picker,.scene-heading) [data-sky=day] { background: linear-gradient(#b0cee9,#eef3f9); }
+:is(.scene-picker,.scene-heading) [data-sky=night] { background: radial-gradient(circle at 73% 28%, #fbf9de 5%,transparent 6%),linear-gradient(#0b1424,#334967); }
+:is(.scene-picker,.scene-heading) [data-sky=auto] { background: linear-gradient(120deg,#c6daef 48%,#26384e 49%); }

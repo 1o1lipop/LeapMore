@@ -19,6 +19,11 @@ final class PhoneFixture {
 
     static JSONObject dispatch(JSONObject row) throws Exception {
         String method = row.getString("phone");
+        if (method.equals("simulateLostRecord")) {
+            check(saved != null);
+            saved = null;
+            return new JSONObject().put("empty", true);
+        }
         if (method.equals("registration")) {
             if (signing == null) {
                 var ec = KeyPairGenerator.getInstance("EC");
@@ -104,6 +109,10 @@ final class PhoneFixture {
         check(lease.active(pair,phone,now) && !lease.active(pair,phone,deadline));
         saved = PairedKeyGrant.Lease.decode(new JSONObject(lease.encode().toString()));
         check(lease.equals(saved));
+        if (pair.shareUntil() == 0) {
+            check(saved.validUntil() == PairedKeyGrant.NO_EXPIRY);
+            check(saved.active(pair,phone,now + 30L*86_400_000L));
+        }
         // A consumed reply cannot be used twice or with a different account.
         try { envelope.open(sealed); throw new AssertionError(); }
         catch (java.security.GeneralSecurityException expected) { }

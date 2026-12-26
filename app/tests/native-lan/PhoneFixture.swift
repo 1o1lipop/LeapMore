@@ -9,6 +9,11 @@ enum PhoneFixture {
 
     static func handle(_ input: Object) throws -> Object {
         let method = input["phone"] as! String
+        if method == "simulateLostRecord" {
+            precondition(saved != nil)
+            saved = nil
+            return ["empty": true]
+        }
         if method == "registration" {
             let config: Object = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
             signing = try PairedVehicleSigner(SecKeyCreateRandomKey(config as CFDictionary, nil)!)
@@ -63,6 +68,10 @@ enum PhoneFixture {
             let lease = saved!
             let status = try call(.status)
             precondition(lease.allowed(by: status) && !lease.due(status, at: now))
+            if pair.shareUntil == 0 {
+                precondition(lease.validUntil == PhoneApproval.noExpiry)
+                precondition(lease.active(pair, phone: signing.installation, at: now + 30 * 86_400_000))
+            }
             var denied = status
             denied["continuation"] = "unsupported"
             precondition(!lease.allowed(by: denied))
@@ -142,7 +151,18 @@ enum PhoneFixture {
                 simulated["activation"] = hint
                 precondition((try? enrollment(simulated, nil)) == nil)
             }
-            precondition(initial.modernCar == pair.modernCar && initial.minor == (pair.modernCar ? 9 : 8))
+            // A new iOS installation cannot infer 1.8 from a missing advertisement.
+            // A real 1.8 hint still wins and continuing a working key keeps its saved profile.
+            precondition(initial.modernCar == pair.modernCar && initial.minor == 9)
+            precondition(initial.negotiatedMinor(advertised: 8) == 8)
+            hint.removeValue(forKey: "address")
+            hint["protocolMinor"] = 8
+            hint["calibration"] = "56;2.00;08;16"
+            simulated["activation"] = hint
+            let older = try enrollment(simulated, nil)
+            precondition(older.minor == 8 && older.negotiatedMinor(advertised: 9) == 8)
+            precondition(older.approval == lease && older.material.calibration == "56;2.00;08;16")
+            precondition(older.status["calibration"] == nil && older.status["reconnectTicket"] == nil)
             precondition(initial.pending == true && initial.peripheral == nil && initial.visibleAccount == scope)
             precondition(initial.status["accountId"] as? String == scope && initial.approval == lease)
         } else {

@@ -33,7 +33,7 @@ license = gm_group.files.find { |file| file.path == 'GmSSL-LICENSE.txt' } || gm_
 main.resources_build_phase.add_file_reference(license, true)
 
 shared_widget_sources = %w[VehicleActionIntent.swift LeapWidgetStorage.swift WidgetSnapshot.swift QuickVehicleIntent.swift DirectQuickRuntime.swift BackendTransport.swift]
-(%w[LeapPlugins.swift LeapLanPlugin.swift LeapMapPlugin.swift LeapGlassNavigationPlugin.swift LeapCheckInPlugin.swift LeapTripPlugin.swift TripRecorder.swift RecordingCadence.swift TripRecordingStore.swift VehicleShortcuts.swift RecordingShortcuts.swift LauncherShortcuts.swift VehicleKeyGrant.swift VehicleKeyProtocol.swift VehicleKeyDiagnostics.swift VehicleKeyTransport.swift VehicleBluetoothPlugin.swift PairedVehicleGrant.swift PairedVehicleEnvelope.swift PairedVehicleDevice.swift] + shared_widget_sources).each do |name|
+(%w[LeapPlugins.swift WidgetPreview.swift ReleasePackage.swift LeapLanPlugin.swift LeapMapPlugin.swift LeapGlassNavigationPlugin.swift LeapCheckInPlugin.swift LeapTripPlugin.swift TripRecorder.swift RecordingCadence.swift TripRecordingStore.swift VehicleShortcuts.swift RecordingShortcuts.swift LauncherShortcuts.swift VehicleKeyGrant.swift VehicleKeyProtocol.swift VehicleKeyDiagnostics.swift VehicleKeyTransport.swift VehicleBluetoothPlugin.swift PairedVehicleGrant.swift PairedVehicleEnvelope.swift PairedVehicleDevice.swift] + shared_widget_sources).each do |name|
   FileUtils.cp(File.join(native, name), File.join(project_root, 'App'))
   add_source(app_group, main, name)
 end
@@ -82,10 +82,9 @@ end
 info['NSLocalNetworkUsageDescription'] = '读取你在本地网络中配置的 Home Assistant 车况和记录。'
 info['NSFaceIDUsageDescription'] = '验证身份以使用本机保存的车辆操作密码。'
 info['NSBluetoothAlwaysUsageDescription'] = '连接你已授权的零跑车辆，以便按你选择的方式自动解锁或闭锁。'
-info.delete('NSLocationWhenInUseUsageDescription')
-info.delete('NSLocationAlwaysAndWhenInUseUsageDescription')
-background_modes = (info['UIBackgroundModes'] || []) - ['location']
-info['UIBackgroundModes'] = background_modes | ['processing', 'bluetooth-central']
+info['NSLocationWhenInUseUsageDescription'] = '开启自动解锁或闭锁后，可用位置变化辅助恢复蓝牙连接。拒绝定位不影响前台使用钥匙。'
+info['NSLocationAlwaysAndWhenInUseUsageDescription'] = '允许始终定位后，位置发生较大变化时，系统可在后台唤醒 LeapMore 尝试恢复蓝牙钥匙连接。此功能不保存或上传位置。'
+info['UIBackgroundModes'] = (info['UIBackgroundModes'] || []) | ['processing', 'bluetooth-central', 'location']
 info['BGTaskSchedulerPermittedIdentifiers'] = (info['BGTaskSchedulerPermittedIdentifiers'] || []) | ['$(PRODUCT_BUNDLE_IDENTIFIER).trip.manual', '$(PRODUCT_BUNDLE_IDENTIFIER).trip.*']
 ats = { 'NSAllowsLocalNetworking' => true }
 host = ENV['LEAPMORE_IOS_HA_HTTP_HOST']
@@ -100,7 +99,7 @@ Xcodeproj::Plist.write_to_path(groups, File.join(project_root, 'App', 'LeapMore.
 
 widget_folder = File.join(project_root, 'LeapWidget')
 FileUtils.mkdir_p(widget_folder)
-widget_sources = ['LeapWidget.swift', 'QuickVehicleControls.swift'] + shared_widget_sources
+widget_sources = ['LeapWidget.swift', 'LeapWidgetExtension.swift', 'QuickVehicleControls.swift'] + shared_widget_sources
 widget_sources.each { |name| FileUtils.cp(File.join(native, name), widget_folder) }
 Xcodeproj::Plist.write_to_path(groups, File.join(widget_folder, 'LeapWidget.entitlements'))
 Xcodeproj::Plist.write_to_path({
@@ -129,6 +128,9 @@ widget_sources << 'WidgetLayout.swift' # Generated alongside the widget assets.
 widget_sources.each { |name| add_source(widget_group, widget, name) }
 catalog = widget_group.files.find { |file| file.path == 'WidgetAssets.xcassets' } || widget_group.new_file('WidgetAssets.xcassets')
 widget.resources_build_phase.add_file_reference(catalog, true)
+# The app preview uses the extension's actual view, generated layout and catalog.
+%w[LeapWidget.swift WidgetLayout.swift].each { |name| add_source(widget_group, main, name) }
+main.resources_build_phase.add_file_reference(catalog, true)
 [main, widget].each do |target|
   target.build_configurations.each do |config|
     settings = config.build_settings

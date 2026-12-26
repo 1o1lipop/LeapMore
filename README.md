@@ -6,7 +6,7 @@
 
 用手机看车况、远程控车、记录行程和充电。也可以让 Home Assistant（HA）、魔搭或 Docker 后端负责记录，再把数据同步到手机。LeapMore 可以免费下载和使用，项目代码按 [GNU GPL v3.0](LICENSE)（GPL-3.0-only）发布。
 
-[查看 LeapMore 0.2.1 更新说明](docs/releases/v0.2.1.md)
+[查看 LeapMore 0.2.2 更新说明](docs/releases/v0.2.2.md)
 
 ## 魔搭免上传部署
 
@@ -25,7 +25,7 @@
 
 ## 个人后端（试用）
 
-LeapMore **0.2.1** 可继续连接 LeapToHA 0.4.0。使用 100.x 等自定义 IPv4 网段进行 HA 局域网 HTTP 加密配对时，请同时升级至 [LeapToHA 0.4.1](https://github.com/MiRaToo/ha-leapmotor-cn/releases)。自管 Docker 已经启动时，按[网页短信登录步骤](docs/backend-migration.md#自管-docker-怎么用短信登录)操作。零跑验证码填在管理页，LeapMore 只填后端地址和配对码。
+LeapMore **0.2.2** 可继续连接 LeapToHA 0.4.0。使用 100.x 等自定义 IPv4 网段进行 HA 局域网 HTTP 加密配对时，请同时升级至 [LeapToHA 0.4.2](https://github.com/MiRaToo/ha-leapmotor-cn/releases)。自管 Docker 已经启动时，按[网页短信登录步骤](docs/backend-migration.md#自管-docker-怎么用短信登录)操作。零跑验证码填在管理页，LeapMore 只填后端地址和配对码。
 
 [登录与记录迁移说明](docs/backend-migration.md)介绍三种用法。手机可继续直接登录，也可在直连基础上只同步记录，或配对已登录子账号的 LeapToHA、魔搭或 Docker 个人服务。旧版 HA 同步入口保留。
 
@@ -80,6 +80,11 @@ LeapMore **0.2.1** 可继续连接 LeapToHA 0.4.0。使用 100.x 等自定义 IP
 遇到网络或车况异常，可从登录页或「我的 → 故障诊断与导出」检测连接。登录并选车后，还可以检查车辆列表、车况和 3D 车模，查看动力类型与续航的判定依据。蓝牙连接失败后可查看手机端的扫描、连接、认证和设置确认记录。已配对的 HA、Docker 或魔搭服务还可提供后台采样、刷新和授权耗时，按当前设备权限合并导出 TXT 或 CSV。[查看诊断方法](docs/backend-bluetooth.md#导出手机和后端诊断)。
 
 LeapMore 与零跑汽车无隶属关系。遇到问题可在 [GitHub Issues](https://github.com/MiRaToo/LeapMore/issues) 提交版本号、设备系统和复现步骤。
+
+## 贡献者与致谢
+
+- [@paulzhaojoy](https://github.com/paulzhaojoy) 分享了 [iOS 蓝牙钥匙实现](https://github.com/paulzhaojoy/leapcontrol-ios-app) 和实车回执，帮助改进蓝牙认证与重连。
+- 感谢[所有代码贡献者](https://github.com/MiRaToo/LeapMore/graphs/contributors)和参与实车测试、反馈问题的车主。
 
 ## 赞赏
 

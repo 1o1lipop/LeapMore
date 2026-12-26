@@ -61,7 +61,8 @@ import { defaultVehicleEnergy } from '../data/vehicleEnergy';
 import { vehicleBatteryPacks } from '../data/batteryPacks';
 import { usePowertrain } from './vehicle/usePowertrain';
 import { applyRecordEnergy } from '../data/recordEnergy';
-import { displayedRange } from '../data/powertrain';
+import { displayTripRange } from '../data/tripRange';
+import { displayedRange, isC10, usableRange } from '../data/powertrain';
 import type { VehicleEnergySettings } from '../data/vehicleEnergy';
 
 export type Mode = 'demo' | 'cloud' | 'ha' | 'backend';
@@ -74,11 +75,16 @@ function sameCloudCredentials(a: LiveVehicles, b: LiveVehicles) {
 }
 type RemovedNotice = { scope: string; label: '行程' | '充电'; restore: () => Promise<void> };
 type Demobar = { scenario: Scenario; updated?: number; driving: boolean; charging: Exclude<ChargeState, 'unknown'> | 'stopped';
-  chargeSoc?: number; chargeUnlocked?: boolean;
+  chargeSoc?: number; chargeUnlocked?: boolean; speedKmh?: number;
   powertrain: Powertrain; account: 'normal' | 'expired' | 'empty'; grants: Record<Grant, boolean>; updateAvailable: boolean };
-const normalDemo: Demobar = { scenario: 'normal', charging: 'unplugged', driving: false, powertrain: 'bev', account: 'normal',
+const normalDemo: Demobar = { scenario: 'normal', charging: 'unplugged', driving: __LEAPMORE_DRIVE_REVIEW__, powertrain: 'bev', account: 'normal',
   grants: allGrants, updateAvailable: false };
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+const sampleVehicles: Vehicle[] = __LEAPMORE_LOCAL_LAFA5__ ? [
+  { id: 'demo-lafa5', vin: 'DEMO••0505', nickname: '我的 Lafa5', model: 'Lafa5', carType: 'B05',
+    year: 2026, declaredPowertrain: 'bev', source: 'fixture', boundOwner: true, seatLayout: 0 },
+  ...demoVehicles,
+] : demoVehicles;
 const subscribeToSystemTheme = (onChange: () => void) => {
   systemTheme.addEventListener('change', onChange);
   return () => systemTheme.removeEventListener('change', onChange);
@@ -113,7 +119,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
   const recordTab = viewingRecords ? (new URLSearchParams(route.search).get('tab') === 'charges' ? 'charges' : 'trips')
     : route.pathname.startsWith('/charges/') ? 'charges' : route.pathname.startsWith('/trips/') ? 'trips' : route.pathname === '/energy' ? 'energy' : null;
   const qc = useQueryClient();
-  const [mode, setMode] = useSetting<Mode | null>('mode', null);
+  const [mode, setMode] = useSetting<Mode | null>('mode', __LEAPMORE_DRIVE_REVIEW__ ? 'demo' : null);
   const [cloud, setCloud] = useState<LiveVehicles | null>(null);
   const [backend, setBackend] = useState<BackendConnection | null>(null);
   const live = mode === 'cloud' || mode === 'backend';
@@ -162,6 +168,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
   // A null entry records an explicit skip without fixing a calculated default.
   const [vehicleEnergySettings, setVehicleEnergySettings] = useSetting<Record<string, VehicleEnergySettings | null>>('vehicleEnergy', {});
   const [favoriteSets, setFavoriteSets] = useSetting<Record<string, Favorite[]>>('favorites.v2', {});
+  const [widgetScale, setWidgetScale] = useSetting('widget.upperScale', 1);
   const [widgetArtSettings, setWidgetArtSettings] = useSetting<Record<string, boolean>>('widget.vehicleArt', {});
   const [paintSets, setPaintSets] = useSetting<Record<string, { hex: string; name: string }>>('paint', {});
   const [tireRanges, setTireRanges] = useSetting<Record<string, { min: number; max: number }>>('tireRanges', {});
@@ -290,7 +297,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
       void rememberBackendVehicles(backend, accessible).catch(() => {});
     }
   }, [mode, cloud, backend, backendClient, backendIssue, cloudVehicles.data, accessible, hasBackendReport]);
-  const vehicles = live ? accessible ?? cloudVehicles.data ?? cloud?.vehicles ?? [] : mode === 'ha' ? [haVehicle] : debug.account === 'empty' ? [] : demoVehicles;
+  const vehicles = live ? accessible ?? cloudVehicles.data ?? cloud?.vehicles ?? [] : mode === 'ha' ? [haVehicle] : debug.account === 'empty' ? [] : sampleVehicles;
   const vehicle = vehicles.find(v => v.id === vehicleId);
   const currentId = vehicle?.id ?? '';
   const sharedBase = vehicle?.shared === true;
@@ -630,7 +637,8 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     const result = await requestVehicleState();
     return result?.isSuccess ? result.data : undefined;
   }
-  const powertrainInfo = usePowertrain(live ? operationScope : '', vehicle, live ? cloudState.data : undefined);
+  const powertrainInfo = usePowertrain(live ? operationScope : '', vehicle, live ? cloudState.data : undefined,
+    !expired && !backendIssue ? backendClient : null, () => void qc.invalidateQueries({ queryKey: vehicleListKey }));
   const batteryType = live && powertrainInfo.reason !== 'no-fuel-range-evidence' ? powertrainInfo.type : undefined;
   const batteryPacks = useMemo(() => vehicleBatteryPacks(vehicle, batteryType), [vehicle, batteryType]);
   function vehicleEnergyScope(car: Vehicle | undefined) {
@@ -650,7 +658,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     dc: { ...baseTariff.dc, efficiency: energySettings.dcEfficiency },
   } : baseTariff, [mode, baseTariff, energySettings]);
   const cloudRecords = useCloudRecords(readCloudHistory ? cloudKey : '', currentId, client, recordCloud, grants.location, cloudState.data, energySettings,
-    cloudState.dataUpdatedAt, supportsManualTrips(), nativeSampling, vehiclePolling.delay(Date.now(), viewing), vehicle?.vin);
+    cloudState.dataUpdatedAt, supportsManualTrips(), nativeSampling, vehiclePolling.delay(Date.now(), viewing), vehicle?.vin, batteryType, isC10(vehicle));
   const historyIssue = useIOSTripHistory(readCloudHistory && booted && manualTrip.binding ? JSON.stringify(manualTrip.binding) : '',
     manualTrip.state?.lastSample, manualTrip.state?.phase, cloudRecords.importFrames);
   const stateExpired = cloudState.error instanceof CloudSessionExpired || cloudVehicles.error instanceof CloudSessionExpired;
@@ -739,8 +747,9 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
   const soc = simulated ? demoSoc : liveState?.soc ?? null;
   const powertrain = simulated ? debug.powertrain : powertrainInfo.type;
   const ranges = liveState?.rangeReadings;
-  const range = displayedRange(powertrain, ranges);
-  const rangeKm = backend ? backendRangeKm(range.km, liveState) : range.km;
+  const range = displayedRange(powertrain, ranges, isC10(vehicle));
+  const reading = backend ? backendRangeKm(range.km, liveState) : range.km;
+  const rangeKm = usableRange(reading, isC10(vehicle) && powertrain === 'bev') ? reading : null;
   const rangeCycle = range.source === 'total' || range.source === 'combined' ? ranges?.cycles?.[range.source] : null;
   const haTemperature = usesHA || mode === 'ha' ? ha.batteryTemperature : null;
   const cloudTemperature = liveState?.batteryMinTempC == null ? null :
@@ -778,7 +787,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     steeringHeat: liveState?.steeringHeat ?? null,
     mirrorHeat: liveState?.mirrorHeat ?? null,
     driving: simulated ? debug.driving : mode === 'ha' && ha.currentReading ? drivingOf(ha.currentReading) : liveState?.isDriving ?? null,
-    speedKmh: simulated ? debug.driving ? 48 : 0 : mode === 'ha' ? numberOf(ha.currentReading?.speed) : liveState?.speedKmh ?? null,
+    speedKmh: simulated ? debug.driving ? debug.speedKmh ?? 48 : 0 : mode === 'ha' ? numberOf(ha.currentReading?.speed) : liveState?.speedKmh ?? null,
     tires: simulated ? demoTires : liveState?.tirePressureKpa ?? [],
     odometer: backend && !grants.mileage ? null : simulated ? 12345 : liveState?.odometer ?? null,
     at: simulated ? undefined : statusTime,
@@ -868,7 +877,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
       (row.endedAt == null || row.endedAt > cutoff) &&
       !removed.has(row.id) && !removed.has(copyId('charge', row)) && !(row.sampledId && removed.has(row.sampledId)) && !aliases?.get(row.id)?.some(id => removed.has(id)));
   }, [removedCharges.data, removedCharges.isLoading, previous]);
-  const records = useMemo(() => {
+  const recorded = useMemo(() => {
     const trips = new Set([...(removedLocal.data ?? []), ...(previous?.legacyRemoved?.trips ?? [])]);
     const cutoff = previous?.cleared ?? 0;
     return {
@@ -885,8 +894,8 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     const controller = new AbortController();
     const known = archived.current?.base === previous ? archived.current.rows : previous;
     const delta = pendingVehicleRows({
-      trips: records.trips.filter(row => row.source !== 'replay'),
-      charges: records.charges.filter(row => row.source !== 'replay'),
+      trips: recorded.trips.filter(row => row.source !== 'replay'),
+      charges: recorded.charges.filter(row => row.source !== 'replay'),
     }, known);
     if (!delta.trips.length && !delta.charges.length) return;
     void storeVehicleRows(verifiedVin, delta, vinLocation, controller.signal).then(() => {
@@ -896,7 +905,11 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
       setWriteIssue('');
     }).catch(() => { if (!controller.signal.aborted) setWriteIssue(verifiedVin); });
     return () => controller.abort();
-  }, [previous, verifiedVin, vinLocation, records]);
+  }, [previous, verifiedVin, vinLocation, recorded]);
+  const c10 = isC10(vehicle);
+  const records = useMemo(() => !batteryType ? recorded : {
+    ...recorded, trips: recorded.trips.map(row => displayTripRange(row, batteryType, c10)),
+  }, [recorded, batteryType, c10]);
   useEffect(() => () => { archived.current = undefined; }, [previous]);
   async function removeFromDevice(kind: 'deleted-trips' | 'deleted-charges', ids: string[]) {
     const queryKey = [kind, recordVehicleScope];
@@ -1039,7 +1052,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     setCloud(next === 'cloud' ? session ?? null : null);
     setCloudExpired(false);
     setMode(next);
-    const nextVehicles = next === 'cloud' ? session?.vehicles ?? [] : next === 'ha' ? [haVehicle] : demoVehicles;
+    const nextVehicles = next === 'cloud' ? session?.vehicles ?? [] : next === 'ha' ? [haVehicle] : sampleVehicles;
     if (!nextVehicles.some(v => v.id === vehicleId)) setVehicleId(next === 'ha' ? haVehicle.id : '');
     if (next === 'ha') setSource('ha');
     else if (next === 'demo') setDebug(normalDemo);
@@ -1057,7 +1070,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
           backendClient && result.data?.freshness === 'offline' ? '后端未能读取最新车况，显示上次数据' :
           backendClient && !reported ? '已查询，车辆上报时间未知' :
           reported === vehicleReport ? (backendClient ? '后端已查询，车辆暂无新上报' : '已查询，车辆暂无新上报') :
-          backendClient && backendStateDelayed(result.data) ? '车辆上报延迟，显示上次车况' : '车况已更新');
+          backendClient && backendStateDelayed(result.data) ? '已读取车况' : '车况已更新');
       }
       return;
     }
@@ -1170,6 +1183,9 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
       },
     },
     activateBackend, restoreBackend, vehicle: cabinVehicle, cabin, cabinReport, vehicles, vehicleId, setVehicleId, name, source, selectRecordSource, usesPhone, usesHA, phoneRecordingAvailable, theme, setTheme, themeAccent, setThemeAccent,
+    // Only a fresh vehicle report may drive the model. Never use a command echo or the offline snapshot.
+    modelReport: live && !expired && scenario === 'normal' && cloudState.data?.vehicleId === currentId &&
+      cloudState.data.freshness === 'fresh' ? cloudState.data : undefined,
     profileScope, autoCheckIn, readVehicleReport, localVehicleName, accountMaskedPhone: cloud?.account.maskedPhone,
     colorScheme, systemColorScheme: preferredTheme, tariff, baseTariff, setTariff,
     batteryPacks, energySettings, powertrainInfo, rangeSource: range.source, rangeReadings: ranges,
@@ -1211,6 +1227,8 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     },
     controlStateReady: cloudState.isSuccess,
     tireRange, setTireRange: (range: typeof tireRange) => setTireRanges(all => ({ ...all, [tireRangeKey]: range })),
+    widgetScale: Number.isFinite(widgetScale) ? Math.min(1.15, Math.max(.85, widgetScale)) : 1,
+    setWidgetScale,
     showWidgetArt: widgetArtSettings[favoriteKey] !== false,
     setShowWidgetArt: (show: boolean) => {
       if (favoriteKey) setWidgetArtSettings(all => ({ ...all, [favoriteKey]: show }));
@@ -1242,16 +1260,17 @@ function useNavigationState(model: Model) {
   const control = model.canSee('control'), mileage = model.canSee('mileage'), location = model.canSee('location');
   const server = model.backendInfo?.kind === 'server';
   const simulateUpdate = model.demo && model.debug.updateAvailable;
+  const recentRecords = model.recordPeriod === 'recent';
   const haUrl = model.ha.config?.url, haVin = model.ha.vin;
   const haExpired = !model.recordsViaBackend && model.ha.connected && model.ha.expired &&
     (mode === 'ha' || mode === 'cloud' && model.usesHA);
   return useMemo(() => ({
     mode, booted, resumeIssue, retryHandoff, expired, vehicleId, cloudKey, profileScope, colorScheme,
     theme, themeAccent, tripScope, source, recordVehicleScope, setToast, vehicleRefresh,
-    activeId, media, control, mileage, location, server, simulateUpdate, haUrl, haVin, haExpired,
+    activeId, media, control, mileage, location, server, simulateUpdate, haUrl, haVin, haExpired, recentRecords,
   }), [mode, booted, resumeIssue, retryHandoff, expired, vehicleId, cloudKey, profileScope, colorScheme,
     theme, themeAccent, tripScope, source, recordVehicleScope, setToast, vehicleRefresh,
-    activeId, media, control, mileage, location, server, simulateUpdate, haUrl, haVin, haExpired]);
+    activeId, media, control, mileage, location, server, simulateUpdate, haUrl, haVin, haExpired, recentRecords]);
 }
 
 const NavigationContext = createContext<ReturnType<typeof useNavigationState> | null>(null);

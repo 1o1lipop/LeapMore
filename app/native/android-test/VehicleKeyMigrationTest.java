@@ -18,10 +18,16 @@ public class VehicleKeyMigrationTest {
                 var legacy = original.encode();
                 legacy.remove("paused");
                 var direct = Credential.decode(legacy);
-                assertEquals(pending || unlock || lock, direct.waitForVehicle());
+                // Manual-only users still wait for the vehicle. Automatic locking is a separate setting.
+                assertTrue(direct.waitForVehicle());
+                assertEquals(!pending && (unlock || lock), direct.restoreOnRestart());
+                assertFalse(direct.authenticated(zone, false, null).restoreOnRestart());
+                assertEquals(unlock, direct.autoUnlock());
+                assertEquals(lock, direct.autoLock());
                 var restored = Credential.decode(direct.pause().encode());
                 assertEquals(original.pause(), restored);
                 assertFalse(restored.waitForVehicle());
+                assertFalse(restored.restoreOnRestart());
                 assertFalse(restored.withMinor(8).withZone(Zone.NEAR).confirmed(Zone.NEAR).waitForVehicle());
                 assertTrue(restored.status().getBoolean("paused"));
                 for (String field : new String[] {"enabled", "pending", "zonePending"})

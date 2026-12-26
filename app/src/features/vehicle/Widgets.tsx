@@ -8,6 +8,7 @@ import { Row, Section, Seg, Sheet, Switch, asset, clock, hasLocalCarAssets, stam
 import { Icon } from '../../ui/Icon';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
+import { NativeWidgetPreview, WidgetScale } from './NativeWidgetPreview';
 import { widgetBridge } from '../../platform/widgets';
 import type { WidgetControlRequest } from '../../platform/widgets';
 import { hasSurfacePin, removeSurfacePin, saveSurfacePin, surfacePinQueryKey, validOperationPin } from '../../platform/operationAuth';
@@ -15,7 +16,6 @@ import type { ControlSurface } from '../../platform/operationAuth';
 import { RemoteCommandError } from '../../data/cloud/remote';
 import { vehicleCredentialsRejected } from '../../data/cloud/LiveClient';
 import { SentryIndicator } from './Sentry';
-import { useOpenChildPage } from '../../ui/pageNavigation';
 import { SettingsPage } from '../settings/SettingsPage';
 import { DemoRoads } from './DemoRoads';
 import { AmapView, homeMapAnchor } from './AmapView';
@@ -78,10 +78,8 @@ function useSurfacePin(surface: ControlSurface, scope: string) {
   return useQuery({ queryKey: surfacePinQueryKey(surface, scope), queryFn: () => hasSurfacePin(surface, scope), enabled: !!scope });
 }
 
-export function PublishWidget() {
-  const { current, range, state, model, commands, controls, rangeLabel, power, details } = useWidgetData();
-  const pin = useSurfacePin('widget', widgetDirectScope(model));
-  const direct = !!model.vehicle?.vin && !!widgetDirectScope(model) && pin.data === true;
+function useWidgetSummary(data: ReturnType<typeof useWidgetData>, direct: boolean, previewMap = false) {
+  const { current, range, state, model, commands, controls, rangeLabel, power, details } = data;
   const location = current.location;
   const point = model.booted && model.vehicle && !model.expired && !model.simulated && model.canSee('location')
     && location && location.coordinate !== 'unknown' && ['android', 'ios'].includes(Capacitor.getPlatform())
@@ -90,15 +88,16 @@ export function PublishWidget() {
     queryKey: ['large-widget-installed'], queryFn: widgetBridge.hasLargeWidget, enabled: !!point,
     refetchInterval: 60000, refetchOnWindowFocus: 'always', retry: false,
   });
-  const { appleMaps, ready: mapReady } = useAmapKey(!!point && !!installed);
+  const { appleMaps, ready: mapReady } = useAmapKey(!!point && (!!installed || previewMap));
   const lat = Number(point?.lat.toFixed(4)), lon = Number(point?.lon.toFixed(4));
-  const canMap = !!point && !!installed && mapReady && Number.isFinite(lat) && Number.isFinite(lon);
+  const canMap = !!point && (!!installed || previewMap) && mapReady && Number.isFinite(lat) && Number.isFinite(lon);
   const { data: mapImage } = useQuery({
     queryKey: ['widget-map', widgetVehicle(model), lat, lon, appleMaps, model.colorScheme],
     queryFn: () => widgetMapSnapshot(lat, lon, appleMaps, model.colorScheme === 'dark'),
     enabled: canMap, staleTime: 600000, gcTime: 0, retry: 1,
   });
-  const summary = model.vehicle && !model.expired ? {
+  return model.vehicle && !model.expired ? {
+    upperScale: model.widgetScale,
     vehicle: widgetVehicle(model),
     vehicleName: model.name.trim() || '我的车辆',
     ...details,
@@ -126,6 +125,14 @@ export function PublishWidget() {
     simulated: model.simulated, canLock: controls[0].enabled, canControl: controls[1].enabled,
     canTrunk: controls[2].enabled, canFind: controls[3].enabled,
   } : null;
+}
+
+export function PublishWidget() {
+  const data = useWidgetData();
+  const { current, model, commands } = data;
+  const pin = useSurfacePin('widget', widgetDirectScope(model));
+  const direct = !!model.vehicle?.vin && !!widgetDirectScope(model) && pin.data === true;
+  const summary = useWidgetSummary(data, direct);
   const serialized = JSON.stringify(summary);
   // Keep the VIN out of the shared display cache. The iOS bridge stores only a digest.
   const cacheScope = Capacitor.getPlatform() === 'ios' && model.live && summary && model.operationScope
@@ -394,20 +401,18 @@ export function WidgetPreview() {
   const phone = platform === 'android' || (platform === 'web' && /Android/i.test(navigator.userAgent)) ? 'android' : 'ios';
   const title = platform === 'ios' ? '桌面小组件' : '桌面卡片与快捷方式';
   const [size, setSize] = useState<WidgetSize>('medium');
-  const openChild = useOpenChildPage();
-  const qc = useQueryClient();
-  async function pin() {
-    if (!await widgetBridge.pin(size, size === 'small' ? 2 : width)) return openChild('/widgets/guide');
-    // Recheck placement after the system's confirmation sheet closes.
-    window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['large-widget-installed'] }), 4000);
-  }
   const [width, setWidth] = useState<4 | 5>(4);
   const [params] = useSearchParams();
   const guide = useMatch('/widgets/guide');
-  const { current, range, state, model, commands, controls, rangeLabel, power, details } = useWidgetData();
+  const data = useWidgetData();
+  const { current, range, state, model, commands, controls, rangeLabel, power, details } = data;
+  const native = ['android', 'ios', 'openharmony'].includes(platform);
+  const summary = useWidgetSummary(data, false, native && !guide && size === 'large');
+  const [scale, setScale] = useState(model.widgetScale);
   const sizing = useWidgetSizing(size, width, phone === 'android', !!guide);
   const { lab, setLab, layout, small, large } = sizing;
-  const colors = Object.fromEntries(Object.entries(widgetPalette[lab?.theme ?? model.colorScheme]).map(([role, color]) => ['--widget-' + role, color]));
+  const theme = lab?.theme ?? model.colorScheme;
+  const colors = Object.fromEntries(Object.entries(widgetPalette[theme]).map(([role, color]) => ['--widget-' + role, color]));
   const fromMine = params.get('from') === 'mine';
   const scope = widgetDirectScope(model);
   if (guide) return <SettingsPage title="添加到桌面" back="/widgets" className="widget-guide">
@@ -424,7 +429,7 @@ export function WidgetPreview() {
   const mapHeight = sizing.height - layout.actionHeight - (compact ? 3 : 8);
   const anchor = full ? {
     x: sizing.width < 260 ? .78 : widgetMapAnchor.x,
-    // Center between the bottom of the car row and the top of the location label.
+    // Keep the pin in the open area between the summary and the location label.
     y: .5 + (compact ? 9 : 22) / mapHeight,
   } : model.simulated ? { x: .55, y: .38 } : homeMapAnchor;
   const { vehicleArt, reportTime, tireBars, tireAlert } = details;
@@ -433,16 +438,32 @@ export function WidgetPreview() {
   const gas = sample ? '420 km' : details.fuelRange;
   const dual = !small && reev && !!electric && !!gas;
   const narrow = sizing.width < 260;
-  const distance = (km: string) => <strong className="num">{km.replace(/ km$/, '')}<small> km</small></strong>;
+  const bodyWidth = sizing.width - layout.contentSide * 2;
+  const distance = (km: string) => {
+    const digits = km.replace(/ km$/, '');
+    // Match the native single-line scaling on a narrow 2×2, including four-digit ranges.
+    const rangeWidth = bodyWidth * .57 - 4 - 16; // telemetry, gap and km
+    const fontSize = small ? Math.min(layout.range, Math.max(13, rangeWidth / (.62 * digits.length))) : undefined;
+    return <strong className="num" style={{ fontSize }}>{digits}<small> km</small></strong>;
+  };
+  const car = vehicleArt && <img alt="" className="widget-car" src={asset(vehicleArt === 'c10' ? 'c10-widget.png' : 'b10.png')} />;
   const soc = value(current.soc) + (current.soc === null ? '' : '%');
-  const fuel = sample ? '38%' : value(current.fuel) + (current.fuel === null ? '' : '%');
+  const fuel = sample ? '38%' : value(current.fuel) + (current.fuel == null ? '' : '%');
+  const showFuel = large && reev;
   const available = !model.expired && model.scenario !== 'offline' && model.scenario !== 'stale';
   return <SettingsPage title={title} back={fromMine ? '/mine' : '/home'} className="widget-page">
     <figure className="widget-desktop" data-phone={phone} data-columns={size === 'small' ? 2 : columns}>
       <div className="widget-space" ref={sizing.container}>
+      {native && summary ? <NativeWidgetPreview space={sizing.space}
+        options={{ size, columns: small ? 2 : columns, width: Math.round(sizing.width), height: Math.round(sizing.height),
+          custom: !!lab, fontScale: (lab?.font ?? 100) / 100,
+          summary: { ...summary, vehicle: 'preview', upperScale: scale, colorScheme: theme,
+            ...(sample && { vehicleName: reev ? '增程示例' : '纯电示例', range: total, rangeLabel: caption,
+              electricRange: dual ? electric : undefined, fuelRange: dual ? gas : undefined, fuel: reev ? fuel : '' }) } }}
+        key={JSON.stringify([model.profileScope, model.vehicleId, summary.canLocate, model.canSee('mileage'), size, columns])} /> :
       <div className="widget-frame" style={sizing.frame}>
       <section className={'widget widget-' + size} style={{ ...colors, ...sizing.style } as CSSProperties}
-        data-tier={layout.tier} data-art={vehicleArt} data-tight={layout.tight || undefined} aria-label="桌面预览">
+        data-widget-theme={theme} data-tier={layout.tier} data-art={vehicleArt} data-tight={layout.tight || undefined} aria-label="桌面预览">
         <div className="widget-overview" data-full={full || undefined} data-narrow={narrow || undefined}>
           <header className="widget-head">
             <div className="widget-vehicle"><b>{sample ? reev ? '增程示例' : '纯电示例' : model.name}</b></div>
@@ -453,27 +474,25 @@ export function WidgetPreview() {
                 <time aria-label={'车况上报时间 ' + reportTime}>{reportTime}{layout.tier !== 0 && ' 更新'}</time>}
             </div>
           </header>
-          <div className="widget-main">
-            <div className="widget-range" data-dual={dual || undefined}>
+          <div className="widget-main widget-summary">
+            <div className="widget-range">
               <div className="widget-stat">
-                <span className="sr-only">{caption}</span>
-                {!small && (!reev || dual) && <Icon name="bolt" size={17} />}
-                {distance(dual ? electric : total)}
-                {!small && <b className="widget-energy" aria-label={'电量 ' + soc}>{soc}</b>}
-                {dual && <div className="widget-gas" aria-label={'燃油续航 ' + gas}>
-                  <Icon name="drop" size={16} />{distance(gas)}
-                </div>}
-              </div>
-              <div className="widget-telemetry">
-                {small && <b className="widget-energy" aria-label={'电量 ' + soc}>{soc}</b>}
-                {dual && <span>{caption === '剩余续航' ? '总' : caption} {total}</span>}
-                {!dual && caption !== '剩余续航' && !small && <span>{caption}</span>}
-                {large && reev && <span className="widget-level fuel" aria-label={'油量 ' + fuel}>
-                  <Icon name="fuel" size={12} />{fuel}</span>}
-                <span className="widget-charge-state" data-status={current.charging}>{power || commands.chargeLabel}</span>
+                <span className={dual ? 'sr-only' : undefined}>{caption}</span>
+                {dual && <div className="widget-split">电 {electric.replace(/ km$/, '')} · 油 {gas}</div>}
+                {distance(total)}
               </div>
             </div>
-            {vehicleArt && <img alt="" className="widget-car" src={asset(vehicleArt === 'c10' ? 'c10-widget.png' : 'b10.png')} />}
+            {!small && bodyWidth >= 232 && car}
+            <div className="widget-telemetry" data-fuel={showFuel || undefined}>
+              <b className="widget-energy" aria-label={'电量 ' + soc}>
+                <Icon name="batterybar" size={small ? 16 : 22} />{soc}
+              </b>
+              {showFuel &&
+                <span className="widget-level fuel" aria-label={'油量 ' + fuel}><Icon name="fuel" size={12} />{fuel}</span>}
+              <span className="widget-charge-state" data-status={current.charging}>
+                <Icon name="plug" size={small ? 11 : 13} />{power || commands.chargeLabel}
+              </span>
+            </div>
           </div>
           {large && <div className="widget-details">
             <div className="widget-readings">
@@ -497,7 +516,7 @@ export function WidgetPreview() {
           <button key={c.id} className={'widget-action' + (c.active ? ' on' : '')} disabled data-unavailable={!c.enabled || undefined} aria-label={c.title}>
             <i><Icon name={c.icon} size={layout.icon} /></i><span>{c.label}</span></button>)}</div>
       </section>
-      </div></div>
+      </div>}</div>
       <figcaption>{lab ? sizeCaption(sizing) : 'LeapMore'}</figcaption>
     </figure>
     <div className="widget-picker" role="group" aria-label="卡片尺寸">
@@ -509,12 +528,10 @@ export function WidgetPreview() {
     </div>
     {phone === 'android' && size !== 'small' && <div className="widget-columns">桌面宽度
       <Seg current={width} options={[[4, '4 列'], [5, '5 列']]} choose={setWidth} label="桌面宽度" /></div>}
-    {widgetVehicleArt(model) && <Row list icon="car" title="显示车辆图片" sub="适用于本车所有尺寸的小组件"
+    {native && <WidgetScale scale={scale} change={setScale} save={model.setWidgetScale} />}
+    {widgetVehicleArt(model) && <Row list icon="car" title="显示车辆图片" sub="中号和大号空间充足时显示"
       right={<Switch checked={model.showWidgetArt} label="显示车辆图片" action={() => model.setShowWidgetArt(!model.showWidgetArt)} />} />}
-    {canPreviewSizes && <WidgetSizingPanel showMap={showMap} sizing={sizing} theme={model.colorScheme} reev={current.powertrain === 'reev'} />}
-    {platform === 'android' && <button type="button" className="btn accent widget-pin" onClick={pin}>
-      添加 {size === 'small' ? '2×2' : columns + (large ? '×4' : '×2')} 到桌面
-    </button>}
+    {canPreviewSizes && <WidgetSizingPanel showMap={!native && showMap} sizing={sizing} theme={model.colorScheme} reev={current.powertrain === 'reev'} />}
     {platform === 'ios' && <WidgetSyncStatus />}
     <SurfaceControlSettings key={'widget:' + scope} surface="widget" scope={scope} />
     {platform === 'android' && <ShortcutControlSettings shortcutsTo={'/quick-controls?from=widgets' + (fromMine ? '&entry=mine' : '')} />}

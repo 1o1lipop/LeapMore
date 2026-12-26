@@ -63,8 +63,9 @@ try {
   assert.match(await b.run("document.querySelector('.confirm-sheet .confirm-desc').textContent"), /冬日温暖/);
   await click('取消');
   await route('/home');
-  await match(/世纪公园/);
-  assert.equal(await b.run("document.querySelector('.map-card .map-title').textContent"), '世纪公园');
+  await match(/充电管理/);
+  assert.equal(await b.run("document.querySelector('.home-map-link .home-map-title')?.textContent"), '车辆位置');
+  assert.equal(await b.run("!!document.querySelector('.map-card :is(.map-address,.map-time)')"), false);
   for (const [x, y] of [[.07, .15], [.12, .6], [.5, .51], [.94, .58]]) {
     await b.run(`(() => {
       const card = document.querySelector('.map-card');
@@ -76,7 +77,7 @@ try {
     })()`);
     await match(/车辆位置/);
     await b.click('.appbar [aria-label=返回]');
-    await match(/世纪公园/);
+    await match(/充电管理/);
   }
   await b.click('.map-pills [aria-label="驻车照片"]'); await wait(120);
   assert.equal(await b.run("document.querySelector('dialog[open] h2')?.textContent"), '驻车照片');
@@ -202,18 +203,21 @@ try {
   assert.deepEqual(await b.run('[...document.querySelectorAll(".control-shortcuts small")].map(e => e.textContent)'), ['已上锁','已关闭','已关闭','已关闭']);
   await b.click('.control-menu [aria-label="蓝牙钥匙"]');
   await match(/感应区设置/);
+  assert.ok(await b.run("!!document.querySelector('.control-subpanel .bluetooth-key-card [aria-label=解闭锁方式]')"));
   await b.click('.control-subpanel [aria-label="返回上一级"]');
-  await b.click('.control-menu [aria-label="一键备车"]');
-  await match(/我的旧预设/);
-  await b.click('.control-subpanel [aria-label="返回上一级"]');
+  assert.deepEqual(await b.run("[...document.querySelectorAll('.control-menu .prepare-options button')].map(e => e.textContent)"),
+    ['日常通勤', '我的旧预设', '冬日温暖']);
+  await click('我的旧预设', '.control-menu .prepare-options button');
+  await match(/我的旧预设 · 空调 21℃/);
+  await click('取消');
+  await click('管理预设', '.control-menu button');
+  await match(/管理备车预设/);
+  await b.click('dialog[open] [aria-label="关闭"]');
+  await match(/一键备车/);
   await b.click('.control-menu [aria-label="预约备车"]');
   await match(/添加预约/);
   await b.click('.prep-schedules [aria-label="关闭"]');
-  await b.click('.control-menu [aria-label="中控手机遥控器"]');
-  await match(/模拟车机状态/);
-  await b.click('.handset-sheet [aria-label="返回上一级"]');
-  await match(/车辆控制/);
-  assert.ok(await b.run('!!document.querySelector("dialog[open] .control-menu")'));
+  assert.doesNotMatch(await b.run("document.querySelector('.control-menu').textContent"), /中控手机遥控器|直进直出|泊车辅助/);
   await b.click('.control-menu [aria-label="关闭"]');
   await route('/control');
   await match(/一键备车/);
@@ -223,29 +227,36 @@ try {
   await b.click(sentrySwitch);
   await match(/开启哨兵模式/);
   await click('取消');
-  assert.equal(await b.run("document.querySelector('.appbar .ble-status').textContent.trim()"),'演示模式');
+  assert.equal(await b.run("!!document.querySelector('.appbar .ble-status, .vehicle-controls .proximity-controls')"), false);
   assert.equal(await b.run("[...document.querySelectorAll('.bluetooth-key-card button')].some(b => /^(?:蓝牙)?(?:解锁|闭锁|蓝牙诊断)$/.test(b.textContent.trim()))"), false);
   const keySwitch = '[role="switch"][aria-label="蓝牙钥匙"]';
   assert.equal(await b.run(`document.querySelector(${JSON.stringify(keySwitch)}).getAttribute('aria-checked')`), 'true');
   await b.click(keySwitch);
-  assert.equal(await b.run("document.querySelector('[aria-label=解闭锁方式]').disabled"), true);
+  await click('关闭蓝牙钥匙', 'dialog[open] button');
+  assert.equal(await b.run(`document.querySelector(${JSON.stringify(keySwitch)}).ariaChecked`), 'false');
   assert.equal(await b.run("document.querySelector('.bluetooth-key-warning')"), null);
   await b.click('[aria-label="感应区设置"]');
   await b.click('[aria-label="感应区"] button:nth-child(2)');
   assert.equal(await b.run("document.querySelector('[aria-label=感应区] [aria-pressed=true]').textContent"), '近');
   await b.click('dialog[open] [aria-label="关闭"]');
   await b.click(keySwitch);
+  await click('开通蓝牙钥匙', 'dialog[open] button');
+  assert.equal(await b.run(`document.querySelector(${JSON.stringify(keySwitch)}).ariaChecked`), 'true');
   await b.click('[aria-label="解闭锁方式"]');
   assert.equal(await b.run("document.querySelectorAll('dialog[open] [role=switch]').length"), 0);
   assert.equal(await b.run("document.querySelectorAll('dialog[open] .bluetooth-key-setting small').length"), 0);
   await b.click('[aria-label="仅自动闭锁"]');
   assert.equal(await b.run("document.querySelector('dialog[open] input:checked').getAttribute('aria-label')"), '仅自动闭锁');
   await b.click('dialog[open] [aria-label="关闭"]');
+  assert.doesNotMatch(await b.run("document.querySelector('[aria-label=解闭锁方式]').textContent"), /仅自动闭锁/);
+  await b.click('[aria-label="解闭锁方式"]');
+  await b.click('[aria-label="仅自动闭锁"]');
+  await click('应用到车辆', 'dialog[open] button');
   await b.click('[aria-label="感应区设置"]');
   await b.click('[aria-label="感应区"] button:last-child');
   assert.equal(await b.run("document.querySelector('[aria-label=感应区] [aria-pressed=true]').textContent"), '远');
   await b.click('dialog[open] [aria-label="关闭"]');
-  await click('中控手机遥控器');
+  await route('/control/remote');
   await match(/中控手机遥控器/);
   assert.equal(await b.run('location.hash'), '#/control/remote');
   assert.equal(await b.run(`(() => {
@@ -272,17 +283,12 @@ try {
   await match(/一键备车/);
   assert.match(await b.run("document.querySelector('[aria-label=解闭锁方式]').textContent"), /仅自动闭锁/);
   assert.match(await b.run("document.querySelector('[aria-label=感应区设置]').textContent"), /远/);
-  for (const label of ['直进直出','泊车辅助']) {
-    await click(label);
-    await match(/正在施工/);
-    assert.equal(await b.run("location.hash"), '#/control');
-    assert.equal(await b.run("document.querySelectorAll('dialog[open]').length"), 0);
-  }
+  assert.doesNotMatch(await b.run("document.querySelector('.vehicle-controls').textContent"), /中控手机遥控器|直进直出|泊车辅助/);
   for (const feature of ['straight','parking']) {
     await route('/control/' + feature);
     assert.equal(await b.run("location.hash"), '#/control');
   }
-  assert.ok(await b.run("document.querySelector('.sentry-row').closest('.sec') !== document.querySelector('.proximity-controls').closest('.sec')"));
+  assert.ok(await b.run("document.querySelector('.sentry-row').closest('.sec') !== document.querySelector('.bluetooth-key-card')"));
   assert.ok(await b.run("[...document.querySelectorAll('.prepare-options button')].some(e => e.textContent === '我的旧预设')"));
   await click('冬日温暖');
   await match(/冬日温暖 · 空调 26℃ · 自动风量/);
@@ -359,7 +365,7 @@ try {
   await click('取消');
   await route('/home');
   await b.click('[aria-label=车窗]');
-  assert.deepEqual(await b.run("[...document.querySelectorAll('dialog[open] .window-bubble button')].map(el=>el.textContent)"), ['全关','微开','半开','全开']);
+  assert.deepEqual(await b.run("[...document.querySelectorAll('dialog[open] .window-bubble button')].map(el=>el.textContent)"), ['全关','微开','半开']);
   await click('微开');
   await match(/确认车窗通风/);
   await click('确认发送');
@@ -526,7 +532,7 @@ try {
   assert.equal(await b.run('location.hash'), '#/home');
   assert.equal(await b.run('document.querySelectorAll(".home .amap-favorite").length'), 0);
   await b.reload();
-  await match(/世纪公园/);
+  await match(/充电管理/);
   await route('/location');
   await match(/常用地址/);
   const visiblePlaces = () => b.run('[...document.querySelectorAll(".location-map .amap-favorite")].map(pin => pin.ariaLabel).sort()');
@@ -629,6 +635,8 @@ try {
       return settings.top - preview.top >= 190 && preview.bottom - settings.top <= 14 &&
         tip.bottom <= settings.top && window.appearanceFrame && !document.querySelector('dialog[open]');
     })()`), '浮层上方应完整显示车模操作区及手势提示');
+    assert.equal(await b.run('document.querySelectorAll(".model-option[open]").length'), 0);
+    await b.click('summary.scene-heading');
     for (const label of ['影棚', '极光', '花海', '沙滩', '稻田', '雪地']) {
       await click(label, '[aria-label="背景"] button');
       let ready = false;
@@ -677,6 +685,7 @@ try {
     await route('/appearance');
     await wait(600);
     assert.equal(await b.run('window.appearanceFrame.contentWindow.viewer.camera.view?.enabled'), false, '进入外观时恢复预览镜头');
+    await b.click('summary.paint-heading');
     await b.click('[aria-label=冰川蓝]');
     await match(/冰川蓝/);
     await b.click('[aria-label=自定义车漆]');
@@ -987,7 +996,7 @@ try {
     await click('进入车辆');
     if (layout === 'three') {
       await b.click('[aria-label=车窗]');
-      assert.deepEqual(await b.run("[...document.querySelectorAll('dialog[open] .window-bubble button')].map(el=>el.textContent)"), ['全关','微开','半开','全开']);
+      assert.deepEqual(await b.run("[...document.querySelectorAll('dialog[open] .window-bubble button')].map(el=>el.textContent)"), ['全关','微开','半开']);
       await click('半开');
       await match(/确认车窗半开/);
       await click('取消');

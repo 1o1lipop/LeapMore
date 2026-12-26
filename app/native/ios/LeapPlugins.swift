@@ -344,10 +344,16 @@ final class LeapAuthPlugin: CAPPlugin, CAPBridgedPlugin {
 final class LeapWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "LeapWidgetPlugin"
     let jsName = "LeapWidget"
-    let pluginMethods: [CAPPluginMethod] = ["update", "clear", "take", "publishQuick", "takeDemo", "controlCenterStatus", "directAvailable", "hasLargeWidget", "widgetStatus"].map {
+    let pluginMethods: [CAPPluginMethod] = ["update", "preview", "clear", "take", "publishQuick", "takeDemo", "controlCenterStatus", "directAvailable", "hasLargeWidget", "widgetStatus"].map {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private var storage: UserDefaults? { LeapWidgetStorage.defaults }
+
+    @objc func preview(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            WidgetPreview.render(call)
+        }
+    }
 
     @objc func widgetStatus(_ call: CAPPluginCall) {
         let extensionPresent = Bundle.main.builtInPlugInsURL.flatMap {
@@ -489,7 +495,7 @@ final class LeapWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
 final class LeapSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate, CBCentralManagerDelegate {
     let identifier = "LeapSettingsPlugin"
     let jsName = "LeapSettings"
-    let pluginMethods: [CAPPluginMethod] = ["open", "openAmap", "saveCsv", "saveText", "saveRewardImage", "saveTripFile", "saveModelFile", "getAppIcon", "setAppIcon", "setEdgeBackEnabled", "checkBluetooth"].map {
+    let pluginMethods: [CAPPluginMethod] = ["open", "openAmap", "saveCsv", "saveText", "saveRewardImage", "saveTripFile", "saveModelFile", "downloadPackage", "getAppIcon", "setAppIcon", "setEdgeBackEnabled", "checkBluetooth"].map {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private var pendingExport: (call: CAPPluginCall, folder: URL)?
@@ -692,19 +698,43 @@ final class LeapSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDel
                 call.reject("无法准备导出文件")
                 return
             }
-            DispatchQueue.main.async {
-                guard let controller = self.bridge?.viewController, controller.viewIfLoaded?.window != nil,
-                      controller.presentedViewController == nil, self.pendingExport == nil else {
-                    try? manager.removeItem(at: folder)
-                    call.reject("无法打开系统保存窗口")
-                    return
-                }
-                self.pendingExport = (call, folder)
-                let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
-                picker.delegate = self
-                controller.present(picker, animated: true)
-            }
+            DispatchQueue.main.async { self.presentExport(call, file: file) }
         }
+    }
+
+    private var downloadingPackage = false
+
+    @objc func downloadPackage(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard !self.downloadingPackage, self.pendingExport == nil else {
+                call.reject("请先完成当前下载或保存")
+                return
+            }
+            guard let url = call.getString("url"), let download = ReleasePackage(url: url, completion: { file in
+                self.downloadingPackage = false
+                guard let file else { call.reject("无法下载有效的 IPA 安装包"); return }
+                self.presentExport(call, file: file)
+            }) else {
+                call.reject("安装包地址无效")
+                return
+            }
+            self.downloadingPackage = true
+            download.start()
+        }
+    }
+
+    private func presentExport(_ call: CAPPluginCall, file: URL) {
+        let folder = file.deletingLastPathComponent()
+        guard let controller = bridge?.viewController, controller.viewIfLoaded?.window != nil,
+              controller.presentedViewController == nil, pendingExport == nil, !downloadingPackage else {
+            try? FileManager.default.removeItem(at: folder)
+            call.reject("无法打开系统保存窗口")
+            return
+        }
+        pendingExport = (call, folder)
+        let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+        picker.delegate = self
+        controller.present(picker, animated: true)
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {

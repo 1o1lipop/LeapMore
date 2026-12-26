@@ -11,13 +11,13 @@ export function directBluetoothAccount(mode: string | null, scope: string) {
 }
 
 export interface BluetoothStatusProvider {
-  bluetoothStatus(vehicleId: string, signal?: AbortSignal): Promise<unknown>;
+  bluetoothStatus(vehicleId: string, signal?: AbortSignal, recovery?: boolean): Promise<unknown>;
 }
 
 export const localKeyMessage: Record<SavedKeyStatus, string> = {
   none: '本机未找到这辆车的 LeapMore 钥匙。官方 App 的钥匙由它单独保管。',
   paused: '已保留本车钥匙，切换后端后已暂停。请保留本机数据，避免丢失原钥匙。',
-  pending: '本机保留了未完成的开通记录。尚未收到车端确认，钥匙已暂停。',
+  pending: '本机已保存钥匙，首次连接前已暂停。',
   unknown: '暂时无法确认本机记录。请解锁手机后重试，保留原有 App 数据。',
 };
 
@@ -33,9 +33,22 @@ export function keyRequestPurpose(offer: KeyOffer | undefined, saved: SavedKeySt
   if (saved === 'none' && offer.enroll) return 'enroll';
 }
 
+export function recoveryHelp(stage: NonNullable<KeyOffer['recovery']>['stage']) {
+  const transfer = stage === 'transfer';
+  return {
+    status: transfer ? '原手机配对已解除。可为这部手机重新申请钥匙。' :
+      stage === 'submitted' ? '上次同步结果未确认，本机未找到钥匙。可以重新同步。' :
+      '本机未找到钥匙。后端保留了上次记录，可以重新同步。',
+    confirm: (transfer ? '将重新绑定到这部手机。' : '将再次向零跑云同步本车钥匙。') +
+      '同步时无需靠近车辆。可能影响其他手机上的钥匙，请备好其他解锁方式。',
+    action: transfer ? '确认换机并申请钥匙' : '重新同步钥匙',
+    wait: '正在同步本机钥匙…',
+  };
+}
+
 export const requestHelp = {
   enroll: {
-    status: '已配对后端，可以为本机申请钥匙。确认申请后，还需靠近车辆完成蓝牙认证。',
+    status: '已配对后端，可联网获取钥匙，无需靠近车辆。',
     confirm: '首次开通会申请新钥匙。尚不确定是否会影响其他设备上的钥匙，请备好其他解锁方式。',
     action: '开通蓝牙钥匙',
     wait: '正在申请本机钥匙…',
@@ -79,7 +92,7 @@ function unsupportedReason(reason: unknown, kind?: BackendKind) {
   switch (reason) {
     case 'pairing_scope_required': return '本次配对缺少钥匙授权。' + keyPairing(kind);
     case 'phone_binding_required': return '本次配对缺少手机绑定信息。请使用新版 LeapMore，在后端生成新配对码并用原手机重新配对。';
-    case 'phone_already_bound': return '当前账号已为本车指定手机。请在原手机上续用钥匙，暂时无法直接换机。';
+    case 'phone_already_bound': return '当前账号已为本车指定手机。请在原手机上续用钥匙。换机前请管理员在后端撤销旧手机配对，再用新手机重新检查。';
     case 'account_unavailable': return '请在后端更新本车的零跑授权，再点「重新检查」。';
     case 'model_unsupported': return '当前后端不支持为这辆车开通或续用蓝牙钥匙。请检查后端版本和车辆能力。';
   }
@@ -115,7 +128,8 @@ export async function backendBluetoothIssue(provider: BluetoothStatusProvider | 
   if (issue) return issue;
   const {vin, shared, boundOwner} = vehicle;
   try {
-    const reply = await provider.bluetoothStatus(vehicleId, signal);
+    const recovery = verifiedPlugin && vehicle.backendAccess?.keyRecovery === 'manual-v1';
+    const reply = await provider.bluetoothStatus(vehicleId, signal, recovery);
     signal.throwIfAborted();
     if (vehicle.id !== vehicleId || vehicle.vin !== vin || vehicle.shared !== shared ||
         vehicle.boundOwner !== boundOwner || vehicle.backendAccess?.historyOnly) return unavailable;
@@ -124,7 +138,7 @@ export async function backendBluetoothIssue(provider: BluetoothStatusProvider | 
     if (!reply || typeof reply !== 'object' || !('enrollment' in reply)) return unavailable;
     if (verifiedPlugin && eligibleForDelegation(vehicle, vehicleId)) {
       const offer = keyOffer(reply);
-      if (offer) return offer;
+      if (offer) return offer.recovery && !recovery ? unavailable : offer;
     }
     if (reply.enrollment === 'unsupported') {
       const reason = 'reason' in reply ? unsupportedReason(reply.reason, pairingBackend) : undefined;

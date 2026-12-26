@@ -26,6 +26,8 @@ export interface Vehicle {
   model: string;
   year: number;
   declaredPowertrain?: Powertrain;
+  powertrainPreference?: Powertrain | 'auto';
+  powertrainWritable?: boolean;
   source: DataSource;
   shared?: boolean;
   boundOwner?: boolean;
@@ -41,7 +43,7 @@ export interface Vehicle {
   grants?: { control: boolean; location: boolean; mileage: boolean };
   // control is the device setting only. The effective rights still come from grants and live state.
   backendAccess?: { media: boolean; bluetoothStatus: boolean; historyOnly: boolean; control?: boolean;
-    keyDiscovery?: 'corebluetooth-v1' };
+    keyRecovery?: 'manual-v1'; keyValidity?: 'vehicle-v1'; keyDiscovery?: 'corebluetooth-v1' };
   recording?: BackendRecording;
 }
 
@@ -67,6 +69,9 @@ export interface CarState {
   locked: boolean | null;
   sentry?: boolean | null;
   trunkOpen: boolean | null;
+  /** Left front, right front, left rear, right rear. Missing signals stay unknown. */
+  doorOpen?: (boolean | null)[];
+  windshieldDefrost?: boolean | null;
   windowOpen: boolean | null;
   windowPercent?: (number | null)[];
   sunshadeOpen: boolean | null;

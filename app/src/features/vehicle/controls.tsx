@@ -21,7 +21,7 @@ import './comfort.css';
 import { availableClimatePresets, climatePresets as presets, findClimatePreset, quickClimatePreset } from '../../data/cloud/climatePresets';
 export { presets };
 type Climate = { on: boolean; temp: number; mode: ClimateMode; fan: number; seat: number; vent: number; preset: string };
-const windowChoices = ['closed', 'vent', 'half', 'full'] as const;
+const windowChoices = ['closed', 'vent', 'half'] as const;
 const windows = {
   closed: { status: '全关', command: '关闭车窗', icon: 'sideWindow' },
   vent: { label: '微开', status: '微开', command: '车窗通风', icon: 'sideWindowVent' },
@@ -31,6 +31,8 @@ const windows = {
   unknown: { status: '车窗状态未知', icon: 'sideWindowOpen' },
 } as const;
 const initial = {
+  demoDoors: [false, false, false, false], demoWindows: undefined as number[] | undefined,
+  demoBonnet: false, demoLowBeam: false, demoDefrost: false,
   locked: true, trunk: false, window: 'closed' as WindowTarget, shade: false,
   climate: { on: false, temp: 18, mode: 'cool', fan: 2, seat: 0, vent: 0, preset: '' } as Climate,
   copilot: { seat: 0, vent: 0 }, seatLevels: {} as SeatLevels, sentry: false, steeringHeat: false, mirrorHeat: false,
@@ -125,9 +127,7 @@ function useControlsModel() {
   // Backend submissions verify parked state again. Keep the direct-mode freshness requirement.
   const canToggleWindow = windowPosition !== 'unknown' && (model.backendClient || model.scenario !== 'stale') && !cmd.reason('window');
   const canChooseWindowMode = canToggleWindow && supportsWindowModes(model.vehicle);
-  // The live client does not support fully opening the windows.
-  const windowOptions = windowChoices.filter(key => key !== 'full' || model.simulated)
-    .map(key => ({ key, ...windows[key], selected: key === windowPosition }));
+  const windowOptions = windowChoices.map(key => ({ key, ...windows[key], selected: key === windowPosition }));
   const lockTitle = locked === false ? '上锁车门' : '解锁车门';
   const climateTitle = climateOn ? '关闭空调' : '开启空调';
   const trunkTitle = trunk ? '关闭后备箱' : '打开后备箱';
@@ -155,7 +155,7 @@ function useControlsModel() {
           const before = next[vehicleId] ?? initial;
           if (action === 'lock-only') next[vehicleId] = { ...before, locked: true };
           if (action === 'climate-on' || action === 'climate-off') next[vehicleId] = { ...before, climate: { ...before.climate, on: action === 'climate-on' } };
-          if (action === 'window-close' || action === 'window-vent') next[vehicleId] = { ...before, window: action === 'window-close' ? 'closed' : 'vent' };
+          if (action === 'window-close' || action === 'window-vent') next[vehicleId] = { ...before, demoWindows: undefined, window: action === 'window-close' ? 'closed' : 'vent' };
           const selected = quickClimatePreset(action);
           if (selected) next[vehicleId] = { ...before, climate: { ...before.climate, ...selected[2], on: true, preset: selected[0] } };
           if (preset && (action === 'prepare' || action === 'prepare-2')) next[vehicleId] = { ...before, ...preparationSettings(before, preset) };
@@ -175,12 +175,22 @@ function useControlsModel() {
     globalThis.addEventListener('focus', visible);
     return () => { mounted = false; globalThis.removeEventListener('storage', changed); void listener.then(l => l.remove()).catch(() => {}); document.removeEventListener('visibilitychange', visible); globalThis.removeEventListener('focus', visible); };
   }, [model.mode, model.booted]);
+  function saveDemoSentry(on: boolean, remember: boolean) {
+    const next = { ...kept, [model.vehicleId]: remember };
+    saveSetting('demo-sentry-kept', next);
+    setKept(next);
+    patch({ sentry: on });
+  }
+  function saveKeepSentry(remember: boolean) {
+    if (model.simulated) saveDemoSentry(sentry === true, remember);
+    else liveSentry.save(remember);
+  }
   function toggleSentry(on: boolean, keep = false) {
     const remember = on && keep;
     if (!model.simulated && (!liveSentry.key || cmd.reason('sentry'))) return;
     // Only the local preference changes when switching between single and keep while already on.
-    if (!model.simulated && sentry === on) {
-      liveSentry.save(remember);
+    if (sentry === on) {
+      saveKeepSentry(remember);
       return;
     }
     void cmd.ask({ kind: 'sentry', title: remember ? '保持哨兵模式' : (on ? '开启' : '关闭') + '哨兵模式', icon: 'shield',
@@ -189,12 +199,7 @@ function useControlsModel() {
         : keepSentry ? '同时取消本车的保持哨兵设置。' : undefined,
       remote: { kind: 'sentry', on, ...(remember && { onlyWhenParkedOff: true }) },
       onComplete: model.simulated ? undefined : () => liveSentry.save(remember),
-      apply: () => {
-        const next = { ...kept, [model.vehicleId]: remember };
-        saveSetting('demo-sentry-kept', next);
-        setKept(next);
-        patch({ sentry: on });
-      } });
+      apply: () => saveDemoSentry(on, remember) });
   }
   function setDoorLock(target: boolean) {
     cmd.ask({ kind: 'lock', title: target ? '上锁车门' : '解锁车门', icon: target ? 'doorLock' : 'doorUnlock',
@@ -209,7 +214,7 @@ function useControlsModel() {
     setSheet(null);
     const target = windows[position];
     cmd.ask({ kind: 'window', title: target.command, icon: target.icon,
-      description: '请确认车窗周围无遮挡。', remote: { kind: 'window', position }, apply: () => patch({ window: position }) });
+      description: '请确认车窗周围无遮挡。', remote: { kind: 'window', position }, apply: () => patch({ window: position, demoWindows: undefined }) });
   }
   function shade() {
     cmd.ask({ kind: 'shade', title: shadeOpen ? '关闭遮阳帘' : '打开遮阳帘', icon: shadeOpen ? 'roofShade' : 'roofShadeOpen',
@@ -287,7 +292,8 @@ function useControlsModel() {
   }
   function find() { cmd.ask({ kind: 'find', title: '鸣笛寻车', icon: 'carHorn', description: '车辆将闪灯并鸣笛。', remote: { kind: 'find' } }); }
   const chargeLabel = model.simulated ? demoPlugLabels[model.debug.charging] : chargeLabels[model.current.charging];
-  return { ...cmd, availablePresets, demoControlsReady, settings, chargeLabel, sentry, sentryActive, keepSentry, toggleSentry, cancelKeepSentry: () => liveSentry.save(false), applyPreparation, setDoorLock, setClimatePower, climate, targetTemp, heating, hasComfort, cabinWritable, cabinCommand, sheet, setSheet, locked, lockTitle, climateOn, climateTitle, trunk, trunkTitle,
+  return { ...cmd, availablePresets, demoControlsReady, settings, chargeLabel, sentry, sentryActive, keepSentry, toggleSentry, cancelKeepSentry: () => saveKeepSentry(false), applyPreparation, setDoorLock, setClimatePower, climate, targetTemp, heating, hasComfort, cabinWritable, cabinCommand, sheet, setSheet, locked, lockTitle, climateOn, climateTitle, trunk, trunkTitle,
+    simulateParts: model.simulated ? patch : undefined,
     window, windowOpen, canToggleWindow, shadeOpen, lock, toggleTrunk, setWindow, canChooseWindowMode, windowOptions, shade, toggleClimate, adjustTemperature, powerCommand, climateCommand, presetCommand, preset, seatLevel, charging, find };
 }
 const Controls = createContext<ReturnType<typeof useControlsModel> | null>(null);

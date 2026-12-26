@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 39;
+const WRAPPER_VERSION = 44;
 const q = new URLSearchParams(window.viewerParams||location.search);
 const year = q.get("year");
 let homeView = q.has('home');
@@ -237,30 +237,100 @@ function loadPlate(name){
   plateImage={name,ready};
   return ready;
 }
-// Anchor the impressions to the axles once, independent of the orbit camera.
+// Shared by the SDK panorama and our seasonal plates. Road markings live on
+// the ground plane so orbiting the camera preserves perspective and occlusion.
+const roadShader=`
+  uniform vec4 trackFrame;
+  uniform vec3 road; // half lane width, travel in metres, visibility
+  // Featureless studio floors still need near-field detail. Both layers
+  // tile every 24 metres (five dash periods) and fade below pixel size.
+  float roadGrain(vec2 ground,float scale){
+    vec2 p=ground*scale;
+    vec2 cell=floor(p),f=fract(p);
+    vec2 x=mod(cell.x+vec2(0.,1.),24.*scale);
+    vec4 h=fract(x.xyxy*.1031+(cell.y+vec4(0.,0.,1.,1.))*.11369);
+    h=fract(h*(h+33.33)*(h+h));
+    f=f*f*(3.-2.*f);
+    vec2 rows=mix(h.xz,h.yw,f.x);
+    return (mix(rows.x,rows.y,f.y)-.5)*(1.-smoothstep(.5,1.6,length(fwidth(p))));
+  }
+  vec3 roadColor(vec3 ground,vec2 pos){
+    if(road.z<.5)return ground;
+    vec2 axis=trackFrame.zw;
+    vec2 delta=pos-trackFrame.xy;
+    float along=dot(delta,axis)-road.y;
+    float across=dot(delta,vec2(-axis.y,axis.x));
+    float edge=abs(abs(across)-road.x);
+    float aa=clamp(fwidth(edge),.008,.10);
+    float line=1.-smoothstep(.085-aa,.085+aa,edge);
+    float gap=abs(mod(along,4.8)-2.4);
+    float blur=clamp(fwidth(along),.025,.26);
+    float dash=1.-smoothstep(.70-blur,.70+blur,gap);
+    float fade=1.-smoothstep(3.3,8.5,length(pos));
+    vec2 uv=vec2(along,across*1.5);
+    float grain=.106*roadGrain(uv,3.)+.145*roadGrain(uv,13.);
+    float shoulder=1.-smoothstep(road.x+.35,road.x+2.6,abs(across));
+    vec3 surface=ground+fade*shoulder*(grain-.045*ground);
+    return mix(surface,vec3(1.),fade*line*(.04+.66*dash));
+  }`;
+function roadPanorama(material){
+  // Keep the SDK's own UV transforms and day/night blending.
+  return {
+    vertex:`#define main sdkVertex
+      ${material.vertexShader}
+      #undef main
+      varying vec3 roadRay;
+      void main(){
+        sdkVertex();
+        roadRay=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+      }`,
+    fragment:`#define main sdkFragment
+      ${material.fragmentShader}
+      #undef main
+      varying vec3 roadRay;
+      ${roadShader}
+      void main(){
+        sdkFragment();
+        if(road.z>.5){
+          vec3 d=normalize(roadRay);
+          vec2 pos=cameraPosition.xz+d.xz*(max(.01,cameraPosition.y)/max(.001,-d.y));
+          gl_FragColor.rgb=roadColor(gl_FragColor.rgb,pos);
+        }
+      }`,
+  };
+}
+// Anchor the impressions and lane edges to the axles, independent of the orbit camera.
 function setWheelTracks(uniforms,name){
   const profile=uniforms.trackProfile.value;
   profile.fill(0);
-  if(name!=='winter'&&name!=='summer')return;
+  uniforms.trackFrame.value.set([0,0,1,0]);
+  uniforms.road.value[0]=1.75;
   const [lf,rf,lr,rr]=wheelPoints();
   if(!lf||!rf||!lr||!rr)return;
   const front=lf.clone().lerp(rf,.5),rear=lr.clone().lerp(rr,.5);
   const dx=rear.x-front.x,dz=rear.z-front.z,base=Math.hypot(dx,dz);
-  if(!(base>0))return;
+  if(!(base>1&&base<5))return;
   uniforms.trackFrame.value.set([rear.x,rear.z,dx/base,dz/base]);
-  profile.set([lf.distanceTo(rf)*.5,lr.distanceTo(rr)*.5,base,name==='winter'?1:-1]);
+  const frontHalf=lf.distanceTo(rf)*.5,rearHalf=lr.distanceTo(rr)*.5;
+  uniforms.road.value[0]=bound(Math.max(frontHalf,rearHalf)+.88,1.55,2.1);
+  if(name==='winter'||name==='summer')profile.set([frontHalf,rearHalf,base,name==='winter'?1:-1]);
 }
 function setPlate(node,environment,image,name){
   const m=node.material;
   if(!plateShader){
-    plateShader={fragment:m.fragmentShader,vertex:m.vertexShader};
+    plateShader=roadPanorama(m);
+    m.fragmentShader=plateShader.fragment;m.vertexShader=plateShader.vertex;m.needsUpdate=true;
     m.uniforms.stage={value:new Float32Array(4)};
     m.uniforms.panoramaSize={value:new Float32Array(4)};
     m.uniforms.trackFrame={value:new Float32Array(4)};
     m.uniforms.trackProfile={value:new Float32Array(4)};
+    m.uniforms.trackScroll={value:new Float32Array(2)};
+    m.uniforms.road={value:new Float32Array(3)};
   }
   setWheelTracks(m.uniforms,environment?name:null);
   if(!environment){
+    m.uniforms.stage.value.fill(0);
+    updateTrackScroll(m.uniforms);
     if(m.fragmentShader!==plateShader.fragment){
       m.fragmentShader=plateShader.fragment;m.vertexShader=plateShader.vertex;m.needsUpdate=true;
     }
@@ -272,6 +342,7 @@ function setPlate(node,environment,image,name){
   const texelsPerRadian=image.width*rows*(1-overlap)/(2*Math.PI);
   m.uniforms.stage.value.set([back,heading,front,radius]);
   m.uniforms.panoramaSize.value.set([scale,scale*texelsPerRadian*rows/image.height,overlap,image.width*rows/image.height]);
+  updateTrackScroll(m.uniforms);
   if(m.fragmentShader!==plateShader.fragment)return;
   m.vertexShader=`
     varying vec3 ray;
@@ -284,8 +355,9 @@ function setPlate(node,environment,image,name){
     uniform sampler2D dayTexture;
     uniform vec4 stage;
     uniform vec4 panoramaSize;
-    uniform vec4 trackFrame;   // rear axle centre, direction of travel into the distance
+    ${roadShader}
     uniform vec4 trackProfile; // front/rear half track, wheelbase, snow or sand
+    uniform vec2 trackScroll; // floor tile cycles, tread phase in metres
     vec3 wheelTracks(vec3 ground,vec2 pos){
       vec2 delta=pos-trackFrame.xy,axis=trackFrame.zw;
       float along=dot(delta,axis);
@@ -300,7 +372,7 @@ function setPlate(node,environment,image,name){
       float fade=smoothstep(-.08,.08,along+trackProfile.z)*(1.-smoothstep(2.6,6.4,along));
       if(fade<=0.||abs(offset)>.24)return ground;
       float snow=step(0.,trackProfile.w);
-      float phase=along+sign(lateral)*.43;
+      float phase=along-trackScroll.y+sign(lateral)*.43;
       float rough=sin(phase*18.)*.005+sin(phase*41.)*.003;
       float width=.113+rough;
       float edge=abs(offset)-width;
@@ -357,23 +429,28 @@ function setPlate(node,environment,image,name){
       if(stage.x<0.){
         vec3 floorColor=texture2D(dayTexture,vec2(.5,clamp(.31-dist*.055,.001,.31))).rgb;
         floorColor+=vec3(.105,.137,.165)*exp(-dist*dist*.052)+vec3(.04,.06,.085)*smoothstep(5.,r,dist);
-        gl_FragColor=vec4(mix(floorColor,sky,smoothstep(-.009,.009,above)),1.);
+        gl_FragColor=vec4(mix(roadColor(floorColor,floorPos),sky,smoothstep(-.009,.009,above)),1.);
         return;
       }
       // Keep square texels on the ground, despite the shallow source strip.
       // Crossfade staggered strips from opposite halves on the world plane.
-      vec2 plane=clamp(floorPos/r,vec2(-1.),vec2(1.));
+      vec2 axis=trackFrame.zw;
+      vec2 plane=clamp(vec2(dot(floorPos,vec2(-axis.y,axis.x)),dot(floorPos,axis))/r,vec2(-1.),vec2(1.));
       float start=max(stage.z,stage.x)+.024;
-      float travel=plane.y*.39*panoramaSize.w/(.985-start);
+      float travel=plane.y*.39*panoramaSize.w/(.985-start)-trackScroll.x;
       vec2 row=mix(vec2(start),vec2(.985),fract(vec2(travel,travel+.5)));
       vec3 nearFloor=texture2D(dayTexture,vec2(.5+.39*plane.x,1.-.5*row.x)).rgb;
       vec3 farFloor=texture2D(dayTexture,vec2(.56+.39*plane.x,.5-.5*row.y)).rgb;
       vec3 ground=mix(nearFloor,farFloor,smoothstep(.07,.43,abs(fract(travel)-.5)));
-      // The frozen lake has large coloured reflections. Keep these continuous.
-      if(r>11.)ground=texture2D(dayTexture,vec2(.15+.11*plane.x,.55-.033*plane.y)).rgb;
+      // The ice moves beneath the broad, stationary reflection of the sky.
+      if(r>11.){
+        vec3 reflection=texture2D(dayTexture,vec2(.15+.11*floorPos.x/r,.55-.033*floorPos.y/r)).rgb;
+        ground=mix(reflection,ground,.24);
+      }
       float gloss=r<8. ? .21 : r>11. ? .28 : .055;
       ground=mix(ground,ring(turn,abs(lift)),gloss*smoothstep(1.,r,dist));
       if(trackProfile.w!=0.)ground=wheelTracks(ground,floorPos);
+      else ground=roadColor(ground,floorPos);
       gl_FragColor=vec4(mix(ground,sky,smoothstep(-.006,.006,above)),1.);
     }`;
   m.needsUpdate=true;
@@ -434,8 +511,13 @@ function carBounds(){
     box.applyMatrix4(node.matrixWorld);if(bounds)bounds.union(box);else bounds=box;
   });wrapCar=car;wrapBounds=bounds;return bounds;
 }
-function wheelPoints(){
-  const car=window.car;return ['LF','RF','LR','RR'].map(key=>{const node=car?.['wheel'+key+'2']||car?.['wheel'+key]||car?.getObjectByName?.('Wheel_'+key+'_Main');return node?.getWorldPosition?.(node.position.clone())||null});
+function wheelNodes(){
+  const car=window.car;
+  return ['LF','RF','LR','RR'].map(key=>car?.['wheel'+key+'2']||
+    car?.getObjectByName?.('Wheel_'+key+'_Main2')||car?.['wheel'+key]||car?.getObjectByName?.('Wheel_'+key+'_Main'));
+}
+function wheelPoints(nodes=wheelNodes()){
+  return nodes.map(node=>node?.getWorldPosition?.(node.position.clone())||null);
 }
 function wrapFrame(side,box){
   const points=wheelPoints(),up=box.min.clone().set(0,1,0);
@@ -685,7 +767,7 @@ async function setWrap(value) {
   }
   return updateWrap(values, centerBase, box);
 }
-let tireView=false,savedView=null,motionSpeed=-1,inView=true,tireFrame=0,tireTransition=false;
+let tireView=false,savedView=null,inView=true,tireFrame=0,tireTransition=false;
 let tireLayoutKey='',tireLabels=null,tireOpacity=0,tireResizeFrame=0;
 // Dashboard geometry is independent of live body poses and carries no vehicle data.
 let dashboardTires=null;
@@ -945,7 +1027,7 @@ function finishTireView(c){
   c.minPolarAngle=restore.minPolar;c.maxDistance=restore.maxDistance;
   c.minAzimuthAngle=restore.minAzimuth;c.maxAzimuthAngle=restore.maxAzimuth;
   c.enableDamping=restore.damping;c.autoRotate=restore.autoRotate;c.enabled=restore.enabled;
-  savedView=null;redraw();
+  savedView=null;redraw();syncMotion();
 }
 function restoreTireView(c,start){
   if(savedView)transitionCamera(c,start,savedView,()=>finishTireView(c));
@@ -977,42 +1059,191 @@ function setTireView(on,force=false){
   tireView=true;tireLayoutKey=key;
   transitionCamera(c,start,end,()=>{redraw();projectTires();},labels);
 }
-function syncMotion(){
-  const speed=full&&canDraw()&&inView&&!reduced?.matches&&typeof pose.speed==='number'?Math.max(0,Math.min(200,pose.speed)):0;
-  if(motionSpeed===speed)return;motionSpeed=speed;
-  // 仅作运动提示，避免 SDK 按实际车速滚动地面产生过强视觉刺激。
-  window.car?.handleVehicleMove?.(speed>0?Math.min(6,Math.max(.6,speed*.06)):0);
-  // 覆盖同名需求：行驶时至多 20 fps，驻车即结束持续渲染。
-  window.viewer?.setFPS?.(20,0,'VehicleMove');
-  if(speed)window.viewer?.setFPS?.(20,Infinity,'VehicleMove');
+// Rotate only the SDK's inner rolling pivots. Steering, brake calipers and
+// the shadow remain attached to the body. Skip unfamiliar model hierarchies.
+function rollingWheels(){
+  const nodes=wheelNodes();
+  if(nodes.some(node=>!node?.rotateOnAxis)||new Set(nodes).size!==4)return null;
+  const points=wheelPoints(nodes);
+  if(points.some(p=>!p||!(p.y>.2&&p.y<.6)))return null;
+  const forward=points[0].clone().add(points[1]).sub(points[2]).sub(points[3]);
+  if(!(forward.length()>2&&forward.length()<10))return null;
+  forward.normalize();
+  const axle=forward.clone().set(0,1,0).cross(forward).normalize();
+  const result=nodes.map((node,i)=>{
+    // Transform the same axle into each wheel's local frame, including mirrored exports.
+    const axis=axle.clone().transformDirection(node.matrixWorld.clone().invert());
+    const sign=Math.sign(node.matrixWorld.determinant());
+    return {node,axis,rate:sign/points[i].y};
+  });
+  return result.every(w=>w.axis.lengthSq()>.99&&w.rate)?result:null;
 }
-reduced?.addEventListener?.('change',()=>{if(reduced.matches)stopOrbit();syncMotion();if(savedView)setTireView(tireView,true);});
+let driveLevel=0,driveFrame=0,driveTime=0,driveSpeed=0,driveDistance=0,wheels;
+function updateTrackScroll(u){
+  if(!u?.trackScroll)return;
+  const scroll=u.trackScroll.value;
+  u.road.value[1]=driveDistance%24;
+  u.road.value[2]=driveFrame&&!u.trackProfile.value[3]?1:0;
+  // Wrap the two periodic signals separately to preserve shader precision.
+  const [back,,front,radius]=u.stage.value;
+  if(!radius||back<0){scroll.fill(0);return;}
+  const cycles=.39*u.panoramaSize.value[3]/(radius*(.985-Math.max(front,back)-.024));
+  scroll[0]=(driveDistance*cycles)%1;
+  scroll[1]=driveDistance%(2*Math.PI);
+}
+function driveTick(now){
+  driveFrame=requestAnimationFrame(driveTick);
+  const elapsed=now-driveTime;
+  if(elapsed<1000/(quality==='power'?15:30)-1)return;
+  driveTime=now;
+  const dt=Math.min(.08,elapsed/1000);
+  driveSpeed+=(driveLevel*.09-driveSpeed)*(1-Math.exp(-dt*6));
+  const step=driveSpeed*dt;
+  driveDistance+=step;
+  for(const wheel of wheels)wheel.node.rotateOnAxis(wheel.axis,step*wheel.rate);
+  updateTrackScroll(skyNode()?.material?.uniforms);
+  redraw();
+}
+function syncMotion(){
+  syncChargeFlow();
+  if(driveLevel&&full&&released&&canDraw()&&inView&&!reduced?.matches&&
+     (shared?desiredSurface==='home':homeView)&&!savedView&&!dashboardTires&&!tireView){
+    if(wheels===undefined)wheels=rollingWheels()||[];
+    if(!driveFrame){driveTime=performance.now();driveFrame=requestAnimationFrame(driveTick);}
+    return;
+  }
+  if(!driveFrame)return;
+  cancelAnimationFrame(driveFrame);driveFrame=0;driveSpeed=0;
+  updateTrackScroll(skyNode()?.material?.uniforms);
+  if(canDraw()&&inView)redraw();
+}
+reduced?.addEventListener?.('change',()=>{
+  if(reduced.matches)stopOrbit();
+  if(pose.snapshot&&pose.demist)applyPose();
+  syncMotion();
+  if(savedView)setTireView(tireView,true);
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOrbit();});
 window.addEventListener('resize',()=>{
   cancelAnimationFrame(tireResizeFrame);
   // 包装层监听先于 SDK 注册；等 SDK 更新 viewport/aspect 后再计算投影。
   tireResizeFrame=requestAnimationFrame(()=>{
     tireResizeFrame=0;
+    syncMotion();
     if(savedView&&canDraw()){frameHomeSky();setTireView(tireView,true);}
     else if(shared&&released&&canDraw()){frameHomeSky();scheduleSurface();redraw();}
   });
 });
 if(typeof IntersectionObserver==='function')new IntersectionObserver(entries=>{inView=entries.some(e=>e.isIntersecting);syncMotion()}).observe(document.documentElement);
+let plateRequest=0,plateOriginal,plateCustom;
+// The visible license face occupies only the middle strip of the square atlas.
+// Exclude UVs on the holder and bevels when fitting the rectangular artwork.
+function plateAtlas(image,material){
+  let left=1,right=0,top=1,bottom=0;
+  window.car.traverseVisible(node=>{
+    const uv=node.material===material&&node.geometry?.attributes?.uv;
+    if(!uv)return;
+    for(let i=0;i<uv.count;i++){
+      const x=uv.getX(i),y=uv.getY(i);
+      if(y<.27||y>.73)continue;
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,1-y);bottom=Math.max(bottom,1-y);
+    }
+  });
+  if(right-left<.7||bottom-top<.23){left=.04;right=.96;top=.33;bottom=.67;}
+  left=Math.max(0,left);right=Math.min(1,right);
+  const atlas=document.createElement('canvas');
+  atlas.width=atlas.height=512;
+  const ctx=atlas.getContext('2d');
+  ctx.scale(512,512);
+  ctx.drawImage(image,0,0,image.width,1,0,0,1,top);
+  ctx.drawImage(image,0,image.height-1,image.width,1,0,bottom,1,1-bottom);
+  ctx.drawImage(image,0,0,1,image.height,0,top,left,bottom-top);
+  ctx.drawImage(image,image.width-1,0,1,image.height,right,top,1-right,bottom-top);
+  ctx.drawImage(image,left,top,right-left,bottom-top);
+  return atlas;
+}
+function applyPlate(data){
+  const request=++plateRequest;
+  const material=window.car?.litLicense_LeapLitMaterial,slot=material?.uniforms?.baseMap;
+  if(!slot?.value)return;
+  if(!plateOriginal)plateOriginal=slot.value;
+  function replace(next){
+    slot.value=next||plateOriginal;
+    material.uniformsNeedUpdate=true;
+    plateCustom?.dispose();plateCustom=next;
+    redraw();
+  }
+  if(!data){if(plateCustom)replace(null);return;}
+  if(typeof data!=='string'||data.length>1600000||!data.startsWith('data:image/png;base64,'))return;
+  const image=new Image();
+  image.onload=()=>{
+    if(request!==plateRequest||image.width!==960||image.height!==280)return;
+    const texture=new plateOriginal.constructor(plateAtlas(image,material));
+    texture.flipY=plateOriginal.flipY;
+    texture.needsUpdate=true;
+    replace(texture);
+  };
+  image.onerror=()=>{if(request===plateRequest)replace(null)};
+  image.src=data;
+}
+// The SDK's insert animation always ramps up additiveIntensity. Gate its glow
+// independently so a connected, idle cable retains its ordinary base color.
+const cableColors=new WeakMap();
+let chargeAnimating=false;
+function syncChargeFlow(){
+  const viewer=window.viewer;
+  const color=window.car?.__charger__?.lineMaterial?.uniforms?.additiveColor;
+  const active=appliedPose.charger===1&&pose.charging===1;
+  if(color?.value?.clone){
+    if(!cableColors.has(color))cableColors.set(color,{lit:color.value,off:color.value.clone().multiplyScalar(0)});
+    const colors=cableColors.get(color);
+    const next=active?colors.lit:colors.off;
+    if(color.value!==next){color.value=next;if(released&&canDraw())redraw();}
+  }
+  const animate=!!color&&active&&full&&released&&canDraw()&&inView&&!reduced?.matches&&!savedView&&!dashboardTires;
+  if(animate!==chargeAnimating){
+    chargeAnimating=animate;
+    viewer?.setFPS?.(15,animate?Infinity:0,'LeapChargeFlow');
+  }
+}
+const parts={
+  lf:'handleDoorLFWindow',rf:'handleDoorRFWindow',lr:'handleDoorLRWindow',rr:'handleDoorRRWindow',
+  doorLF:'handleLFDoor',doorRF:'handleRFDoor',doorLR:'handleLRDoor',doorRR:'handleRRDoor',
+  trunk:'handleTrunk',mirrors:'handleRearViewWarmEffect',demist:'handleDemist',charger:'charger',
+  bonnet:'handleBonnet',lowBeam:'handleLowBeamLight',
+};
 function applyPose(){
   const car=window.car,v=window.viewer;
   if(!full||!car||!v?.controls)return false;
   if(poseCar!==car){poseCar=car;appliedPose={}}
   const enabled=v.controls.enabled;v.controls.enabled=false;let changed=false;
   try{
-    for(const [key,method] of [["lf","handleDoorLFWindow"],["rf","handleDoorRFWindow"],["lr","handleDoorLRWindow"],["rr","handleDoorRRWindow"],["trunk","handleTrunk"]]){
-      const val=pose[key];
-      if(typeof val!=="number"||!Number.isFinite(val)||val<0||val>1||appliedPose[key]===val||typeof car[method]!=="function")continue;
-      // 暂停自动转向；初次直接定态，后续只做部件动画。
-      car[method](key==="trunk"?val===1:val,!released);appliedPose[key]=val;changed=true;
+    for(const [key,method] of Object.entries(parts)){
+      const value=pose[key],windowPart=method.endsWith('Window');
+      const known=Number.isFinite(value)&&(windowPart?value>=0&&value<=1:value===0||value===1);
+      if(!known&&!pose.snapshot)continue;
+      // A missing signal clears only a previously drawn effect, without a closing animation.
+      const val=known&&(key!=='demist'||canDraw()&&!reduced?.matches)?value:0;
+      if((appliedPose[key]??0)===val)continue;
+      const instant=!known||!released||!!reduced?.matches;
+      try{
+        if(key==='charger'){
+          // handleCharge takes over the camera and locks orbit gestures.
+          const plug=car.__charger__,action=val?'charge':'uncharge';
+          if(typeof plug?.[action]!=='function')continue;
+          plug[action](instant);
+        }else{
+          if(typeof car[method]!=='function'||key==='demist'&&!car.fogglass_LeapGlassMaterial)continue;
+          car[method](windowPart?val:val===1,instant);
+        }
+        appliedPose[key]=val;changed=true;
+      }catch{/* Optional effects differ across SDK/trim versions. */}
     }
+    syncChargeFlow();
     if(changed){car.update?.();v.setFPS?.(30,released?4600:120,"ha-state");redraw()}
     return true;
-  }finally{v.controls.enabled=enabled;if(released){setTireView(!!dashboardTires||pose.tires===1);syncMotion();}}
+  }finally{v.controls.enabled=enabled;if(released&&!pose.snapshot){setTireView(!!dashboardTires||pose.tires===1);syncMotion();}}
 }
 let appearance=null, appliedAppearance=null, resolveAppearance;
 const initialAppearance=new Promise(resolve=>{resolveAppearance=resolve});
@@ -1022,6 +1253,7 @@ async function applyAppearance(current, force=false){
   if(force||!was||was.background!==background||background==="night"&&was.floor!==nightFloor)await setBackground(background);
   if(current!==appearance||released&&!canDraw())return;
   if(force||!was||was.paint!==paint)setPaint(paint);
+  if(force||was?.plate!==current?.plate)applyPlate(current?.plate);
   if(force||!was||was.quality!==quality){applyQuality();redraw()}
   if(!current||force||was?.wrap!==current.wrap||wrapApplying){
     const value=current?JSON.parse(current.wrap):wrapConfig;
@@ -1031,6 +1263,7 @@ async function applyAppearance(current, force=false){
   if(current===appearance)appliedAppearance=current;
 }
 function updateVisibility(){
+  if(pose.snapshot&&(pose.demist||appliedPose.demist))applyPose();
   if(!canDraw()){
     stopOrbit();
     if(!hostVisible&&shared&&savedView)finishTireView(window.viewer.controls);
@@ -1076,15 +1309,19 @@ window.addEventListener("message",ev=>{
       dashboardTires=null;
       if(savedView)finishTireView(window.viewer.controls);
     }
-    desiredSurface=d.view;scheduleSurface();
+    desiredSurface=d.view;scheduleSurface();syncMotion();
+  }else if(d.t==='motion'&&appViewer&&Number.isInteger(d.level)&&d.level>=0&&d.level<=20){
+    driveLevel=d.level;syncMotion();
   }else if(d.t==='tire-view'&&shared&&appViewer&&Number.isSafeInteger(d.id)){
     if(d.open===true&&desiredSurface==='home'&&Number.isFinite(d.top)&&Number.isFinite(d.bottom)){
       dashboardTires={id:d.id,top:d.top,bottom:d.bottom};
+      syncMotion();
       if(!released||!full){post({t:'tire-projection',id:d.id,wheels:null});return;}
       setTireView(true,true);
     }else if(d.open===false){
       dashboardTires=null;
       setTireView(false);
+      syncMotion();
     }
   }else if(d.t==="visibility"&&appViewer){
     const visible=d.visible===true;
@@ -1092,7 +1329,7 @@ window.addEventListener("message",ev=>{
   }else if(d.t==="appearance"&&appViewer){
     if(typeof d.wrap!=="string"||!Object.hasOwn(bootColors,d.background)||!(d.paint===""||/^#[0-9a-f]{6}$/i.test(d.paint)))return;
     const floor=typeof d.floor==="string"&&/^#[0-9a-f]{6}$/i.test(d.floor)?d.floor:bootColors.night;
-    if(appearance?.background===d.background&&appearance.floor===floor&&appearance.paint===d.paint&&appearance.quality===d.quality&&appearance.wrap===d.wrap)return;
+    if(appearance?.background===d.background&&appearance.floor===floor&&appearance.paint===d.paint&&appearance.quality===d.quality&&appearance.wrap===d.wrap&&appearance.plate===d.plate)return;
     appearance={...d,floor};background=d.background;nightFloor=floor;paint=d.paint;quality=d.quality==="power"?"power":"high";
     document.documentElement.style.setProperty("--boot-bg",background==="night"?nightFloor:bootColors[background]);
     resolveAppearance();

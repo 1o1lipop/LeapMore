@@ -4,12 +4,16 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import { useVehicleFiles } from './useVehicleFiles';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { readDataset, readSetting, updateDataset } from '../../data/localDatabase';
+import { readDataset, readSetting, saveDataset, saveSetting, updateDataset } from '../../data/localDatabase';
 import { useSetting } from '../../data/preferences';
 import { failureFacts } from '../../data/serviceFailure';
 import { CarModelNotProvided, CarPictureOnly } from '../../data/cloud/LiveClient';
 import { demoPaintPreview } from './demoPaints';
-import { c10Pose, isReviewC10 } from './c10Review';
+import { isReviewC10 } from './c10Review';
+import { modelPose } from './modelParts';
+import { usePlateTexture } from './usePlateTexture';
+import { legacyPlate, type Plate } from './plate';
+import { useVehicleControls } from '../vehicle/controls';
 import { tireProjection, type TireProjection, type TireView } from './tireView';
 import { cloud3DQueryKey, dropCloud3D } from '../../data/cloud/modelCache';
 import { startModelTrace } from '../../data/modelDiagnostics';
@@ -112,6 +116,23 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   const { mode: preferredMode, setMode, background, scene, setBackground, quality, setQuality, wrap, setWrap, marketByVehicle, setMarketByVehicle, sources, setSources } = useContext(Preferences)!;
   const mode = diagnostic ? '3d' : preferredMode;
   const pictureKey = JSON.stringify([m.profileScope, m.vehicleId, m.vehicle?.vin]);
+  const plateKey = 'model-plate:' + pictureKey;
+  const canReadPlate = !!m.vehicleId && !m.expired && !diagnostic && mode === '3d';
+  const savedPlate = useQuery({ queryKey: [plateKey], enabled: canReadPlate, staleTime: Infinity,
+    queryFn: async () => {
+      const saved = await readDataset<Plate | null>(plateKey);
+      return saved === undefined ? legacyPlate(readSetting<Record<string, string>>('modelPlates', {})[pictureKey]) : saved;
+    } });
+  const plate = canReadPlate ? savedPlate.data ?? null : null;
+  async function setPlate(value: Plate | null) {
+    await saveDataset(plateKey, value);
+    qc.setQueryData([plateKey], value);
+    const legacy = readSetting<Record<string, string>>('modelPlates', {});
+    if (Object.hasOwn(legacy, pictureKey)) {
+      delete legacy[pictureKey];
+      saveSetting('modelPlates', legacy);
+    }
+  }
   const files = useVehicleFiles(!diagnostic && m.vehicleId && !m.expired ? pictureKey : '', mode);
   const { usesModel, usesPhoto } = files;
   const cacheId = m.mode === 'backend' ? m.cloudKey : m.vehicleId;
@@ -132,12 +153,15 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   const backendPreview = m.mode === 'backend' && !!m.cloudKey && !m.expired && !diagnostic &&
     canUseBackendPreview(m.vehicle, m.vehicleId);
   const reviewC10 = backendPreview && isReviewC10(__LEAPMORE_C10_REVIEW__, m.backendInfo, m.vehicle);
-  const { trunkOpen, windowPercent, speedKmh, driving } = m.current;
-  const [lf, rf, lr, rr] = windowPercent ?? [];
-  const moving = driving === true && m.scenario === 'normal';
-  const pose = useMemo(() => reviewC10 && !usesModel && mode === '3d'
-    ? c10Pose(trunkOpen, [lf, rf, lr, rr], speedKmh, moving) : undefined,
-  [reviewC10, usesModel, mode, trunkOpen, lf, rf, lr, rr, speedKmh, moving]);
+  const controls = useVehicleControls();
+  const { speedKmh, driving } = m.current;
+  const current = !diagnostic && !m.expired && m.scenario === 'normal' && !mediaDenied &&
+    (m.simulated ? controls.demoControlsReady : !!m.modelReport);
+  const moving = driving === true && current &&
+    (m.current.charging === 'unplugged' || m.current.charging === 'unknown');
+  const demo = m.simulated && current ? controls.settings : undefined;
+  const report = current && !m.simulated ? m.modelReport : undefined;
+  const pose = useMemo(() => modelPose(report, demo, m.current.charging), [report, demo, m.current.charging]);
   useEffect(() => {
     if (!mediaDenied || !m.cloudKey) return;
     for (const part of ['3d', 'picture-manifest', 'car-picture-urls']) {
@@ -197,10 +221,14 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   const photo = useQuery({ queryKey: photoKey, enabled: readOfficial && useLegacy,
     queryFn: ctx => m.backendClient ? m.backendClient.getCarPictures(m.vehicleId, ctx.signal) : m.client!.getCarPictures(m.vehicleId),
     retry: false, staleTime: 600_000 });
-  const localViewer = __LEAPMORE_LOCAL_3D__ && (reviewC10 || m.simulated && modelName === 'C10')
-    ? import.meta.env.BASE_URL + 'car3d-demo/view.html?' + new URLSearchParams({
-      car: 'C10', year: '2026', trim: '605激光雷达版', color: '2', seat: '5', radius: '19', offset: '.44',
-    }) : '';
+  const localModel: Record<string, string> | undefined = reviewC10 || m.simulated && modelName === 'C10'
+    ? { car: 'C10', year: '2026', trim: '605激光雷达版', color: '2' }
+    : __LEAPMORE_DRIVE_REVIEW__ && m.simulated && modelName === 'B10'
+      ? { car: 'B10', year: '2025', trim: '510悦享版', color: '5' }
+      : __LEAPMORE_LOCAL_LAFA5__ && m.simulated && modelName === 'Lafa5'
+        ? { car: 'B05', alias: 'Lafa5', year: '2026', trim: '515Max', color: '33' } : undefined;
+  const localViewer = __LEAPMORE_LOCAL_3D__ && localModel
+    ? import.meta.env.BASE_URL + 'car3d-demo/view.html?' + new URLSearchParams({ ...localModel, seat: '5', radius: '19', offset: '.44' }) : '';
   const colors = usesModel ? files.model?.colors ?? [] : mediaDenied ? [] : cloud.data?.colors ?? [];
   const factoryPaint = usesModel ? colors.find(row => row.hex === files.model?.defaultColor) :
     colors.find(row => row.tsp === new URLSearchParams(cloud.data?.params).get('color'));
@@ -211,6 +239,9 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
     else void files.change('model', { paint: { hex, name } }).catch(() => m.setToast('未能保存本地车模配色'));
   }
   const family = marketFamily(m.vehicle?.carType, modelName);
+  // Send a bounded visual hint to the sandbox, never the live speed or vehicle payload.
+  const motionLevel = moving && speedKmh != null &&
+    Number.isFinite(speedKmh) && speedKmh > 0 ? Math.max(1, Math.round(20 * speedKmh / (speedKmh + 42))) : 0;
   const demoC10 = m.simulated && family === 'C10';
   const night = mode === '2d' ? m.colorScheme === 'dark' : scene === 'night' || scene === 'aurora';
   const sample = reviewC10 ? asset(night ? 'hero-night.png' : 'hero-day.png') :
@@ -258,7 +289,7 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
     cacheId, mediaDenied, noModel, retryingModel, backendPreview, phase, setPhase, fallback, canRetryModel: read3D && !diagnostic,
     retryModel,
     modelRetryFailed: matchingRetry && modelRetry.isError,
-    reviewC10, pose,
+    reviewC10, pose, motionLevel, plate, setPlate,
     paintOverride: m.hasCustomPaint || m.simulated || reviewC10 ? m.paint.hex : '',
     viewer: !usesModel && !files.pending && !mediaDenied && mode === '3d' && !paused ? cloud.data?.url ?? localViewer : '' };
 }
@@ -397,14 +428,17 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
       slotsOf(items).filter((item): item is Decoration => !!item).map(item => ({ ...item, image: texture(item) }))]));
     return Object.keys(faces).length ? JSON.stringify({ version: 3, faces }) : 'null';
   }, [viewer, visible, wrap]);
-  const appearance = useMemo(() => ({ t: 'appearance', background, paint: paintOverride, quality, wrap: wrapPayload }),
-    [background, paintOverride, quality, wrapPayload]);
+  const plate = usePlateTexture(viewer ? visual.plate : null);
+  const appearance = useMemo(() => ({ t: 'appearance', background, paint: paintOverride, quality, wrap: wrapPayload, plate }),
+    [background, paintOverride, quality, wrapPayload, plate]);
   const latestAppearance = useRef(appearance);
   latestAppearance.current = appearance;
   const latestVisibility = useRef(visible);
   latestVisibility.current = visible;
   const latestPose = useRef(visual.pose);
   latestPose.current = visual.pose;
+  const latestMotion = useRef(visual.motionLevel);
+  latestMotion.current = visual.motionLevel;
   const surface = home ? 'home' : editingWrap ? 'wrap' : 'appearance';
   const latestSurface = useRef(surface);
   latestSurface.current = surface;
@@ -416,7 +450,8 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
       const floor = getComputedStyle(document.documentElement).getPropertyValue('--night-floor').trim();
       target.postMessage({ t: 'surface', view: latestSurface.current }, origin);
       target.postMessage({ ...latestAppearance.current, floor }, origin);
-      if (!isolated && latestPose.current) target.postMessage(latestPose.current, origin);
+      target.postMessage({ t: 'motion', level: latestSurface.current === 'home' ? latestMotion.current : 0 }, origin);
+      target.postMessage(latestPose.current, origin);
     }
     target?.postMessage({ t: 'visibility', visible: latestVisibility.current }, origin);
   }, [isolated]);
@@ -472,8 +507,12 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     if (viewer) sendPresentation();
   }, [viewer, appearance, visible, surface, sendPresentation]);
   useEffect(() => {
-    if (viewer && visible && !isolated && phase === 'full' && visual.pose)
-      frame.current?.contentWindow?.postMessage(visual.pose, location.origin);
+    if (viewer && visible && home && phase === 'full')
+      frame.current?.contentWindow?.postMessage({ t: 'motion', level: visual.motionLevel }, isolated ? '*' : location.origin);
+  }, [viewer, visible, home, phase, isolated, visual.motionLevel]);
+  useEffect(() => {
+    if (viewer && visible && phase === 'full')
+      frame.current?.contentWindow?.postMessage(visual.pose, isolated ? '*' : location.origin);
   }, [viewer, visible, isolated, phase, visual.pose]);
   useEffect(() => {
     const target = frame.current?.contentWindow;
@@ -512,7 +551,7 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     {files.model && status !== 'unavailable' && <Suspense fallback={null}>
       <ImportedModel key={files.selection.model?.revision} format={files.model.format} bytes={files.model.bytes}
         config={files.model.config} paint={files.selection.model?.paint?.hex ?? files.model.defaultColor} home={home}
-        visible={visible} quality={quality} background={background} onReady={loaded} onError={failed}
+        visible={visible} quality={quality} background={background} motionLevel={visual.motionLevel} onReady={loaded} onError={failed}
         tireView={tireView} onTireProjection={onTireProjection} />
     </Suspense>}
     {viewer && (status === 'loading' || status === 'full') &&

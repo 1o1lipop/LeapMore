@@ -1,12 +1,14 @@
 import { CapacitorPlugin, PluginCall } from 'harmony-capacitor';
 import { abilityAccessCtrl, bundleManager, common, ConfigurationConstant, Permissions } from '@kit.AbilityKit';
 import { util, url } from '@kit.ArkTS';
+import { image } from '@kit.ImageKit';
+import { WidgetValues } from '../widget/WidgetValues';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { asset } from '@kit.AssetStoreKit';
 import { connection, http, socket } from '@kit.NetworkKit';
 import { rcp } from '@kit.RemoteCommunicationKit';
 import { preferences } from '@kit.ArkData';
-import { formBindingData, formProvider } from '@kit.FormKit';
+import { formBindingData, formInfo, formProvider } from '@kit.FormKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { userAuth } from '@kit.UserAuthenticationKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
@@ -32,6 +34,7 @@ export class LeapSettings extends CapacitorPlugin {
     this.registerMethod('checkBluetooth', call => { this.checkBluetooth(call); });
     this.registerMethod('saveCsv', call => { this.saveText(call); });
     this.registerMethod('saveText', call => { this.saveText(call); });
+    this.registerMethod('downloadPackage', call => { this.downloadPackage(call); });
     this.registerMethod('saveTripFile', call => { this.saveArchive(call); });
     this.registerMethod('saveModelFile', call => { this.saveModelFile(call); });
     this.registerMethod('saveRewardImage', call => {
@@ -159,6 +162,40 @@ export class LeapSettings extends CapacitorPlugin {
       jsonLength > 0 && jsonLength % 4 === 0 && jsonLength <= bytes - 20;
   }
 
+  private downloadingPackage: boolean = false;
+
+  private async downloadPackage(call: PluginCall): Promise<void> {
+    const address = call.getString('url');
+    const name = hapName(address);
+    if (!name || this.downloadingPackage) { reject(call, '安装包地址无效或正在下载'); return; }
+    this.downloadingPackage = true;
+    try {
+      const path = this.context.cacheDir + '/leapmore-update-' + util.generateRandomUUID() + '.hap';
+      const source = await fileIo.open(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.NOFOLLOW);
+      const result: SaveResult = { saved: false };
+      try {
+        const size = await fetchHap(address, name, source.fd);
+        await checkHap(source.fd, size);
+        const options = new picker.DocumentSaveOptions();
+        options.newFileNames = [name];
+        const targets = await new picker.DocumentViewPicker(this.context).save(options);
+        if (targets.length > 0) {
+          fileIo.lseek(source.fd, 0);
+          const dest = await fileIo.open(targets[0], fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+          try {
+            await fileIo.copyFile(source.fd, dest.fd);
+            if ((await fileIo.stat(dest.fd)).size !== size) throw new Error('写入不完整');
+            result.saved = true;
+          } finally { await fileIo.close(dest); }
+        }
+      } finally {
+        try { await fileIo.close(source); } finally { await fileIo.unlink(path); }
+      }
+      call.resolve(result);
+    } catch { reject(call, '下载或保存安装包失败'); }
+    finally { this.downloadingPackage = false; }
+  }
+
   private async saveArchive(call: PluginCall): Promise<void> {
     const name = call.getString('name');
     const token = call.getString('token');
@@ -241,6 +278,79 @@ export class LeapSettings extends CapacitorPlugin {
       call.resolve(result);
     } catch { reject(call, '无法保存文件'); }
   }
+}
+
+// Accept only the HAP destinations constructed by releases.ts. Never use a server-provided filename.
+function hapName(address: string): string {
+  if (typeof address !== 'string' || address.length > 512) return '';
+  const match = /^https:\/\/(?:leapmore\.mirato66\.cloud\/downloads\/|(?:github\.com\/MiRaToo\/LeapMore|gitcode\.com\/MiraRato\/LeapMore)\/releases\/download\/v?\d+\.\d+\.\d+[a-zA-Z0-9.+-]*\/)([a-zA-Z0-9][a-zA-Z0-9._+-]{0,180}\.[hH][aA][pP])(?:\?v=[a-f0-9]{16})?$/.exec(address.replace(/%2B/g, '+'));
+  return match ? match[1] : '';
+}
+
+async function fetchHap(address: string, name: string, fd: number): Promise<number> {
+  const max = 256 * 1024 * 1024;
+  for (let hop = 0; hop <= 4; hop++) {
+    const transport = rcp.createSession({ requestConfiguration: { transfer: {
+      autoRedirect: false, timeout: { connectMs: 15000, transferMs: 600000 }
+    } }, headers: { 'accept-encoding': 'identity' } });
+    try {
+      let bytes = 0;
+      let failed = false;
+      const receive: rcp.IncomingDataCallback = (chunk: ArrayBuffer): void => {
+        if (failed) return;
+        try {
+          if (bytes + chunk.byteLength > max) throw new Error('安装包过大');
+          let offset = 0;
+          while (offset < chunk.byteLength) {
+            const count = fileIo.writeSync(fd, offset === 0 ? chunk : chunk.slice(offset));
+            if (count <= 0) throw new Error('写入不完整');
+            offset += count;
+          }
+          bytes += offset;
+        } catch {
+          failed = true;
+          transport.cancel();
+        }
+      };
+      const reply = await transport.get(address, receive);
+      if (failed) throw new Error('安装包写入失败');
+      if ([301, 302, 303, 307, 308].includes(reply.statusCode)) {
+        const next = reply.headers.location || '';
+        const asset = address.startsWith('https://github.com/') &&
+          /^https:\/\/release-assets\.githubusercontent\.com\/github-production-release-asset\/[^\s#\\]+$/.test(next);
+        if (!asset && hapName(next) !== name) throw new Error('无效的下载地址');
+        await fileIo.truncate(fd, 0);
+        fileIo.lseek(fd, 0);
+        address = next;
+        continue;
+      }
+      const length = reply.headers['content-length'];
+      if (reply.statusCode !== 200 || reply.headers['content-range'] !== undefined ||
+        (length !== undefined && Number(length) !== bytes)) throw new Error('安装包下载不完整');
+      return bytes;
+    } finally { transport.close(); }
+  }
+  throw new Error('下载重定向次数过多');
+}
+
+// Check the ZIP header and end-of-directory so HTML errors and truncated transfers are not exported.
+async function checkHap(fd: number, size: number): Promise<void> {
+  if (size < 52 || (await fileIo.stat(fd)).size !== size) throw new Error('安装包大小异常');
+  const header = new ArrayBuffer(4);
+  fileIo.lseek(fd, 0);
+  if (await fileIo.read(fd, header) !== 4 || new DataView(header).getUint32(0, true) !== 0x04034b50) {
+    throw new Error('安装包格式异常');
+  }
+  const tail = new ArrayBuffer(Math.min(size, 65535 + 22));
+  fileIo.lseek(fd, size - tail.byteLength);
+  if (await fileIo.read(fd, tail) !== tail.byteLength) throw new Error('安装包读取失败');
+  const view = new DataView(tail);
+  for (let i = tail.byteLength - 22; i >= 0; i--) {
+    if (view.getUint32(i, true) === 0x06054b50 && view.getUint16(i + 10, true) > 0 &&
+      view.getUint16(i + 20, true) === tail.byteLength - i - 22 &&
+      view.getUint32(i + 12, true) + view.getUint32(i + 16, true) === size - tail.byteLength + i) return;
+  }
+  throw new Error('安装包格式异常');
 }
 
 export class Vault {
@@ -543,6 +653,7 @@ export class LeapNet extends CapacitorPlugin {
 }
 
 export interface VehicleSummary {
+  upperScale?: number;
   vehicleName?: string; vehicleArt?: string; reportTime?: string; tireBars?: string[]; tireAlert?: boolean;
   electricRange?: string; fuelRange?: string;
   range?: string; rangeLabel?: string; soc?: string; fuel?: string; charging?: string; chargeStatus?: string;
@@ -551,9 +662,8 @@ export interface VehicleSummary {
   lockAction?: string; simulated?: boolean; canLocate?: boolean; canLock?: boolean; canControl?: boolean; canTrunk?: boolean; canFind?: boolean;
   directTarget?: string; directActions?: Record<string, string>; directFeedback?: string;
 }
-interface CardData extends VehicleSummary {
-  dimension: number; fontScale: number; stale: boolean; directLock: string; directClimate: string; directTrunk: string; directFind: string;
-}
+interface PreviewResult { image: string; width: number; height: number; actual: boolean; }
+type PreviewSnapshot = (data: WidgetValues, width: number, height: number) => Promise<image.PixelMap>;
 interface WidgetAction { action?: string; }
 let pendingWidget: string | undefined;
 export function acceptWidgetAction(action: string): void {
@@ -565,17 +675,26 @@ export function widgetPrefs(context: common.Context): preferences.Preferences {
 export function widgetSummary(prefs: preferences.Preferences): VehicleSummary {
   const at = prefs.getSync('updated', 0) as number;
   const key = at > 0 && at === prefs.getSync('direct-result-at', 0) ? 'direct-result' : 'summary';
-  return JSON.parse(prefs.getSync(key, '{}') as string) as VehicleSummary;
+  const value = JSON.parse(prefs.getSync(key, '{}') as string) as VehicleSummary;
+  // A pending direct-action result and the last report share the same presentation.
+  value.upperScale = prefs.getSync('upper-scale', value.upperScale ?? 1) as number;
+  return value;
 }
 export function widgetData(prefs: preferences.Preferences, dimension: number, systemMode?: ConfigurationConstant.ColorMode,
   fontScale: number = 1): formBindingData.FormBindingData {
   const value = widgetSummary(prefs);
   const updated = prefs.getSync('updated', 0) as number;
+  return formBindingData.createFormBindingData(widgetValues(value, dimension, updated, systemMode, fontScale));
+}
+
+function widgetValues(value: VehicleSummary, dimension: number, updated: number, systemMode: ConfigurationConstant.ColorMode | undefined,
+  fontScale: number): WidgetValues {
   const stale = Date.now() - updated > 900_000;
   // Older and partial snapshots must keep the combined range intact.
   const distance = /^\d+(?:[.,]\d+)? km$/;
   const splitRange = distance.test(value.electricRange ?? '') && distance.test(value.fuelRange ?? '');
-  const data: CardData = {
+  return {
+    upperScale: value.upperScale ?? 1,
     dimension: dimension,
     fontScale: fontScale > 0 ? fontScale : 1,
     stale: stale,
@@ -588,8 +707,8 @@ export function widgetData(prefs: preferences.Preferences, dimension: number, sy
     tireBars: value.tireBars ?? [],
     tireAlert: value.tireAlert === true,
     range: value.range ?? '— km',
-    electricRange: splitRange ? value.electricRange : '',
-    fuelRange: splitRange ? value.fuelRange : '',
+    electricRange: splitRange ? value.electricRange ?? '' : '',
+    fuelRange: splitRange ? value.fuelRange ?? '' : '',
     rangeLabel: value.rangeLabel ?? '续航',
     colorScheme: value.colorScheme ?? (systemMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK ? 'dark' : 'light'),
     climateOn: value.climateOn === true,
@@ -615,13 +734,16 @@ export function widgetData(prefs: preferences.Preferences, dimension: number, sy
     directTrunk: value.directActions?.['trunk'] ?? '',
     directFind: value.directActions?.['find'] ?? '',
   };
-  return formBindingData.createFormBindingData(data);
 }
+
 export class LeapWidget extends CapacitorPlugin {
   private context: common.UIAbilityContext;
-  constructor(context: common.UIAbilityContext) {
+  private snapshot: PreviewSnapshot;
+  constructor(context: common.UIAbilityContext, snapshot: PreviewSnapshot) {
     super();
     this.context = context;
+    this.snapshot = snapshot;
+    this.registerMethod('preview', call => { this.preview(call); });
     this.registerMethod('update', call => { this.store(call, false); });
     this.registerMethod('clear', call => { this.store(call, true); });
     this.registerMethod('take', call => {
@@ -630,11 +752,71 @@ export class LeapWidget extends CapacitorPlugin {
       call.resolve(result);
     });
   }
+  private async preview(call: PluginCall): Promise<void> {
+    let pixels: image.PixelMap | undefined;
+    let packer: image.ImagePacker | undefined;
+    try {
+      const size = call.getString('size');
+      const family = size === 'small' ? 2 : size === 'medium' ? 3 : size === 'large' ? 4 : 0;
+      if (!family) throw new Error();
+      const custom = call.getBoolean('custom');
+      let width = call.getNumber('width'), height = call.getNumber('height');
+      let actual = false;
+      if (!custom) {
+        // API 20 reports launcher dimensions in vp. Ignore its x/y coordinates.
+        const forms = await formProvider.getPublishedRunningFormInfos().catch((): formInfo.RunningFormInfo[] => []);
+        for (const form of forms) {
+          if (form.formName !== 'LeapMoreVehicle' || form.dimension !== family) continue;
+          const rect = await formProvider.getFormRect(form.formId).catch(() => undefined);
+          if (rect && rect.width >= 60 && rect.height >= 60 && rect.width <= 640 && rect.height <= 640) {
+            width = rect.width;
+            height = rect.height;
+            actual = true;
+            break;
+          }
+        }
+      }
+      if (!(width >= 60 && width <= 640 && height >= 60 && height <= 640)) throw new Error();
+      const config = this.context.config;
+      const font = custom ? call.getNumber('fontScale') : config.fontSizeScale ?? 1;
+      const summary = call.getObject('summary') as VehicleSummary;
+      const values = widgetValues(summary, family, Date.now(), config.colorMode, font);
+      pixels = await this.snapshot(values, width, height);
+      packer = image.createImagePacker();
+      const bytes = await packer.packToData(pixels, { format: 'image/png', quality: 100 });
+      const result: PreviewResult = {
+        image: 'data:image/png;base64,' + new util.Base64Helper().encodeToStringSync(new Uint8Array(bytes)),
+        width: width, height: height, actual: actual,
+      };
+      call.resolve(result);
+    } catch {
+      reject(call, '无法生成小组件预览');
+    } finally {
+      if (packer) await packer.release().catch(() => {});
+      if (pixels) await pixels.release().catch(() => {});
+    }
+  }
+
   private async store(call: PluginCall, clear: boolean): Promise<void> {
     try {
       const prefs = widgetPrefs(this.context);
-      prefs.putSync('summary', clear ? '{}' : JSON.stringify(call.getObject('summary')));
-      prefs.putSync('updated', clear ? 0 : Date.now());
+      if (clear) {
+        prefs.putSync('summary', '{}');
+        prefs.putSync('updated', 0);
+        prefs.deleteSync('upper-scale');
+      } else {
+        const summary = call.getObject('summary') as VehicleSummary;
+        const scale = summary.upperScale ?? 1;
+        summary.upperScale = undefined;
+        const report = JSON.stringify(summary);
+        // Resizing cannot turn an expired snapshot into a fresh control grant
+        // or discard feedback from a direct action made after the last report.
+        prefs.putSync('upper-scale', scale);
+        if (report !== prefs.getSync('summary', '')) {
+          prefs.putSync('summary', report);
+          prefs.putSync('updated', Date.now());
+        }
+      }
       await prefs.flush();
       const catalog = prefs.getAllSync();
       for (const key of Object.keys(catalog)) if (key.startsWith('widget-')) {

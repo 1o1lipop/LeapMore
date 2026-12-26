@@ -8,7 +8,11 @@ enum PhoneApproval {
     typealias Object = [String: Any]
     enum Failure: Error { case mismatch, unavailable }
     static let version = "paired-android-v1"
-    static let leaseMS: Int64 = 24 * 60 * 60 * 1000
+    // Same wire marker as app_phone_keys.py. A finite vehicle share still wins.
+    static let noExpiry: Int64 = 253_402_300_799_000
+    static func withinGrant(_ until: Int64, _ pair: Pair) -> Bool {
+        until > 0 && until <= noExpiry && (pair.shareUntil == 0 || until <= pair.shareUntil)
+    }
     static var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
     static var uuid: String { UUID().uuidString.lowercased() }
 
@@ -133,8 +137,7 @@ enum PhoneApproval {
                   response["request_id"] as? String == request, response["grant_id"] as? String == lease.grantId,
                   let receipt = response["receipt_id"] as? String, validID(receipt), receipt != request,
                   receipt != lease.grantId, expires > time, expires <= min(started + 60_000, limit),
-                  limit > lease.validUntil, limit <= started + leaseMS + 30_000,
-                  pair.shareUntil == 0 || limit <= pair.shareUntil else { throw Failure.mismatch }
+                  limit > lease.validUntil, withinGrant(limit, pair) else { throw Failure.mismatch }
             return (receipt, limit)
         }
 
@@ -150,7 +153,8 @@ enum PhoneApproval {
                 // Continue the local key. Never replace its identity, material or actual peripheral.
                 return VehicleKeyEnrollment(identity: old.identity, material: old.material, modernCar: old.modernCar,
                     peripheral: old.peripheral, minor: old.minor, mode: mode, pending: true,
-                    zone: zone, appliedZone: old.appliedZone, paused: false, approval: lease)
+                    zone: zone, appliedZone: old.appliedZone, paused: false, approval: lease, versioned: old.versioned,
+                    acceptedMinor: old.acceptedMinor)
             }
             guard let issued, issued["installation"] as? String == signer.installation,
                   let type = VehicleKeyType(rawValue: Int(try number(issued["keyType"]))),
@@ -171,9 +175,10 @@ enum PhoneApproval {
             let identity = BluetoothKeyIdentity(account: account, device: signer.installation, vin: pair.vin,
                                                  shareExpiresAt: pair.shared ? Double(pair.shareUntil) : nil)
             let material = VehicleKeyMaterial(keyType: type, publicKey: publicKey, passwordCard: card,
-                                              template: template, signature: signature, address: address)
+                template: template, signature: signature, address: address,
+                protocolMinor: issued["protocolMinor"] as? Int, calibration: issued["calibration"] as? String)
             return VehicleKeyEnrollment(identity: identity, material: material, modernCar: pair.modernCar,
-                peripheral: nil, minor: pair.modernCar ? 9 : 8,
+                peripheral: nil, minor: material.cloudMinor ?? 9,
                 mode: mode, pending: true, zone: zone, appliedZone: .standard, paused: false, approval: lease)
         }
 
@@ -200,11 +205,11 @@ enum PhoneApproval {
 extension PairedVehicleLease {
     func isCurrent(at time: Int64) -> Bool {
         PhoneApproval.validID(grantId) && issuedAt > 0 && issuedAt <= time + 30_000 &&
-        time < validUntil && validUntil <= issuedAt + PhoneApproval.leaseMS + 30_000
+        time < validUntil && validUntil <= PhoneApproval.noExpiry
     }
     func active(_ pair: PhoneApproval.Pair, phone: String, at time: Int64) -> Bool {
         pair.scope == scope && pair.ref == ref && pair.binding == binding && installation == phone &&
-        isCurrent(at: time) && (pair.shareUntil == 0 || validUntil <= pair.shareUntil)
+        isCurrent(at: time) && PhoneApproval.withinGrant(validUntil, pair)
     }
     func allowed(by response: PhoneApproval.Object) -> Bool {
         response["delegation"] as? String == PhoneApproval.version && response["door_access"] as? String == "allowed" &&
@@ -212,7 +217,8 @@ extension PairedVehicleLease {
         ((try? PhoneApproval.number(response["valid_until"])) ?? 0) >= validUntil
     }
     func due(_ response: PhoneApproval.Object, at time: Int64) -> Bool {
-        isCurrent(at: time) && time >= issuedAt && validUntil - time <= 6 * 60 * 60 * 1000 &&
-        allowed(by: response) && ((try? PhoneApproval.number(response["valid_until"])) ?? 0) > validUntil
+        guard isCurrent(at: time), time >= issuedAt, allowed(by: response),
+              let next = try? PhoneApproval.number(response["valid_until"]) else { return false }
+        return next > validUntil && (next == PhoneApproval.noExpiry || validUntil - time <= 6 * 60 * 60 * 1000)
     }
 }
