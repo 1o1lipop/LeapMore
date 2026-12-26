@@ -15,3 +15,12 @@
   animation: none !important;
   transition: none !important;
 }
+
+/* Dims the receding page during iOS push/pop and interactive swipe-back. */
+.page-transition-dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  opacity: 0;
+}

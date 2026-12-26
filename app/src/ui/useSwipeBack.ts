@@ -29,6 +29,12 @@ type Drag = {
 };
 const translate = (x: number) => `translateX(${x}px)`;
 const stackLimit = 4;
+// Page push/pop mirrors UINavigationController: a soft ease-in-out that settles
+// in ~240ms while the parent recedes 30% and darkens by ~9%. Fitted to a native
+// iOS reference recording (the old ease-out curve jumped 60% in the first frame
+// and then crawled, which read as abrupt).
+const iosPageCurve = 'cubic-bezier(.25,0,.45,1)';
+const parentDim = .09;
 
 export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<HTMLDivElement>, route: string, scope: string, enabled: boolean) {
   const stack = useRef<Snapshot[]>([]);
@@ -56,6 +62,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let drag: Drag | undefined;
     let settling = false;
     let preview: HTMLElement | undefined;
+    let dim: HTMLElement | undefined;
     let automatic = false;
     let tracking = false;
     let animations: Animation[] = [];
@@ -78,6 +85,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         preview = undefined;
       }
       if (tracking) front.style.removeProperty('transform');
+      if (dim) {
+        dim.remove();
+        dim = undefined;
+      }
       tracking = false;
       root.classList.remove('swipe-back-previewing', 'page-entering');
     }
@@ -93,24 +104,47 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       return preview;
     }
 
+    // iOS dims the receding page as it slides away; a flat black layer keeps
+    // this a compositor-only opacity animation on the WebView.
+    function createDim(aboveView: boolean) {
+      dim = document.createElement('div');
+      dim.className = 'page-transition-dim';
+      dim.setAttribute('aria-hidden', 'true');
+      dim.style.zIndex = aboveView ? '2' : '0';
+      root.append(dim);
+      return dim;
+    }
+
     // Progress 0 shows the child, 1 shows its parent. Both layers travel on the same clock.
     function transition(child: HTMLElement, parent: HTMLElement, width: number, from: number, to: number, done: () => void, velocity = 0) {
+      const ios = platform === 'ios';
       const fade = automatic && android;
       const childFrame = (p: number) => ({ transform: translate(width * p * (fade ? .16 : 1)), opacity: fade ? 1 - p : 1 });
-      const parentFrame = (p: number) => ({
-        transform: `${translate(width * (p - 1) * parallax)} scale(${(1 - .04 * (1 - p)).toFixed(4)})`,
-      });
+      const parentFrame = (p: number) => ios
+        ? { transform: translate(width * (p - 1) * parallax) }
+        : { transform: `${translate(width * (p - 1) * parallax)} scale(${(1 - .04 * (1 - p)).toFixed(4)})` };
+      const dimFrame = (p: number) => ({ opacity: parentDim * (1 - p) });
       // iOS interactive dismissal continues from release velocity with a 190-280ms
-      // ease-out, instead of snapping to the edge in ~115ms.
-      const duration = automatic ? (android ? 230 : 340) :
+      // ease-out, instead of snapping to the edge in ~115ms. Page push/pop instead
+      // uses the iOS navigation curve and a measured ~240ms settle.
+      const duration = automatic ? (android ? 230 : 240) :
         Math.round(Math.min(280, Math.max(190, 200 + 80 * Math.abs(to - from) - Math.min(40, Math.max(0, velocity) * 30))));
       const timing: KeyframeAnimationOptions = {
-        duration, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both',
+        duration, easing: automatic && ios ? iosPageCurve : 'cubic-bezier(.32,.72,0,1)', fill: 'both',
       };
       const main = child.animate([childFrame(from), childFrame(to)], timing);
       animations = [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
+      if (ios) {
+        const layer = dim ?? createDim(parent === front);
+        animations.push(layer.animate([dimFrame(from), dimFrame(to)], timing));
+      }
       main.onfinish = () => {
-        if (!automatic && preview && !reduced.matches) {
+        // On iOS the interactive dismissal ends flush against the parent
+        // snapshot, so hand straight back to the router: the snapshot leaves
+        // and the real page arrives in the same commit. Dissolving the snapshot
+        // first exposes the bare page background (a dark flash in dark theme)
+        // until the routed page paints.
+        if (!automatic && preview && !reduced.matches && platform !== 'ios') {
           // Dissolve the snapshot into the live page so the last frame never pops.
           const dissolve = preview.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: 'ease-out', fill: 'forwards' });
           animations.push(dissolve);
@@ -219,7 +253,13 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (reduced.matches) return;
       tracking = true;
       front.style.transform = translate(preview ? distance : Math.min(distance * .27, 56));
-      if (preview) preview.style.transform = translate((distance - gesture.width) * parallax);
+      if (preview) {
+        preview.style.transform = translate((distance - gesture.width) * parallax);
+        if (platform === 'ios') {
+          const layer = dim ?? createDim(false);
+          layer.style.opacity = String(parentDim * (1 - Math.min(1, distance / gesture.width)));
+        }
+      }
     }
 
     function move(event: TouchEvent) {
