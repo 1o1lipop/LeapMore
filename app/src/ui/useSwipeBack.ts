@@ -94,17 +94,29 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     }
 
     // Progress 0 shows the child, 1 shows its parent. Both layers travel on the same clock.
-    function transition(child: HTMLElement, parent: HTMLElement, width: number, from: number, to: number, done: () => void) {
+    function transition(child: HTMLElement, parent: HTMLElement, width: number, from: number, to: number, done: () => void, velocity = 0) {
       const fade = automatic && android;
       const childFrame = (p: number) => ({ transform: translate(width * p * (fade ? .16 : 1)), opacity: fade ? 1 - p : 1 });
-      const parentFrame = (p: number) => ({ transform: translate(width * (p - 1) * parallax) });
-      const duration = automatic ? (android ? 230 : 340) : 115 + 135 * Math.abs(to - from);
+      const parentFrame = (p: number) => ({
+        transform: `${translate(width * (p - 1) * parallax)} scale(${(1 - .04 * (1 - p)).toFixed(4)})`,
+      });
+      // iOS interactive dismissal continues from release velocity with a 190-280ms
+      // ease-out, instead of snapping to the edge in ~115ms.
+      const duration = automatic ? (android ? 230 : 340) :
+        Math.round(Math.min(280, Math.max(190, 200 + 80 * Math.abs(to - from) - Math.min(40, Math.max(0, velocity) * 30))));
       const timing: KeyframeAnimationOptions = {
-        duration, easing: automatic ? 'cubic-bezier(.22,.72,.22,1)' : 'cubic-bezier(.22,.8,.3,1)', fill: 'both',
+        duration, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both',
       };
       const main = child.animate([childFrame(from), childFrame(to)], timing);
       animations = [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
-      main.onfinish = done;
+      main.onfinish = () => {
+        if (!automatic && preview && !reduced.matches) {
+          // Dissolve the snapshot into the live page so the last frame never pops.
+          const dissolve = preview.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: 'ease-out', fill: 'forwards' });
+          animations.push(dissolve);
+          dissolve.onfinish = done;
+        } else done();
+      };
     }
 
     if (native && arrival && (arrival.back || enabled) && !reduced.matches && !modalOpen()) {
@@ -234,7 +246,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         if (!commit || !canReturn(ended)) { reset(); return; }
         resetTimer = window.setTimeout(reset, 500);
         ended.link.click();
-      });
+      }, ended.speed);
     }
 
     function finish(event: TouchEvent) {
