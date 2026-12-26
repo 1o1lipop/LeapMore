@@ -1,0 +1,25 @@
+format_version: '11'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: other
+trigger_map: []
+workflows:
+  ios-ipa:
+    steps:
+      - git-clone@8: {}
+      - script@1:
+          title: Install deps
+          inputs:
+            - content: |
+                cd app
+                npm i -g pnpm@11.29.0
+                pnpm install --frozen-lockfile
+                gem install --user-install xcodeproj --no-document
+      - script@1:
+          title: Build IPA
+          inputs:
+            - content: |
+                cd app
+                LEAPMORE_SHOW_BUILD_COMMIT=1 pnpm package:ios
+      - deploy-to-bitrise-io@2:
+          inputs:
+            - deploy_path: app/ios/build/LeapMore-v*-ios.ipa
