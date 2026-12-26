@@ -21,3 +21,16 @@ export function capturePage(root: HTMLElement, viewport: HTMLElement, className:
   page.classList.add(className);
   return { page, scrollTop: viewport.scrollTop };
 }
+
+// Overlay a real native screenshot on a cloned snapshot so WebGL canvases
+// (3D car model, maps) and the UIKit tab bar appear instead of empty boxes.
+export function applyNativeSnapshot(page: HTMLElement, image: string) {
+  if (page.querySelector('img.swipe-back-native-image')) return;
+  const overlay = document.createElement('img');
+  overlay.className = 'swipe-back-native-image';
+  overlay.src = image;
+  overlay.alt = '';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:9999';
+  page.append(overlay);
+}

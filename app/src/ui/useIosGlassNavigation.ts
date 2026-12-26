@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
@@ -9,8 +9,16 @@ const bridge = registerPlugin<{
     visible: true; dark: boolean; iconMasks?: string[]; selected: number;
     systemTabBar: true; blocked: boolean; tint?: number;
   }): Promise<{ system?: boolean }>;
+  snapshot(): Promise<{ image?: string }>;
   addListener(event: 'systemTabSelected', listener: (data: { index: number }) => void): Promise<PluginListenerHandle>;
 }>(name);
+
+// Native compositor snapshot includes WebGL canvases and the UIKit tab bar,
+// neither of which survives a DOM clone used for swipe-back previews.
+export function captureIosNativeSnapshot(): Promise<string | undefined> {
+  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve(undefined);
+  return bridge.snapshot().then(result => result.image).catch(() => undefined);
+}
 
 const iconMasks = new Map<string, Promise<string>>();
 

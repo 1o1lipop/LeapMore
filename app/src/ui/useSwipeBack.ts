@@ -2,7 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { pageNavigationEvent } from './pageNavigation';
-import { capturePage } from './pageSnapshot';
+import { applyNativeSnapshot, capturePage } from './pageSnapshot';
+import { captureIosNativeSnapshot } from './useIosGlassNavigation';
 import './pageTransition.css';
 
 const protectedControls = 'input, select, textarea, dialog, [role="slider"], [contenteditable], [data-no-swipe-back], .amap-view, .sample-timeline, .energy-plot, .model-orbit, .paint-picker, .wrap-editor, .trip-metrics-handle';
@@ -17,7 +18,10 @@ export function visibleBackLink(root: ParentNode = document) {
   return links.length === 1 ? links[0] : undefined;
 }
 
-type Snapshot = ReturnType<typeof capturePage> & { from: string; to: string; scope: string; back: boolean };
+type Snapshot = ReturnType<typeof capturePage> & {
+  from: string; to: string; scope: string; back: boolean;
+  image?: string; onImage?: (image: string) => void;
+};
 type TouchOrigin = { id: number; x: number; y: number };
 type Drag = {
   touch?: TouchOrigin; dx: number; width: number; active: boolean; link: HTMLAnchorElement; href: string;
@@ -81,6 +85,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     function mount(saved: Snapshot) {
       preview = saved.page;
       root.append(preview);
+      if (saved.image) applyNativeSnapshot(preview, saved.image);
+      else saved.onImage = image => {
+        if (preview?.parentElement === root) applyNativeSnapshot(preview, image);
+      };
       preview.querySelector<HTMLElement>('.app-view')?.scrollTo(0, saved.scrollTop);
       return preview;
     }
@@ -115,7 +123,18 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (to === here || !to.startsWith('#/') || reduced.matches || settling || modalOpen() || (back && !native)) return;
       if (automatic || drag) reset();
       // Clones are inert, so previews never start another model, map or data request.
-      pending.current = { ...capturePage(root, front, 'swipe-back-snapshot'), from: here, to, scope, back };
+      const snap: Snapshot = { ...capturePage(root, front, 'swipe-back-snapshot'), from: here, to, scope, back };
+      pending.current = snap;
+      // Entering a child page captures the home screen: ask iOS for a real
+      // composited image so WebGL car model and native tab bar are not blank.
+      if (platform === 'ios' && !back) {
+        void captureIosNativeSnapshot().then(image => {
+          if (!image) return;
+          snap.image = image;
+          snap.onImage?.(image);
+          snap.onImage = undefined;
+        });
+      }
       window.clearTimeout(pendingTimer);
       pendingTimer = window.setTimeout(() => { pending.current = undefined; }, 1000);
     }
