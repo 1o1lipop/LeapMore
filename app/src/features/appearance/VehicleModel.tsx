@@ -110,6 +110,16 @@ export function useVehicleScene() {
   return mode === '3d' ? scene : '2d';
 }
 
+/** The 2D market variant selected for the active vehicle, if any. */
+export function useSelectedMarket() {
+  const m = useModelContext();
+  const { marketByVehicle } = useContext(Preferences)!;
+  const pictureKey = JSON.stringify([m.profileScope, m.vehicleId, m.vehicle?.vin]);
+  const saved = marketByVehicle[pictureKey] ?? (m.mode === 'backend' ? undefined : marketByVehicle[m.vehicleId]);
+  // Earlier demo selections sometimes stored a C10 illustration for another model.
+  return saved?.image?.endsWith('/c10.png') && saved.model !== 'C10' ? undefined : saved;
+}
+
 export function useVehicleVisual(paused = false, visible = true, diagnostic = false) {
   const m = useModelContext();
   const qc = useQueryClient();
@@ -136,9 +146,7 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   const files = useVehicleFiles(!diagnostic && m.vehicleId && !m.expired ? pictureKey : '', mode);
   const { usesModel, usesPhoto } = files;
   const cacheId = m.mode === 'backend' ? m.cloudKey : m.vehicleId;
-  const saved = marketByVehicle[pictureKey] ?? (m.mode === 'backend' ? undefined : marketByVehicle[m.vehicleId]);
-  // Earlier demo selections sometimes stored a C10 illustration for another model.
-  const market = saved?.image?.endsWith('/c10.png') && saved.model !== 'C10' ? undefined : saved;
+  const market = useSelectedMarket();
   const preferredSource = sources[pictureKey] ?? (market?.image ? 'market' : 'auto');
   const requestedSource = mode === '2d' ? preferredSource : 'auto';
   function setSource(next: PictureSource | 'imported') {
