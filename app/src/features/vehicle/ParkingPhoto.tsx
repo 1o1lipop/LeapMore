@@ -4,7 +4,14 @@ import { Sheet } from '../../ui/components';
 import { useModelContext } from '../context';
 import { Icon } from '../../ui/Icon';
 import { imageSource } from '../../data/backend/protocol';
+import { useSelectedMarket } from '../appearance/VehicleModel';
 import garage from './garage.svg';
+
+/** Only an explicitly non-LiDAR trim removes parking photos; unknown keeps them. */
+export function useParkingPhotoAvailable() {
+  const market = useSelectedMarket();
+  return !market?.trim || /激光雷达/i.test(market.trim);
+}
 
 export function ParkingPhoto({ close }: { close: () => void }) {
   const m = useModelContext();
