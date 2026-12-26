@@ -264,7 +264,7 @@ function Screen() {
     const entry = body.current?.animate?.([
       { opacity: .88, transform: `translateX(${tab > from ? (platform === 'ios' ? 12 : 8) : (platform === 'ios' ? -12 : -8)}px)` },
       { opacity: 1, transform: 'translateX(0)' },
-    ], { duration: motionDuration(170, 300), easing: motionEasing('cubic-bezier(.23, 1, .32, 1)') });
+    ], { duration: motionDuration(170, 260), easing: motionEasing('cubic-bezier(.23, 1, .32, 1)', 'cubic-bezier(.25, 0, .45, 1)') });
     return () => entry?.cancel();
   }, [main, tab, platform]);
   const focus = useRef(path);
