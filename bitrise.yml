@@ -20,13 +20,14 @@ workflows:
             - content: |
                 cd app
                 LEAPMORE_SHOW_BUILD_COMMIT=1 pnpm package:ios
+      - script@1:
+          title: Repack as zip
+          inputs:
+            - content: |
+                cp app/ios/build/LeapMore-v0.2.2-ios.ipa "$BITRISE_DEPLOY_DIR/LeapMore-v0.2.2-ios.zip"
       - deploy-to-bitrise-io@2:
           inputs:
-            - deploy_path: app/ios/build/LeapMore-v0.2.2-ios.ipa
-    meta:
-      bitrise.io:
-        stack: osx-xcode-26.6.x
-        machine_type_id: g2.mac.large
+            - deploy_path: $BITRISE_DEPLOY_DIR/LeapMore-v0.2.2-ios.zip
 meta:
   bitrise.io:
     stack: osx-xcode-26.6.x
