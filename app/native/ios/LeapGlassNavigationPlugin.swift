@@ -58,24 +58,32 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let config = WKSnapshotConfiguration()
             config.rect = webView.bounds
-            config.snapshotWidth = NSNumber(value: webView.bounds.width)
-            webView.takeSnapshot(with: config) { [weak self] image, error in
-                guard let self, let image else {
+            // snapshotWidth is in pixels, while bounds.width is in points.
+            config.snapshotWidth = NSNumber(value: webView.bounds.width * UIScreen.main.scale)
+            webView.takeSnapshot(with: config) { image, error in
+                guard let image else {
                     call.reject(error?.localizedDescription ?? "无法生成快照")
                     return
                 }
-                let bounds = webView.bounds
-                let composed = UIGraphicsImageRenderer(size: bounds.size).image { _ in
-                    image.draw(in: bounds)
-                    if let overlay = self.systemTabBar?.overlay, !overlay.isHidden {
-                        overlay.drawHierarchy(in: overlay.bounds, afterScreenUpdates: false)
+                // Hop back to the main actor before touching UIKit / @MainActor state.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let webView = self.bridge?.webView else {
+                        call.reject("无法获取 WebView 快照")
+                        return
                     }
+                    let bounds = webView.bounds
+                    let composed = UIGraphicsImageRenderer(size: bounds.size).image { _ in
+                        image.draw(in: bounds)
+                        if let overlay = self.systemTabBar?.overlay, !overlay.isHidden {
+                            overlay.drawHierarchy(in: overlay.bounds, afterScreenUpdates: false)
+                        }
+                    }
+                    guard let data = composed.jpegData(compressionQuality: 0.85) else {
+                        call.reject("无法编码快照")
+                        return
+                    }
+                    call.resolve(["image": "data:image/jpeg;base64," + data.base64EncodedString()])
                 }
-                guard let data = composed.jpegData(compressionQuality: 0.85) else {
-                    call.reject("无法编码快照")
-                    return
-                }
-                call.resolve(["image": "data:image/jpeg;base64," + data.base64EncodedString()])
             }
         }
     }
