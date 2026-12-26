@@ -1,27 +1,43 @@
 name: Sync upstream
+
 on:
   schedule:
-    - cron: '0 18,19 * * *'   # 每天 UTC 03:00（北京时间 11:00）
+    - cron: '0 18,19 * * *'   # UTC 18:00 / 19:00 = 北京时间次日 02:00 / 03:00
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout fork
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Fast-forward from upstream
+          ref: main
+
+      - name: Merge upstream into main
         run: |
           git remote add upstream https://github.com/MiRaToo/LeapMore.git
           git fetch upstream main
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git merge --ff-only upstream/main; then
+          echo "=== 同步前版本 ==="
+          cat app/package.json | grep -E '"version"|"buildNumber"'
+          echo "=== 与上游的差异 ==="
+          git log --oneline HEAD..upstream/main || true
+          if git merge --no-edit upstream/main; then
             git push origin main
+            echo "=== 同步后版本 ==="
+            cat app/package.json | grep -E '"version"|"buildNumber"'
+            echo "同步完成"
           else
-            echo "Fork has diverged; skipped to avoid overwriting local commits."
+            echo "::error::合并上游时出现冲突，请手动解决后再合并。"
+            exit 1
           fi
