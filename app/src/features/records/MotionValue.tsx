@@ -1,6 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { MotionRefresh, whenVisible } from './useChartReveal';
-import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import './data-motion.css';
 
 // The two retained record pages share the last visible values for each
@@ -83,9 +82,9 @@ function roll(element: HTMLElement, previous: string, next: string, delay: numbe
 
   const animations = changes.flatMap(({ incoming, outgoing }, index) => {
     const options: KeyframeAnimationOptions = {
-      duration: motionDuration(changing ? 360 : 177, changing ? 420 : 220),
+      duration: changing ? 360 : 177,
       delay: delay + Math.min(index * 12, 36),
-      easing: changing ? motionEasing('ease-in-out', 'cubic-bezier(0.42, 0, 0.58, 1)') : motionEasing('cubic-bezier(.23,1,.32,1)'),
+      easing: changing ? 'ease-in-out' : 'cubic-bezier(.23,1,.32,1)',
       fill: 'both'
     };
     const distance = (outgoing ? .60 : .26) * direction;

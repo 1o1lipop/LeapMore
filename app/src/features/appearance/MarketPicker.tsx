@@ -22,9 +22,8 @@ export const marketSnapshotQuery = queryOptions({
   queryKey: ['market', 'snapshot'], queryFn: readMarketSnapshot, networkMode: 'always', staleTime: Infinity,
 });
 
-export function MarketPicker({ car, year: carYear, energy: carEnergy, selection, select, pickTrim }: {
+export function MarketPicker({ car, year: carYear, energy: carEnergy, selection, select }: {
   car: string; year?: number; energy: MarketEnergy; selection?: MarketSelection; select: (next: MarketSelection) => void;
-  pickTrim?: (trim: string) => void;
 }) {
   const [pickedModel, setModel] = useState<string>();
   const [pickedYear, setYear] = useState<string>();
@@ -70,10 +69,7 @@ export function MarketPicker({ car, year: carYear, energy: carEnergy, selection,
   const selectedColor = savedColors && selection?.color;
 
   function choosePaint(paint: MarketColor, colors: MarketColor[]) {
-    if (chosen) {
-      pickTrim?.(chosen.trim);
-      select({ model, year: chosen.year, energy: chosen.energy, trim: chosen.trim, variantId: chosen.id, colors, color: paint.color, image: paint.url });
-    }
+    if (chosen) select({ model, year: chosen.year, energy: chosen.energy, trim: chosen.trim, variantId: chosen.id, colors, color: paint.color, image: paint.url });
   }
 
   async function loadColors() {
@@ -98,17 +94,17 @@ export function MarketPicker({ car, year: carYear, energy: carEnergy, selection,
     <div className="c3d-sec-h">2D 商城车模<span aria-live="polite">{selectedColor || (palette.length ? '选择车漆' : '')}</span></div>
     <div className="market-options">
       <label className="market-line"><span>车型</span><Picker aria-label="车型" columns={3} value={model} disabled={busy || !models.size}
-        onValue={v => { if (v === model) return; setModel(v); setBrowseYears(false); setYear(''); setEdition(''); setNote(''); pickTrim?.(''); }}>
+        onValue={v => { if (v === model) return; setModel(v); setBrowseYears(false); setYear(''); setEdition(''); setNote(''); }}>
         {[...models.keys()].map(name => <option key={name}>{name}</option>)}
       </Picker></label>
       <label className="market-line" onClick={() => setBrowseYears(true)}><span>年款</span><YearPicker value={shownYear} years={years} loading={fetching} disabled={busy}
-        onValue={v => { setYear(v); if (v !== shownYear) { setEdition(''); pickTrim?.(''); } setNote(''); }} /></label>
+        onValue={v => { setYear(v); if (v !== shownYear) setEdition(''); setNote(''); }} /></label>
       <label className="market-line"><span>动力</span><Picker aria-label="动力" columns={energies.length === 2 ? 2 : 1} value={shownEnergy ?? ''} disabled={busy || !energies.length}
-        onValue={v => { if (v === shownEnergy) return; setEnergy(v as MarketEnergy); setEdition(''); setNote(''); pickTrim?.(''); }}>
+        onValue={v => { if (v === shownEnergy) return; setEnergy(v as MarketEnergy); setEdition(''); setNote(''); }}>
         {!energies.length && <option value="">—</option>}{energies.map(value => <option key={value}>{value}</option>)}
       </Picker></label>
       <label className="market-line"><span>版本</span><Picker aria-label="版本" value={chosen?.id ?? ''} disabled={busy || !chosen}
-        onValue={v => { setEdition(v); setNote(''); pickTrim?.(editions.find(row => row.id === v)?.trim ?? ''); }}>
+        onValue={v => { setEdition(v); setNote(''); }}>
         {!chosen && <option value="">—</option>}{editions.map(row => <option value={row.id} key={row.id}>{row.trim}</option>)}
       </Picker></label>
     </div>

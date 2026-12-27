@@ -7,7 +7,6 @@ import { tripSampleMetrics } from '../../data/tripSampleMetrics';
 import { value } from '../../ui/components';
 import { useSavedPageView } from '../../ui/pageNavigation';
 import { Icon, type IconName } from '../../ui/Icon';
-import { motionDuration, motionEasing } from '../../ui/iosMotion';
 
 export type DetailMetric = { label: string; icon: IconName; reading: string; unit?: string; action?: ReactNode };
 
@@ -44,7 +43,7 @@ export function RecordFaces({ title, chart, children, face }: {
     const animation = panel?.animate?.([
       { opacity: .55, transform: 'translateY(5px) scale(.985)' },
       { opacity: 1, transform: 'none' },
-    ], { duration: motionDuration(220, 300), easing: motionEasing('cubic-bezier(.23, 1, .32, 1)') });
+    ], { duration: 220, easing: 'cubic-bezier(.23, 1, .32, 1)' });
     return () => animation?.cancel();
   }, [data]);
   return <div ref={stack} className="record-stack" data-active={data ? 'data' : 'chart'}>

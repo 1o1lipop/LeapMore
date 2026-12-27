@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { MouseEvent, PointerEvent, RefObject } from 'react';
 import { capturePage } from './pageSnapshot';
-import { motionDuration, motionEasing } from './iosMotion';
 
 const excluded = 'input, select, textarea, [contenteditable], [role="slider"], dialog, .sliding-selector, .amap-view, .sample-timeline, .energy-plot, .model-orbit, [data-no-tab-swipe]';
 const modalOpen = () => !!document.querySelector('dialog[open]');
@@ -37,7 +36,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
     const targetTab = (direction: number) => direction < 0 ? previousTab : nextTab;
     const animate = (element: HTMLElement, from: number, to: number) => element.animate(
       [{ translate: `${from}px` }, { translate: `${to}px` }],
-      { duration: motionDuration(180, 320), easing: motionEasing('cubic-bezier(.23, 1, .32, 1)'), fill: 'forwards' });
+      { duration: 180, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'forwards' });
     let tracking: { id: number; x: number; y: number; width: number; horizontal: boolean } | undefined;
     let preview: HTMLElement | undefined;
     let livePreview: { route: string; unmount: () => void } | undefined;

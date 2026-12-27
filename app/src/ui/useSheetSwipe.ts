@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { MouseEvent, RefObject } from 'react';
-import { motionDuration, motionEasing } from './iosMotion';
 
 const excluded = 'input, select, textarea, [contenteditable], [role="slider"], .amap-view, .sample-timeline, .energy-plot, .cc-sv, [data-no-sheet-swipe]';
 
@@ -74,7 +73,7 @@ export function useSheetSwipe(sheet: RefObject<HTMLElement>, close: (() => void)
       const exit = dismiss ? Math.max(gesture.height, window.innerHeight - panel!.getBoundingClientRect().top + gesture.dy) + 24 : 0;
       const destination = `0 ${dismiss ? exit : 0}px`;
       const animation = panel!.animate([{ translate: `0 ${gesture.dy}px` }, { translate: destination }],
-        { duration: motionDuration(180, 280), easing: motionEasing('cubic-bezier(.23, 1, .32, 1)'), fill: 'forwards' });
+        { duration: 180, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'forwards' });
       settling = animation;
       animation.onfinish = () => {
         if (dismiss) {

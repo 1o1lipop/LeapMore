@@ -2,8 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { pageNavigationEvent } from './pageNavigation';
-import { applyNativeSnapshot, capturePage } from './pageSnapshot';
-import { captureIosNativeSnapshot, iosTabBarReady, iosTabBarSnapshotState } from './useIosGlassNavigation';
+import { capturePage } from './pageSnapshot';
 import './pageTransition.css';
 
 const protectedControls = 'input, select, textarea, dialog, [role="slider"], [contenteditable], [data-no-swipe-back], .amap-view, .sample-timeline, .energy-plot, .model-orbit, .paint-picker, .wrap-editor, .trip-metrics-handle';
@@ -18,10 +17,7 @@ export function visibleBackLink(root: ParentNode = document) {
   return links.length === 1 ? links[0] : undefined;
 }
 
-type Snapshot = ReturnType<typeof capturePage> & {
-  from: string; to: string; scope: string; back: boolean;
-  image?: string; onImage?: (image: string) => void;
-};
+type Snapshot = ReturnType<typeof capturePage> & { from: string; to: string; scope: string; back: boolean };
 type TouchOrigin = { id: number; x: number; y: number };
 type Drag = {
   touch?: TouchOrigin; dx: number; width: number; active: boolean; link: HTMLAnchorElement; href: string;
@@ -29,193 +25,10 @@ type Drag = {
 };
 const translate = (x: number) => `translateX(${x}px)`;
 const stackLimit = 4;
-// Page push/pop mirrors UINavigationController: a soft ease-in-out that settles
-// in ~240ms while the parent recedes 30% and darkens by ~9%. Fitted to a native
-// iOS reference recording (the old ease-out curve jumped 60% in the first frame
-// and then crawled, which read as abrupt).
-const iosPageCurve = 'cubic-bezier(.25,0,.45,1)';
-const parentDim = .09;
 
-function swipeImageKey(visualScope = '') {
-  // visualScope carries the resolved colour scheme and accent. Reading
-  // data-theme/data-accent here raced the provider's layout effect during a
-  // theme switch: the effect queued one key, then saw a different key and
-  // dropped the capture. The snapshot must refresh for both themes.
-  return [location.hash, window.innerWidth, visualScope, iosTabBarSnapshotState()].join('|');
-}
-
-// Native pixels supply both WebGL car models and the UIKit tab bar. Wait until
-// the page has painted them before caching a preview snapshot; otherwise an
-// early capture keeps missing them for every later transition.
-function snapshotReady() {
-  if (!iosTabBarReady()) return false;
-  for (const node of document.querySelectorAll<HTMLElement>('.home-model, .c3d-stage')) {
-    if (node.closest('[hidden]')) continue;
-    if (node.dataset.modelStatus === 'loading') return false;
-  }
-  return true;
-}
-
-// Decode the native bitmap at idle and hand the transition a ready blob URL.
-// Encoding a full-screen JPEG on the main thread at tap time stalled the
-// compositor for the first ~0.2s of the slide, so the push read as a flash.
-async function readySwipeImage(data: string) {
-  try {
-    const url = URL.createObjectURL(await (await fetch(data)).blob());
-    const probe = new Image();
-    probe.src = url;
-    await probe.decode().catch(() => {});
-    return url;
-  } catch {
-    return data;
-  }
-}
-
-export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<HTMLDivElement>, route: string, scope: string, enabled: boolean, visualScope = '') {
+export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<HTMLDivElement>, route: string, scope: string, enabled: boolean) {
   const stack = useRef<Snapshot[]>([]);
   const pending = useRef<Snapshot>();
-  const showingImage = useRef<string>();
-  // One native snapshot per route/theme/tab-bar state. Keeping them side by
-  // side means visiting a detail page never revokes the home preview that is
-  // still referenced by the back stack.
-  const images = useRef({
-    entries: new Map<string, { url: string; ready: boolean }>(),
-    urls: new Set<string>(),
-  });
-  const imageReferenced = (url: string) => showingImage.current === url || pending.current?.image === url ||
-    stack.current.some(snapshot => snapshot.image === url) ||
-    Array.from(images.current.entries.values()).some(entry => entry.url === url);
-  const pruneImages = () => {
-    const store = images.current;
-    for (const url of Array.from(store.urls)) {
-      if (imageReferenced(url)) continue;
-      if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-      store.urls.delete(url);
-    }
-  };
-  const cacheImage = (key: string, url: string, ready: boolean) => {
-    const store = images.current;
-    const previous = store.entries.get(key);
-    if (previous?.url === url) { previous.ready = ready; return; }
-    store.entries.delete(key);
-    store.entries.set(key, { url, ready });
-    store.urls.add(url);
-    if (previous) pruneImages();
-    while (store.entries.size > 12) {
-      const oldest = store.entries.keys().next().value;
-      if (oldest === undefined) break;
-      store.entries.delete(oldest);
-      pruneImages();
-    }
-  };
-  useLayoutEffect(() => () => {
-    const store = images.current;
-    for (const url of store.urls) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-    store.urls.clear();
-    store.entries.clear();
-  }, []);
-
-  // Capture the native snapshot while the page is idle, once its car model
-  // and system tab bar have painted. Capturing at tap time stalled the first
-  // transition frames; caching an unfinished page lost them entirely.
-  useLayoutEffect(() => {
-    if (Capacitor.getPlatform() !== 'ios') return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const store = images.current;
-    const keyAt = () => swipeImageKey(visualScope);
-    let cancelled = false;
-    let timer: number | undefined;
-    let queued: string | undefined;
-    let request: Promise<string | undefined> | undefined;
-    let attempts = 0;
-    let failures = 0;
-    let lastActivity = performance.now();
-    const mark = () => { lastActivity = performance.now(); };
-    const busy = () => {
-      const screen = document.querySelector('.app-screen');
-      return !!screen && (screen.classList.contains('swipe-back-previewing') ||
-        screen.classList.contains('page-entering') || !!screen.querySelector('.page-leaving'));
-    };
-    function queue(delay: number, refresh: boolean) {
-      if (cancelled || reduced.matches) return;
-      const key = keyAt();
-      const hit = store.entries.get(key);
-      if (!refresh && hit?.ready) return;
-      if (queued === key) return;
-      window.clearTimeout(timer);
-      queued = key;
-      request = undefined;
-      attempts = 0;
-      failures = 0;
-      const attempt = () => {
-        if (cancelled || queued !== key) return;
-        if (reduced.matches) { queued = undefined; return; }
-        // The system tab bar state can settle after the first attempt. Requeue
-        // under the current key rather than abandoning the capture forever.
-        if (keyAt() !== key) { queued = undefined; queue(120, true); return; }
-        if (document.hidden || modalOpen() || busy() || performance.now() - lastActivity < 350) {
-          timer = window.setTimeout(attempt, 260);
-          return;
-        }
-        const ready = snapshotReady();
-        if (!ready && attempts < 18) {
-          attempts++;
-          timer = window.setTimeout(attempt, 220);
-          return;
-        }
-        if (!request) {
-          request = captureIosNativeSnapshot().then(async data => data ? readySwipeImage(data) : undefined).catch(() => undefined);
-        }
-        const current = request;
-        void current.then(url => {
-          request = undefined;
-          if (queued === key) queued = undefined;
-          if (!url) {
-            if (!cancelled && failures < 2 && keyAt() === key) {
-              failures++;
-              queued = key;
-              timer = window.setTimeout(attempt, 900);
-            }
-            return;
-          }
-          if (cancelled || keyAt() !== key) {
-            if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-            return;
-          }
-          const existing = store.entries.get(key);
-          if (!ready && existing?.ready) {
-            if (url.startsWith('blob:')) URL.revokeObjectURL(url);
-            return;
-          }
-          cacheImage(key, url, ready);
-        });
-      };
-      timer = window.setTimeout(attempt, delay);
-    }
-    const observer = new MutationObserver(() => {
-      if (cancelled || reduced.matches) return;
-      if (snapshotReady()) queue(180, true);
-    });
-    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-model-status', 'data-nav-concealed'] });
-    const onReduced = () => { if (!reduced.matches) queue(280, true); };
-    const onVisible = () => { if (!document.hidden) queue(180, true); };
-    reduced.addEventListener('change', onReduced);
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('touchstart', mark, { passive: true, capture: true });
-    document.addEventListener('scroll', mark, { passive: true, capture: true });
-    queue(store.entries.get(keyAt())?.ready ? 480 : 280, true);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-      queued = undefined;
-      observer.disconnect();
-      reduced.removeEventListener('change', onReduced);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('touchstart', mark, true);
-      document.removeEventListener('scroll', mark, true);
-      pruneImages();
-    };
-  }, [route, visualScope]);
   useLayoutEffect(() => {
     if (!screen.current || !view.current) return;
     const root = screen.current, front = view.current;
@@ -239,14 +52,11 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let drag: Drag | undefined;
     let settling = false;
     let preview: HTMLElement | undefined;
-    let dim: HTMLElement | undefined;
     let automatic = false;
     let tracking = false;
     let animations: Animation[] = [];
     let resetTimer: number | undefined;
     let pendingTimer: number | undefined;
-    let lastActivity = performance.now();
-    const markActivity = () => { lastActivity = performance.now(); };
 
     function reset() {
       drag = undefined;
@@ -264,78 +74,29 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         preview = undefined;
       }
       if (tracking) front.style.removeProperty('transform');
-      if (dim) {
-        dim.remove();
-        dim = undefined;
-      }
       tracking = false;
-      showingImage.current = undefined;
       root.classList.remove('swipe-back-previewing', 'page-entering');
-      pruneImages();
     }
 
     function mount(saved: Snapshot) {
       preview = saved.page;
-      showingImage.current = saved.image;
       root.append(preview);
-      if (saved.image) applyNativeSnapshot(preview, saved.image);
-      else saved.onImage = image => {
-        if (preview?.parentElement === root) {
-          showingImage.current = image;
-          applyNativeSnapshot(preview, image);
-        }
-      };
       preview.querySelector<HTMLElement>('.app-view')?.scrollTo(0, saved.scrollTop);
       return preview;
     }
 
-    // iOS dims the receding page as it slides away; a flat black layer keeps
-    // this a compositor-only opacity animation on the WebView.
-    function createDim(aboveView: boolean) {
-      dim = document.createElement('div');
-      dim.className = 'page-transition-dim';
-      dim.setAttribute('aria-hidden', 'true');
-      dim.style.zIndex = aboveView ? '2' : '0';
-      root.append(dim);
-      return dim;
-    }
-
     // Progress 0 shows the child, 1 shows its parent. Both layers travel on the same clock.
-    function transition(child: HTMLElement, parent: HTMLElement, width: number, from: number, to: number, done: () => void, velocity = 0) {
-      const ios = platform === 'ios';
+    function transition(child: HTMLElement, parent: HTMLElement, width: number, from: number, to: number, done: () => void) {
       const fade = automatic && android;
       const childFrame = (p: number) => ({ transform: translate(width * p * (fade ? .16 : 1)), opacity: fade ? 1 - p : 1 });
-      const parentFrame = (p: number) => ios
-        ? { transform: translate(width * (p - 1) * parallax) }
-        : { transform: `${translate(width * (p - 1) * parallax)} scale(${(1 - .04 * (1 - p)).toFixed(4)})` };
-      const dimFrame = (p: number) => ({ opacity: parentDim * (1 - p) });
-      // iOS interactive dismissal continues from release velocity with a 190-280ms
-      // ease-out, instead of snapping to the edge in ~115ms. Page push/pop instead
-      // uses the iOS navigation curve and a measured ~240ms settle.
-      const duration = automatic ? (android ? 230 : 240) :
-        Math.round(Math.min(280, Math.max(190, 200 + 80 * Math.abs(to - from) - Math.min(40, Math.max(0, velocity) * 30))));
+      const parentFrame = (p: number) => ({ transform: translate(width * (p - 1) * parallax) });
+      const duration = automatic ? (android ? 230 : 340) : 115 + 135 * Math.abs(to - from);
       const timing: KeyframeAnimationOptions = {
-        duration, easing: automatic && ios ? iosPageCurve : 'cubic-bezier(.32,.72,0,1)', fill: 'both',
+        duration, easing: automatic ? 'cubic-bezier(.22,.72,.22,1)' : 'cubic-bezier(.22,.8,.3,1)', fill: 'both',
       };
       const main = child.animate([childFrame(from), childFrame(to)], timing);
       animations = [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
-      if (ios) {
-        const layer = dim ?? createDim(parent === front);
-        animations.push(layer.animate([dimFrame(from), dimFrame(to)], timing));
-      }
-      main.onfinish = () => {
-        // On iOS the interactive dismissal ends flush against the parent
-        // snapshot, so hand straight back to the router: the snapshot leaves
-        // and the real page arrives in the same commit. Dissolving the snapshot
-        // first exposes the bare page background (a dark flash in dark theme)
-        // until the routed page paints.
-        if (!automatic && preview && !reduced.matches && platform !== 'ios') {
-          // Dissolve the snapshot into the live page so the last frame never pops.
-          const dissolve = preview.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: 'ease-out', fill: 'forwards' });
-          animations.push(dissolve);
-          dissolve.onfinish = done;
-        } else done();
-      };
+      main.onfinish = done;
     }
 
     if (native && arrival && (arrival.back || enabled) && !reduced.matches && !modalOpen()) {
@@ -354,12 +115,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (to === here || !to.startsWith('#/') || reduced.matches || settling || modalOpen() || (back && !native)) return;
       if (automatic || drag) reset();
       // Clones are inert, so previews never start another model, map or data request.
-      const snap: Snapshot = { ...capturePage(root, front, 'swipe-back-snapshot'), from: here, to, scope, back };
-      pending.current = snap;
-      // Reuse the idle snapshot; requesting one from the native side here
-      // competes with the transition's first frames on the main thread.
-      const cached = images.current.entries.get(swipeImageKey(visualScope));
-      if (cached) snap.image = cached.url;
+      pending.current = { ...capturePage(root, front, 'swipe-back-snapshot'), from: here, to, scope, back };
       window.clearTimeout(pendingTimer);
       pendingTimer = window.setTimeout(() => { pending.current = undefined; }, 1000);
     }
@@ -432,13 +188,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (reduced.matches) return;
       tracking = true;
       front.style.transform = translate(preview ? distance : Math.min(distance * .27, 56));
-      if (preview) {
-        preview.style.transform = translate((distance - gesture.width) * parallax);
-        if (platform === 'ios') {
-          const layer = dim ?? createDim(false);
-          layer.style.opacity = String(parentDim * (1 - Math.min(1, distance / gesture.width)));
-        }
-      }
+      if (preview) preview.style.transform = translate((distance - gesture.width) * parallax);
     }
 
     function move(event: TouchEvent) {
@@ -465,7 +215,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         if (!commit || !canReturn(ended)) { reset(); return; }
         resetTimer = window.setTimeout(reset, 500);
         ended.link.click();
-      }, ended.speed);
+      });
     }
 
     function finish(event: TouchEvent) {
@@ -524,8 +274,6 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     document.addEventListener('visibilitychange', onVisibilityChange);
     reduced.addEventListener('change', reset);
     window.addEventListener('resize', reset);
-    root.addEventListener('touchstart', markActivity, { passive: true });
-    front.addEventListener('scroll', markActivity, { passive: true });
     return () => {
       reset();
       window.clearTimeout(pendingTimer);
@@ -541,8 +289,6 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       document.removeEventListener('visibilitychange', onVisibilityChange);
       reduced.removeEventListener('change', reset);
       window.removeEventListener('resize', reset);
-      root.removeEventListener('touchstart', markActivity);
-      front.removeEventListener('scroll', markActivity);
     };
-  }, [screen, view, route, scope, enabled, visualScope]);
+  }, [screen, view, route, scope, enabled]);
 }

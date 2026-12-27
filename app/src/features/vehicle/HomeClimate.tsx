@@ -2,7 +2,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
-import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
 
@@ -27,10 +26,10 @@ function sweepLight(button: HTMLElement) {
   if (!glass || reducedMotion()) return;
   glass.getAnimations().forEach(a => a.cancel());
   glass.animate([
-    { transform: 'translate(-18%,12%) rotate(-12deg)', opacity: 0, easing: motionEasing('cubic-bezier(.23,1,.32,1)') },
+    { transform: 'translate(-18%,12%) rotate(-12deg)', opacity: 0, easing: 'cubic-bezier(.23,1,.32,1)' },
     { transform: 'translate(0,0) rotate(0deg)', opacity: .78, offset: .38 },
     { transform: 'translate(12%,-8%) rotate(12deg)', opacity: 0 },
-  ], { duration: motionDuration(280, 360) });
+  ], { duration: 280 });
 }
 
 export function HomeClimate({ active }: { active: boolean }) {
@@ -62,7 +61,7 @@ export function HomeClimate({ active }: { active: boolean }) {
     const animation = reading.current.animate([
       { transform: draft > last ? 'translateY(3px)' : 'translateY(-3px)', opacity: .76 },
       { transform: 'translateY(0)', opacity: 1 },
-    ], { duration: motionDuration(115, 180), easing: motionEasing('ease-out') });
+    ], { duration: 115, easing: 'ease-out' });
     return () => animation.cancel();
   }, [draft]);
   function cancel() {

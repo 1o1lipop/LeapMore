@@ -1,5 +1,4 @@
 import { createContext, useContext, useLayoutEffect, useRef, type RefObject } from 'react';
-import { motionDuration, motionEasing } from '../../ui/iosMotion';
 
 export const MotionRefresh = createContext(0);
 const pending = new WeakMap<Element, () => void>();
@@ -31,7 +30,7 @@ export function whenVisible(node: Element, play: () => Animation[]) {
   };
 }
 
-const ease = motionEasing('cubic-bezier(.23,1,.32,1)');
+const ease = 'cubic-bezier(.23,1,.32,1)';
 // The statistics page stays mounted between tab visits. Animate its first
 // viewport once, independently of subsequent data, edits or refreshes.
 export function useCardEntrance(page: RefObject<HTMLElement | null>, mileage: boolean) {
@@ -50,7 +49,7 @@ export function useCardEntrance(page: RefObject<HTMLElement | null>, mileage: bo
     const animations = visible.map(({ card, delay }) => card.animate([
       { opacity: 0, transform: 'translateY(8px)' },
       { opacity: 1, transform: 'translateY(0)' },
-    ], { duration: motionDuration(200, 260), delay, easing: ease, fill: 'backwards' }));
+    ], { duration: 200, delay, easing: ease, fill: 'backwards' }));
     return () => animations.forEach(animation => animation.cancel());
   }, [page, mileage]);
 }
@@ -68,12 +67,12 @@ function draw(root: Element) {
       { transform: axis + '(.018)', opacity: .16, easing: ease },
       { transform: axis + '(1.035)', offset: .75, easing: 'ease-in-out' },
       { transform: axis + '(1)' },
-    ], { duration: motionDuration(310, 380), delay, fill: 'backwards' }));
+    ], { duration: 310, delay, fill: 'backwards' }));
   });
   const lines = marks('[data-trace]');
   for (const line of lines) {
     animations.push(line.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
-      { duration: motionDuration(330, 400), delay: 36, easing: ease, fill: 'backwards' }));
+      { duration: 330, delay: 36, easing: ease, fill: 'backwards' }));
   }
   marks('[data-land]').forEach((mark, index, all) => {
     const delay = lines.length ? 82 + 200 * index / Math.max(1, all.length - 1) : 45;
@@ -81,7 +80,7 @@ function draw(root: Element) {
       { opacity: 0, scale: '.90', easing: ease },
       { opacity: 1, scale: '1.06', offset: .65, easing: 'ease-in-out' },
       { opacity: 1, scale: '1' },
-    ], { duration: motionDuration(lines.length ? 155 : 280, lines.length ? 190 : 340), delay, fill: 'backwards' }));
+    ], { duration: lines.length ? 155 : 280, delay, fill: 'backwards' }));
   });
   return animations;
 }

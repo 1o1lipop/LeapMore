@@ -91,10 +91,8 @@ function useVisualPreferences() {
     });
   }
   const [marketByVehicle, setMarketByVehicle] = useSetting<Record<string, MarketSelection>>('visualMarket', {});
-  const [trimByVehicle, setTrimByVehicle] = useSetting<Record<string, string>>('visualTrim', {});
-  const [trim3dByVehicle, setTrim3dByVehicle] = useSetting<Record<string, string>>('visual3dTrim', {});
   const [sources, setSources] = useSetting<Record<string, PictureSource>>('visualPictureSource', {});
-  return { mode, setMode, iconsOnly, setIconsOnly, background, scene, setBackground, quality, setQuality, wrap: savedWrap.data ?? emptyWrap, setWrap, marketByVehicle, setMarketByVehicle, trimByVehicle, setTrimByVehicle, trim3dByVehicle, setTrim3dByVehicle, sources, setSources };
+  return { mode, setMode, iconsOnly, setIconsOnly, background, scene, setBackground, quality, setQuality, wrap: savedWrap.data ?? emptyWrap, setWrap, marketByVehicle, setMarketByVehicle, sources, setSources };
 }
 
 const Preferences = createContext<ReturnType<typeof useVisualPreferences> | null>(null);
@@ -112,36 +110,10 @@ export function useVehicleScene() {
   return mode === '3d' ? scene : '2d';
 }
 
-/** The 2D market variant selected for the active vehicle, if any. */
-export function useSelectedMarket() {
-  const m = useModelContext();
-  const { marketByVehicle } = useContext(Preferences)!;
-  const pictureKey = JSON.stringify([m.profileScope, m.vehicleId, m.vehicle?.vin]);
-  const saved = marketByVehicle[pictureKey] ?? (m.mode === 'backend' ? undefined : marketByVehicle[m.vehicleId]);
-  // Earlier demo selections sometimes stored a C10 illustration for another model.
-  return saved?.image?.endsWith('/c10.png') && saved.model !== 'C10' ? undefined : saved;
-}
-
-/** The version last chosen in the 2D market picker, even before a paint is applied. */
-export function useMarketTrimHint() {
-  const m = useModelContext();
-  const { trimByVehicle } = useContext(Preferences)!;
-  const pictureKey = JSON.stringify([m.profileScope, m.vehicleId, m.vehicle?.vin]);
-  return trimByVehicle[pictureKey] ?? (m.mode === 'backend' ? '' : trimByVehicle[m.vehicleId] ?? '');
-}
-
-/** The trim reported by the official 3D manifest, cached for later launches. */
-export function useCloudTrimHint() {
-  const m = useModelContext();
-  const { trim3dByVehicle } = useContext(Preferences)!;
-  const pictureKey = JSON.stringify([m.profileScope, m.vehicleId, m.vehicle?.vin]);
-  return trim3dByVehicle[pictureKey] ?? (m.mode === 'backend' ? '' : trim3dByVehicle[m.vehicleId] ?? '');
-}
-
 export function useVehicleVisual(paused = false, visible = true, diagnostic = false) {
   const m = useModelContext();
   const qc = useQueryClient();
-  const { mode: preferredMode, setMode, background, scene, setBackground, quality, setQuality, wrap, setWrap, marketByVehicle, setMarketByVehicle, trimByVehicle, setTrimByVehicle, trim3dByVehicle, setTrim3dByVehicle, sources, setSources } = useContext(Preferences)!;
+  const { mode: preferredMode, setMode, background, scene, setBackground, quality, setQuality, wrap, setWrap, marketByVehicle, setMarketByVehicle, sources, setSources } = useContext(Preferences)!;
   const mode = diagnostic ? '3d' : preferredMode;
   const pictureKey = JSON.stringify([m.profileScope, m.vehicleId, m.vehicle?.vin]);
   const plateKey = 'model-plate:' + pictureKey;
@@ -164,7 +136,9 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   const files = useVehicleFiles(!diagnostic && m.vehicleId && !m.expired ? pictureKey : '', mode);
   const { usesModel, usesPhoto } = files;
   const cacheId = m.mode === 'backend' ? m.cloudKey : m.vehicleId;
-  const market = useSelectedMarket();
+  const saved = marketByVehicle[pictureKey] ?? (m.mode === 'backend' ? undefined : marketByVehicle[m.vehicleId]);
+  // Earlier demo selections sometimes stored a C10 illustration for another model.
+  const market = saved?.image?.endsWith('/c10.png') && saved.model !== 'C10' ? undefined : saved;
   const preferredSource = sources[pictureKey] ?? (market?.image ? 'market' : 'auto');
   const requestedSource = mode === '2d' ? preferredSource : 'auto';
   function setSource(next: PictureSource | 'imported') {
@@ -214,15 +188,6 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
         throw error;
       }
     }, retry: false, staleTime: Infinity });
-  const cloudTrim = cloud.data?.params ? new URLSearchParams(cloud.data.params).get('trim') ?? '' : '';
-  // Remember the trim reported by the official 3D manifest so the next launch
-  // (and 2D mode) can classify the vehicle before the network responds. Kept
-  // apart from the 2D market picker hint so a 2D market trim never leaks into
-  // the 3D vehicle we actually show.
-  useEffect(() => {
-    if (!cloudTrim || diagnostic || trim3dByVehicle[pictureKey]) return;
-    setTrim3dByVehicle(previous => previous[pictureKey] ? previous : { ...previous, [pictureKey]: cloudTrim });
-  }, [cloudTrim, diagnostic, pictureKey, trim3dByVehicle, setTrim3dByVehicle]);
   const autoPicture = !usesModel && !mediaDenied && !paused && !diagnostic && mode === '3d' && !cloud.data && cloud.error instanceof CarPictureOnly;
   const noModel = !usesModel && mode === '3d' && !cloud.data && cloud.error instanceof CarModelNotProvided;
   const modelRetry = useMutation({ mutationFn: async (retry: { key: typeof queryKey; vehicleId: string; discardCache: boolean }) => {
@@ -320,13 +285,6 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   return { mode, setMode, demoC10: demoC10 && picture?.[0] === 'local', background, scene, setBackground, quality, setQuality, wrap, setWrap, market, modelName, queryKey,
     source: usesPhoto ? 'imported' as const : source, setSource, manifestKey, files, setPaint,
     setMarket: (next: MarketSelection) => setMarketByVehicle(previous => ({ ...previous, [pictureKey]: next })),
-    setMarketTrim: (trim: string) => setTrimByVehicle(previous => {
-      if (previous[pictureKey] === trim) return previous;
-      const next = { ...previous };
-      if (trim) next[pictureKey] = trim;
-      else delete next[pictureKey];
-      return next;
-    }),
     paint, colors, picture, failPicture, retryPicture, pictureNote, canRetryPicture: !fetchingPhoto && (readOfficial || source === 'market' && !!market?.image), cloud, visible, autoPicture, fetchingPhoto,
     cacheId, mediaDenied, noModel, retryingModel, backendPreview, phase, setPhase, fallback, canRetryModel: read3D && !diagnostic,
     retryModel,

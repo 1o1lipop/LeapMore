@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { motionDuration, motionEasing } from '../../ui/iosMotion';
 
 export function useCardReorder<Card extends string>(editing: boolean, move: (from: Card, to: Card) => void) {
   const page = useRef<HTMLDivElement>(null);
@@ -29,9 +28,7 @@ export function useCardReorder<Card extends string>(editing: boolean, move: (fro
       const animation = card.animate([
         { transformOrigin: origin, transform: 'translate3d(' + x + 'px,' + y + 'px,0) rotate(' + (release?.tilt ?? 0) + 'deg)' },
         { transformOrigin: origin, transform: 'translate3d(0,0,0)' }
-      ], { duration: motionDuration(release ? 330 : 220, release ? 380 : 240),
-        easing: release ? motionEasing('cubic-bezier(.2,1.28,.35,1)', 'cubic-bezier(0.34, 1.3, 0.64, 1)')
-          : motionEasing('cubic-bezier(.2,.8,.24,1)') });
+      ], { duration: release ? 330 : 220, easing: release ? 'cubic-bezier(.2,1.28,.35,1)' : 'cubic-bezier(.2,.8,.24,1)' });
       animations.set(card, animation);
       animation.onfinish = () => { if (animations.get(card) === animation) animations.delete(card); };
     }

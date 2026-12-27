@@ -21,7 +21,6 @@ import './features/records/stats.css';
 import './features/settings/settings.css';
 import './features/account/account.css';
 import './features/vehicle/widgets.css';
-import './ui/iosMotion.css';
 
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnReconnect: 'always', retry: 1 } } });
 const widgetControl = androidWidgetControl();
