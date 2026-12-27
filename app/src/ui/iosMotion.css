@@ -1,0 +1,141 @@
+/* iOS-only motion layer.
+   Keeps the native-feeling transition curves, springy controls and sheet
+   presentation consistent across the whole app on iOS, without changing
+   Android or HarmonyOS timing. */
+html[data-platform="ios"] {
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ios-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ios-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-platform="ios"] .screen.swap .view {
+    animation: swapIn 320ms var(--ios-ease) both;
+  }
+
+  /* Sheets and dialogs: iOS presentation curve with a longer, softer settle. */
+  html[data-platform="ios"] .sheet {
+    animation: slideUp 380ms var(--ios-ease) both;
+  }
+  html[data-platform="ios"] .app-dialog .sheet {
+    animation: slideUp 380ms var(--ios-ease) both;
+  }
+  html[data-platform="ios"] .app-dialog:not(.anchored-dialog)::backdrop {
+    animation: fadeIn 260ms var(--ios-ease);
+  }
+  /* The dialog element itself keeps `animation: none`; its backdrop and sheet animate. */
+  html[data-platform="ios"] .scrim:not(.app-dialog) {
+    animation: fadeIn 260ms var(--ios-ease) both;
+  }
+  html[data-platform="ios"] .anchored-dialog.app-dialog .sheet {
+    animation: show-options 220ms var(--ios-spring) both;
+  }
+
+  /* Toast: subtle rise instead of a hard fade. */
+  html[data-platform="ios"] .toast {
+    animation: ios-toast-in 260ms var(--ios-ease) both;
+  }
+  @keyframes ios-toast-in {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  /* Controls: springy switch thumb and consistent press feedback. */
+  html[data-platform="ios"] .switch::after {
+    transition: transform 280ms var(--ios-spring);
+  }
+  html[data-platform="ios"] :is(.btn, .link, .tap, .iconbtn) {
+    transition: transform 160ms var(--ios-ease), opacity 150ms var(--ios-ease);
+  }
+
+  /* Navigation & tab bar: iOS drawer curve with a softly settling indicator. */
+  html[data-platform="ios"] .app-screen .tabbar {
+    transition: transform 260ms var(--ios-ease), opacity 200ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .tabbar:not(.nav-glass):not([data-dragging]) .tab-indicator {
+    transition: translate 320ms var(--ios-ease), scale 190ms var(--ios-ease);
+  }
+  /* Keep the finger-tracking phases instant: no transition while dragging. */
+  html[data-platform="ios"] .tab-swipe-dragging > .tabbar:not(.nav-glass) .tab-indicator {
+    transition: none;
+  }
+  html[data-platform="ios"] .app-screen:not(.tab-swipe-dragging) .tabbar[data-edge-refraction]:not([data-dragging]) .tab-indicator {
+    transition: translate 320ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .tab svg {
+    transition: transform 220ms var(--ios-ease), color 180ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .with-nav::after {
+    transition: opacity 240ms var(--ios-ease);
+  }
+
+  /* Popovers, inline expand/collapse and small data widgets. */
+  html[data-platform="ios"] .tdmap-route {
+    transition: transform 300ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .cmd-scrim {
+    transition: opacity 220ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .cmd-symbol {
+    transition: opacity 220ms var(--ios-ease), transform 240ms var(--ios-spring);
+  }
+  /* `[data-pull]` keeps its original instant follow during the drag. */
+  html[data-platform="ios"] .pull-indicator:not([data-pull]) {
+    transition: opacity 200ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .energy-card.editing > .card {
+    transition: transform 280ms var(--ios-spring);
+  }
+  html[data-platform="ios"] .tire-diagram:not([data-view=moving]) .tire-point,
+  html[data-platform="ios"] .tire-car,
+  html[data-platform="ios"] .tire-footer {
+    animation: reveal-wheels 260ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .sentry-slider > span {
+    transition: background-color 220ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .record-fold > .record-fold-toggle > svg:last-child {
+    transition: transform 220ms var(--ios-ease);
+  }
+  html[data-platform="ios"] .trip-metrics-extra {
+    transition: height 300ms var(--ios-ease);
+  }
+}
+
+/* Climate header stays one fixed-height row on iOS. The weather readings arrive
+   after the first entry; letting them grow the grid row pushes the cabin and
+   deck down for a frame (the visible "sink"), so keep the bar and its centre
+   slot at the same 44px height before and after weather/预约备车 load. */
+html[data-platform="ios"] .appbar.climate-bar {
+  --climate-bar-top: max(20px, calc(var(--safe-top) + 4px));
+  height: calc(var(--climate-bar-top) + 50px);
+  min-height: 0;
+  padding-top: var(--climate-bar-top);
+  grid-template-rows: 44px;
+  align-items: center;
+  overflow: hidden;
+}
+html[data-platform="ios"] .climate-bar .grow {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-height: 44px;
+  min-width: 0;
+  overflow: hidden;
+}
+html[data-platform="ios"] .climate-bar .climate-readings {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+html[data-platform="ios"] .climate-bar .climate-readings .sub {
+  white-space: nowrap;
+}
+@media (max-height: 720px) {
+  html[data-platform="ios"] .appbar.climate-bar {
+    --climate-bar-top: max(6px, var(--safe-top));
+  }
+}

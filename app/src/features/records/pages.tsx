@@ -19,6 +19,7 @@ import { useModelContext } from '../context';
 import { AppBar, Hint, Row, Section, Seg, Sheet, SheetButtons, Switch, clock, stamp, value } from '../../ui/components';
 import { SlidingSelector } from '../../ui/SlidingSelector';
 import { Icon, type IconName } from '../../ui/Icon';
+import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { MileageNotice } from './MileageNotice';
 import { localDay } from '../../data/ha/measurements';
 import { haTripTrack } from '../../data/ha/ledger';
@@ -466,7 +467,8 @@ function RecordDay({ summary, renderItems, fold, initiallyOpen }: {
     const to = open ? 0 : content.scrollHeight;
     content.dataset.folding = 'true';
     const animation = content.animate([{ height: `${from}px`, opacity: open ? 1 : .55 },
-      { height: `${to}px`, opacity: open ? .55 : 1 }], { duration: open ? 170 : 210, easing: 'cubic-bezier(.23,1,.32,1)' });
+      { height: `${to}px`, opacity: open ? .55 : 1 }],
+      { duration: motionDuration(open ? 170 : 210, open ? 280 : 320), easing: motionEasing('cubic-bezier(.23,1,.32,1)') });
     motion.current = animation;
     animation.onfinish = () => {
       el.open = !open;

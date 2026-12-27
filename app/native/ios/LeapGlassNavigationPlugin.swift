@@ -6,7 +6,10 @@ import WebKit
 final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "LeapGlassNavigationPlugin"
     let jsName = "LeapGlassNavigation"
-    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise)
+    ]
     private var systemTabBar: SystemGlassTabBar?
 
     @objc func update(_ call: CAPPluginCall) {
@@ -42,6 +45,46 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
             tabBar.overlay.accessibilityElementsHidden = blocked
             tabBar.update(selected: selected, dark: call.getBool("dark") == true, tint: call.getInt("tint"))
             call.resolve(["system": true])
+        }
+    }
+
+    // Captures the composed screen (WebView including WebGL car model + native tab bar)
+    // so iOS swipe-back previews can show real pixels instead of an empty DOM clone.
+    @objc func snapshot(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let webView = self.bridge?.webView, webView.bounds.width > 0, webView.bounds.height > 0 else {
+                call.reject("无法获取 WebView 快照")
+                return
+            }
+            let config = WKSnapshotConfiguration()
+            config.rect = webView.bounds
+            // snapshotWidth is in pixels, while bounds.width is in points.
+            config.snapshotWidth = NSNumber(value: webView.bounds.width * UIScreen.main.scale)
+            webView.takeSnapshot(with: config) { image, error in
+                guard let image else {
+                    call.reject(error?.localizedDescription ?? "无法生成快照")
+                    return
+                }
+                // Hop back to the main actor before touching UIKit / @MainActor state.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let webView = self.bridge?.webView else {
+                        call.reject("无法获取 WebView 快照")
+                        return
+                    }
+                    let bounds = webView.bounds
+                    let composed = UIGraphicsImageRenderer(size: bounds.size).image { _ in
+                        image.draw(in: bounds)
+                        if let overlay = self.systemTabBar?.overlay, !overlay.isHidden {
+                            overlay.drawHierarchy(in: overlay.bounds, afterScreenUpdates: false)
+                        }
+                    }
+                    guard let data = composed.jpegData(compressionQuality: 0.85) else {
+                        call.reject("无法编码快照")
+                        return
+                    }
+                    call.resolve(["image": "data:image/jpeg;base64," + data.base64EncodedString()])
+                }
+            }
         }
     }
 

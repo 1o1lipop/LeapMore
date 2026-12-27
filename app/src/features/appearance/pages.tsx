@@ -116,7 +116,7 @@ export function AppearancePage({ active, show, setShow, visual, setPaused, model
           current={visual.source} choose={visual.setSource} label="2D 图片来源" />
         {visual.source === 'auto' && <p className="market-note">{visual.reviewC10 ? '使用本机 C10 日间和夜间车图，跟随应用主题。' :
           m.simulated ? '按当前演示车辆匹配本地原车图。' : '按当前车辆 VIN 读取官方原车图。'}</p>}</div>}
-      {picking && <MarketPicker key={[m.profileScope, m.vehicleId, m.vehicle?.vin].join('/')} selection={market} select={visual.setMarket} car={family}
+      {picking && <MarketPicker key={[m.profileScope, m.vehicleId, m.vehicle?.vin].join('/')} selection={market} select={visual.setMarket} pickTrim={visual.setMarketTrim} car={family}
         year={knownYear || metadata.data?.year} energy={m.current.powertrain === 'reev' ? '增程' : '纯电'} />}
       {show3DSettings && <>
       <details className="model-option">

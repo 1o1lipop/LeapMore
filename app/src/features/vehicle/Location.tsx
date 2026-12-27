@@ -1,4 +1,4 @@
-import { ParkingPhoto } from './ParkingPhoto';
+import { ParkingPhoto, useParkingPhotoAvailable } from './ParkingPhoto';
 import { DemoRoads } from './DemoRoads';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -67,6 +67,7 @@ function VehicleLocation({ active }: { active: boolean }) {
   const resolving = useRef(new Map<Favorite, AbortController>());
   const lastRequest = useRef(0);
   const permitted = m.canSee('location');
+  const parkingPhoto = useParkingPhotoAvailable();
   useEffect(() => {
     const jobs = resolving.current;
     return () => { jobs.forEach(job => job.abort()); jobs.clear(); };
@@ -99,9 +100,9 @@ function VehicleLocation({ active }: { active: boolean }) {
   }
   useEffect(() => {
     setLoadingDestination(false);
-    if (!active) { setConfigureKey(false); setPanel(undefined); }
+    if (!active || !parkingPhoto) { setConfigureKey(false); setPanel(undefined); }
     return () => { navigationJob.current?.abort(); navigationJob.current = null; };
-  }, [permitted, key, appleMaps, active]);
+  }, [permitted, key, appleMaps, active, parkingPhoto]);
   async function navigateTo(fav: Favorite) {
     const confirmation = { kind: 'navigation' as const, title: '发送导航到车机', description: fav.name + ' · ' + fav.address, icon: 'paperPlane' as const };
     if (m.simulated) { command.ask(confirmation); return; }
@@ -166,10 +167,10 @@ function VehicleLocation({ active }: { active: boolean }) {
     {active && <>
       <section className="card location-card" aria-label="车辆位置操作">
         <ControlNotice />
-        <div className="loc-actions">
+        <div className="loc-actions" data-photo={parkingPhoto || undefined}>
           <button type="button" className="btn ink-button" disabled={!point || !m.simulated && !ready} onClick={walkToCar}><Icon name="route" size={19} />步行到车</button>
           <button type="button" className="btn secondary" disabled={!!reason('find')} onClick={find}><Icon name="carHorn" size={20} />鸣笛寻车</button>
-          <button type="button" className="btn secondary" onClick={() => setPanel('photo')}><Icon name="camera" size={19} />驻车照片</button>
+          {parkingPhoto && <button type="button" className="btn secondary" onClick={() => setPanel('photo')}><Icon name="camera" size={19} />驻车照片</button>}
         </div>
         {!key && !appleMaps && !m.simulated && <Hint>未配置高德 Key，当前位置仅显示坐标。<button className="link" onClick={() => setConfigureKey(true)}>去配置</button></Hint>}
         {addressResult.isError && <Hint kind="warn" icon="alert">地址解析失败，当前显示坐标。<button className="link" onClick={() => setConfigureKey(true)}>{appleMaps ? '地图设置' : '检查高德 Key'}</button></Hint>}
@@ -190,7 +191,7 @@ function VehicleLocation({ active }: { active: boolean }) {
           {m.simulated && !key && <Hint>当前使用示意地图。<button className="link" onClick={() => setConfigureKey(true)}>去配置</button></Hint>}
         </details>
       </section>
-      {panel === 'photo' && <ParkingPhoto key={'photo:' + m.profileScope + ':' + m.vehicleId} close={() => setPanel(undefined)} />}
+      {parkingPhoto && panel === 'photo' && <ParkingPhoto key={'photo:' + m.profileScope + ':' + m.vehicleId} close={() => setPanel(undefined)} />}
       {panel === 'walk' && m.simulated && <DemoWalk close={() => setPanel(undefined)} />}
       {configureKey && <AmapKeySheet close={() => setConfigureKey(false)} />}
     </>}

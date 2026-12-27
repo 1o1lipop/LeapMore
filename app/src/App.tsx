@@ -29,6 +29,7 @@ import { IosTabBar, SlidingSelector } from './ui/SlidingSelector';
 import { usePageScroll } from './ui/usePageScroll';
 import { restorePageScroll, useSavedPageView } from './ui/pageNavigation';
 import { useSwipeBack } from './ui/useSwipeBack';
+import { motionDuration, motionEasing } from './ui/iosMotion';
 import { tabSwipeRouteKey, useTabSwipe } from './ui/useTabSwipe';
 import { Icon } from './ui/Icon';
 import { Sheet, SheetButtons, useAndroidBack, useIosEdgeBack } from './ui/components';
@@ -216,7 +217,7 @@ function Screen() {
   const diagnosticViewer = path === '/states' && new URLSearchParams(location.search).get('check') === '3d';
   const homeKey = m.booted && !m.expired && m.mode && m.activeId ? JSON.stringify([m.mode, m.cloudKey, m.activeId]) : '';
   const hasRecordTabs = m.mileage;
-  const snapshotScope = JSON.stringify([homeKey, m.profileScope, m.theme, m.themeAccent,
+  const snapshotScope = JSON.stringify([homeKey, m.profileScope, m.theme, m.colorScheme, m.themeAccent,
     m.control, m.location, m.media, hasRecordTabs, m.tripScope]);
   const recordTab = new URLSearchParams(location.search).get('tab');
   const onCharges = recordTab === 'charges';
@@ -244,7 +245,8 @@ function Screen() {
     [previousPage, nextPage], next => navigate(next, { replace: true }), [tab, navIndex(previousPage), navIndex(nextPage)],
     path === '/records' && hasRecordTabs ? mountRecordPreview : undefined, !(atRecords && recentRecords));
   const swipeBack = !main;
-  useSwipeBack(screen, body, path + location.search, snapshotScope, swipeBack);
+  const previewScope = JSON.stringify([homeKey, m.profileScope, m.theme, m.colorScheme, m.themeAccent]);
+  useSwipeBack(screen, body, path + location.search, snapshotScope, swipeBack, previewScope);
   const expiredAccount = m.mode === 'backend' ? null : m.expired ? 'cloud' :
     m.haExpired ? 'ha' : null;
   const energyKey = homeKey && (m.mode === 'ha' ? JSON.stringify([homeKey, m.haUrl, m.haVin]) : homeKey);
@@ -261,9 +263,9 @@ function Screen() {
     if (platform === 'android' || screen.current?.classList.contains('tab-swipe-active')) return;
     if (!main || from < 0 || from === tab || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const entry = body.current?.animate?.([
-      { opacity: .88, transform: `translateX(${tab > from ? 8 : -8}px)` },
+      { opacity: .88, transform: `translateX(${tab > from ? (platform === 'ios' ? 12 : 8) : (platform === 'ios' ? -12 : -8)}px)` },
       { opacity: 1, transform: 'translateX(0)' },
-    ], { duration: 170, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+    ], { duration: motionDuration(170, 260), easing: motionEasing('cubic-bezier(.23, 1, .32, 1)', 'cubic-bezier(.25, 0, .45, 1)') });
     return () => entry?.cancel();
   }, [main, tab, platform]);
   const focus = useRef(path);

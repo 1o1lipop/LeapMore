@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
@@ -9,8 +9,28 @@ const bridge = registerPlugin<{
     visible: true; dark: boolean; iconMasks?: string[]; selected: number;
     systemTabBar: true; blocked: boolean; tint?: number;
   }): Promise<{ system?: boolean }>;
+  snapshot(): Promise<{ image?: string }>;
   addListener(event: 'systemTabSelected', listener: (data: { index: number }) => void): Promise<PluginListenerHandle>;
 }>(name);
+
+// Native compositor snapshot includes WebGL canvases and the UIKit tab bar,
+// neither of which survives a DOM clone used for swipe-back previews.
+export function captureIosNativeSnapshot(): Promise<string | undefined> {
+  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve(undefined);
+  return bridge.snapshot().then(result => result.image).catch(() => undefined);
+}
+
+// The compositor snapshot only contains the UIKit tab bar once `update` has
+// been applied. Idle previews wait for this so they never cache a bare page.
+let tabBarOwner: symbol | undefined;
+let tabBarVisible = false;
+const tabBarWanted = () => !!document.querySelector('.app-screen.with-nav:not([data-nav-concealed])');
+export function iosTabBarReady() {
+  return !tabBarWanted() || tabBarVisible;
+}
+export function iosTabBarSnapshotState() {
+  return tabBarWanted() ? 'bar' : 'hidden';
+}
 
 const iconMasks = new Map<string, Promise<string>>();
 
@@ -53,11 +73,18 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
   useLayoutEffect(() => {
     const node = source.current;
     if (!node) return;
+    const owner = Symbol('iosTabBar');
+    tabBarOwner = owner;
+    tabBarVisible = false;
+    const setTabBar = (visible: boolean) => {
+      if (tabBarOwner === owner) tabBarVisible = visible;
+    };
     let active = true, pageHidden = false, shown = false, iconsSent = false;
     let listener: PluginListenerHandle | undefined;
     let masks: string[] | undefined;
     let previous = '';
     const hide = () => {
+      setTabBar(false);
       if (!shown) return;
       shown = false;
       previous = '';
@@ -78,11 +105,13 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
       if (previous === key) return;
       previous = key;
       shown = true;
+      setTabBar(false);
       void bridge.update({ visible: true, systemTabBar: true, selected, dark, tint, blocked,
         iconMasks: iconsSent ? undefined : masks }).then(() => {
+        if (active && previous === key) setTabBar(true);
         iconsSent = true;
       }).catch(error => {
-        if (active && key === previous) previous = '';
+        if (active && previous === key) { previous = ''; setTabBar(false); }
         console.warn('无法显示系统标签栏', error);
       });
     }
@@ -117,6 +146,10 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
       document.removeEventListener('visibilitychange', update);
       void listener?.remove().catch(() => {});
       hide();
+      if (tabBarOwner === owner) {
+        tabBarOwner = undefined;
+        tabBarVisible = false;
+      }
     };
   }, [source]);
 }
