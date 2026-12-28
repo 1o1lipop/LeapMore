@@ -3,18 +3,18 @@ import type { MouseEvent, ReactNode } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { focusManager, useQueries, useQueryClient } from '@tanstack/react-query';
-import { ChildPageLink, useReturnToParent } from '../../ui/pageNavigation';
+import { ChildPageLink } from '../../ui/pageNavigation';
 import { SettingsPage } from './SettingsPage';
 import { deferred } from '../../ui/deferred';
 import { readSetting } from '../../data/localDatabase';
 import { useSetting } from '../../data/preferences';
-import { afterSkipped, backupDownloads, checkUpdates, compareBuild, displayRelease, skipKey, gitcodeRepository, githubRepository, installedPackageUrl, officialWebsite, packageFormats,
+import { backupDownloads, checkUpdates, compareBuild, displayRelease, skipKey, gitcodeRepository, githubRepository, installedPackageUrl, officialWebsite, packageFormats,
   releasePlatform, releaseRepositoryUrl, validReleaseRepository } from '../../data/releases';
 import type { ReleaseUpdate } from '../../data/releases';
 import { nativeSettings } from '../../platform/settings';
 import { checkLinkAccess } from '../../platform/linkAccess';
 import { useExternalLink } from './useExternalLink';
-import { asset, Sheet, Switch } from '../../ui/components';
+import { asset, Sheet } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
 import { disclaimer } from '../account/pages';
 
@@ -66,7 +66,6 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       if (info.version === __LEAPMORE_VERSION__ && Number.isSafeInteger(build) && build > 0) setInstalledBuild(build);
     }).catch(() => { /* Keep the packaged value for hosts without native app info. */ });
   }, []);
-  const [notify, setNotify] = useSetting('notifyUpdates', true);
   const [skipped, setSkipped] = useSetting('skippedUpdate', '');
   const [availableRelease, setAvailableRelease] = useState<ReleaseUpdate | null>(null);
   const [dismissed, setDismissed] = useState(false);
@@ -103,9 +102,10 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     if (attempt === generation.current) setAvailableRelease(result);
     return result;
   }
-  const notice = notify && !dismissed && availableRelease && compareInstalled(availableRelease, installedBuild) > 0 &&
-    afterSkipped(availableRelease, skipped) ? availableRelease : null;
-  return <UpdateContext.Provider value={{ installedBuild, manualCheck, notify, setNotify, availableRelease, notice,
+  // 自动更新提醒已在本地构建中关闭，仅保留手动检查更新。
+  const notice: ReleaseUpdate | null = null;
+  return <UpdateContext.Provider value={{ installedBuild, manualCheck, notify: false, setNotify: () => {},
+    availableRelease, notice,
     dismiss: () => setDismissed(true),
     skip: tag => setSkipped(tag),
   }}>{children}</UpdateContext.Provider>;
@@ -253,8 +253,7 @@ function AvailableUpdate({ release, dismiss }: { release: ReleaseUpdate; dismiss
 type ReleaseCheck = 'idle' | 'checking' | 'unavailable' | 'ready';
 
 export function AboutPage({ simulateUpdate }: { simulateUpdate: boolean }) {
-  const close = useReturnToParent('/mine');
-  const { installedBuild, manualCheck, notify, setNotify, availableRelease, dismiss, skip } = useContext(UpdateContext)!;
+  const { installedBuild, manualCheck, availableRelease, dismiss } = useContext(UpdateContext)!;
   const onOpen = useRef(dismiss);
   useEffect(() => onOpen.current(), []);
   const [result, setResult] = useState<ReleaseCheck>('idle');
@@ -332,15 +331,11 @@ export function AboutPage({ simulateUpdate }: { simulateUpdate: boolean }) {
           <span>{label}</span><small role="status">{access[url]}</small>
         </div>)}
       </section>}
-      {newer && notify && !simulateUpdate && <button type="button" className="link about-skip-update" onClick={() => {
-        skip(skipKey(newer)); setDetails(false); close();
-      }}>此版本不再提示</button>}
     </Sheet>}
     <section className="about-channels" aria-label="下载渠道"><h2>下载渠道</h2>
       <div className="update-links">{targets.filter(link => !link.file).map(link =>
         <UpdateLink key={link.url} link={link} open={open} />)}</div>
     </section>
-    <div className="about-update-settings row"><span className="t">打开时提醒新版本<small>包括应用和已连接的个人后端</small></span><Switch label="打开时提醒新版本" checked={notify} action={() => setNotify(!notify)} /></div>
     {error && <p role="status">{error}</p>}
     <details className="about-license">
       <summary>应用说明与开源许可<Icon name="chevron" size={15} /></summary>
