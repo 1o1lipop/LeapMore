@@ -891,7 +891,7 @@ try {
       dark.getAttribute('aria-pressed') === 'true' && !['切换账号', '单位与格式'].some(label => document.body.innerText.includes(label));
   })()`));
   await route('/home');
-  assert.equal(await b.run('getComputedStyle(document.querySelector(".hero-actions .circ svg")).stroke'),'rgb(255, 255, 255)');
+  assert.equal(await b.run('getComputedStyle(document.querySelector(".hero-actions .circ svg")).stroke'),'rgb(237, 243, 248)');
   await route('/mine/appearance');
   await click('紫色');
   const accent = () => b.run('getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()');

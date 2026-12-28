@@ -874,15 +874,15 @@ html[data-theme="dark"] { color-scheme: dark; }
 }
 html[data-theme="dark"] .cabin-panel {
   --cabin-art-two: url('/cabin/two-row-dark.webp'); --cabin-art-three: url('/cabin/three-row-dark.webp');
-  --tile-face: #2c2c2e; --tile-ink: #ffffff; --heat-ink: #ff9a8d; --vent-ink: #82ccff;
-  --tile-shadow: 0 4px 12px rgba(0, 0, 0, .5);
+  --tile-face: #33373c; --tile-ink: #c3c7cd; --heat-ink: #ff9a8d; --vent-ink: #82ccff;
+  --tile-shadow: 0 4px 12px rgba(0, 0, 0, .32);
 }
 /* Let the upholstery show through the controls while keeping glyphs and readings crisp. */
 .climate-cabin .cabin-panel { --tile-face: rgba(253, 253, 252, .67); --tile-ink: #53595f; }
-html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: rgba(44, 44, 46, .82); --tile-ink: #ffffff; }
+html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: rgba(48, 52, 58, .64); --tile-ink: #e2e5e9; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .climate-cabin .cabin-panel { --tile-face: #fdfdfc; }
-  html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: #2c2c2e; }
+  html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: #33373c; }
 }
 .cabin-map {
   --art: var(--cabin-art-two); --art-ratio: 3 / 4; --art-end: 100%;

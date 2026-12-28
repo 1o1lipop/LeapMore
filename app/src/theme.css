@@ -3,7 +3,7 @@
    Home follows the reference: full-bleed sky hero + big car + floating actions + soft cards.
    Bottom navigation is a new, separate app-shell component. */
 
-:root { --night-floor: #000000; }
+:root { --night-floor: #13191f; }
 html[data-theme="light"] {
   --bg: #ffffff;
   --bg-soft: #edf2f6;
@@ -44,12 +44,12 @@ html[data-theme="light"] {
 }
 html[data-theme="dark"] {
   --bg: var(--night-floor);
-  --bg-soft: #1c1c1e;
-  --card: #1c1c1e;
-  --card-2: #2c2c2e;
-  --text: #ffffff;
-  --text2: #98989f;
-  --line: #38383a;
+  --bg-soft: #1a222b;
+  --card: #202831;
+  --card-2: #2c3743;
+  --text: #edf3f8;
+  --text2: #aebdca;
+  --line: #35414d;
   --line-strong: rgba(255, 255, 255, 0.16);
   --accent: #8ac0fa;
   --accent-rgb: 138, 192, 250;
@@ -71,13 +71,13 @@ html[data-theme="dark"] {
   --r: 18px;
   --r-sm: 14px;
   --r-xs: 10px;
-  --sky-1: #000000;
-  --sky-2: #0c0c0e;
-  --sky-3: #141416;
-  --sky-4: #08080a;
-  --stage: #000000;
+  --sky-1: #151d24;
+  --sky-2: #1b242c;
+  --sky-3: #202427;
+  --sky-4: #15181b;
+  --stage: #0b0c0e;
   --stage-line: rgba(255, 255, 255, 0.1);
-  --stage-text: #ffffff;
+  --stage-text: #cfd5da;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
