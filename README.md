@@ -20,6 +20,8 @@
 | 安装包下载 | [GitHub Releases · ios-home-v31](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v31) |
 | 分支 | `v18-map023` |
 
+> 版本节奏：已同步版本为整数序号（当前 `v31`）；同步前的本地调整按 `v31-1`、`v31-2`…… 出包，不推送 GitHub、不发 Release；待确认同步时统一升为下一个整数版本（下一次同步为 `v32`）。详见 [版本命名与同步节奏](docs/releases/ios-home-custom.md#版本命名与同步节奏自-v31-起)。
+
 ### 改动清单
 
 | 提交 | 构建号 | 内容 |
