@@ -242,7 +242,8 @@ function Screen() {
   }, []);
   const { recentRecords } = m;
   const tabSwipe = useTabSwipe(body, tabRoute, recentRecords ? snapshotScope + ':recent' : snapshotScope,
-    [previousPage, nextPage], next => navigate(next, { replace: true }), [tab, navIndex(previousPage), navIndex(nextPage)],
+    [previousPage, nextPage], next => navigate(next, { replace: true, state: { tabSwipe: true } }),
+    [tab, navIndex(previousPage), navIndex(nextPage)],
     path === '/records' && hasRecordTabs ? mountRecordPreview : undefined, !(atRecords && recentRecords));
   const swipeBack = !main;
   const previewScope = JSON.stringify([homeKey, m.profileScope, m.theme, m.colorScheme, m.themeAccent]);
@@ -261,6 +262,9 @@ function Screen() {
     // A swipe already animates the arriving page. Android also re-rasterizes
     // the entire scrolling WebView when its root gains a transient transform.
     if (platform === 'android' || screen.current?.classList.contains('tab-swipe-active')) return;
+    // A swipe already animated the page into place; replaying the tab-entry
+    // slide afterwards read as a bounce on every tab change.
+    if ((location.state as { tabSwipe?: boolean } | null)?.tabSwipe) return;
     if (!main || from < 0 || from === tab || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const entry = body.current?.animate?.([
       { opacity: .88, transform: `translateX(${tab > from ? (platform === 'ios' ? 12 : 8) : (platform === 'ios' ? -12 : -8)}px)` },

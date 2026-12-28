@@ -511,7 +511,7 @@ function QuickButton({ icon, label, title, status, active, onClick, disabled, ex
     <Icon name={icon} size={23} /><span>{label}</span><small>{detail}</small>
   </button>;
   return <div className="act" data-open={active || undefined}><button className="circ" aria-label={title} aria-description={status}
-    title={status} disabled={disabled} aria-expanded={expanded} onClick={e => onClick(e.currentTarget)}><Icon name={icon} size={25} /></button><span className="act-label">{label}</span></div>;
+    title={status} disabled={disabled} aria-expanded={expanded} onClick={e => onClick(e.currentTarget)}><Icon name={icon} size={23} /></button><span className="act-label">{label}</span></div>;
 }
 
 export function VehicleShortcuts({ compact = false, visible = true }: { compact?: boolean; visible?: boolean }) {

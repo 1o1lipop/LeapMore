@@ -8,6 +8,7 @@ import { cloud3DQueryKey } from '../../data/cloud/modelCache';
 import type { Cloud3DResult } from '../../data/cloud/cloud3d';
 import { useCloudTrimHint, useMarketTrimHint, useSelectedMarket, useVehicleScene } from '../appearance/VehicleModel';
 import { detectRoofLidar } from './lidarVision';
+import type { RoofLidar } from './lidarVision';
 import garage from './garage.svg';
 
 const B10_MODEL = /(?:^|[^a-z0-9])b10(?:$|[^0-9])/i;
@@ -37,8 +38,7 @@ function useRoofLidarVision(url: string) {
   return state && state.url === url ? state.value : undefined;
 }
 
-/** Only an explicitly non-LiDAR vehicle removes parking photos; unknown keeps them. */
-export function useParkingPhotoAvailable() {
+function useLidarContext() {
   const m = useModelContext();
   const scene = useVehicleScene();
   const market = useSelectedMarket();
@@ -73,6 +73,22 @@ export function useParkingPhotoAvailable() {
   });
   const visionUrl = b10 && !mediaDenied ? marketImage || manifest.data?.urls?.[0] || '' : '';
   const vision = useRoofLidarVision(visionUrl);
+  return { b10, trim, modelText, vision };
+}
+
+/** true: LiDAR trim; false: explicitly non-LiDAR; null: not known yet. */
+export function useVehicleLidar(): RoofLidar {
+  const { b10, trim, vision } = useLidarContext();
+  if (b10 && typeof vision === 'boolean') return vision;
+  const value = trim.trim();
+  if (LIDAR_TRIM.test(value)) return true;
+  if (b10 && value && NAMED_TRIM.test(value)) return false;
+  return null;
+}
+
+/** Only an explicitly non-LiDAR vehicle removes parking photos; unknown keeps them. */
+export function useParkingPhotoAvailable() {
+  const { b10, trim, modelText, vision } = useLidarContext();
   if (b10 && typeof vision === 'boolean') return vision;
   return parkingPhotoAvailable(trim, modelText);
 }

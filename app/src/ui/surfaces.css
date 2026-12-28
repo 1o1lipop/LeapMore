@@ -85,15 +85,18 @@ html[data-theme=dark] .app-screen:where([data-route=trips], [data-route=charges]
 }
 .app-screen .tabbar { left: 18px; right: 18px; }
 .app-screen .tabbar:not(.nav-glass) {
-  --nav-glass: rgb(250 251 253 / 88%);
+  /* Match the glass material of the cards above the navigation rail. */
+  --nav-glass: var(--tab-glass);
+  --nav-rim: transparent;
   --nav-muted: #26313d;
   --nav-lens: rgb(46 62 83 / 8.5%);
-  box-shadow: 0 5px 22px #15273c21, 0 1px 4px #15273c0f;
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--tab-shadow);
+  -webkit-backdrop-filter: var(--tab-filter);
+  backdrop-filter: var(--tab-filter);
 }
 html[data-theme="dark"] .tabbar:not(.nav-glass) {
-  --nav-glass: rgb(33 42 52 / 90%);
+  --nav-glass: var(--tab-glass);
+  --nav-rim: transparent;
   --nav-muted: #e1eaf3;
   --nav-lens: #e3eeff20;
 }

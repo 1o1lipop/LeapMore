@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isPressureReading, tireSummary } from '../src/data/tirePressure.ts';
+import { isPressureReading, tireRows, tireSummary } from '../src/data/tirePressure.ts';
 import { tireProjection } from '../src/features/appearance/tireView.ts';
 
 test('home shows the lowest available tire pressure and flags any wheel outside the saved inclusive range', () => {
@@ -16,6 +16,16 @@ test('home shows the lowest available tire pressure and flags any wheel outside 
 test('missing and invalid readings keep their original wheel positions, including a real zero', () => {
   assert.deepEqual([undefined, null, -1, NaN, Infinity, 0, 242].map(isPressureReading),
     [false, false, false, false, false, true, true]);
+});
+
+test('home tire tile keeps front pair on the first row and rear pair on the second, including 2.58 bar left rear', () => {
+  const rows = tireRows([266, 264, 258, 266]);
+  assert.deepEqual(rows.map(row => row.map(cell => [cell.label, cell.value])), [
+    [['左前', 266], ['右前', 264]],
+    [['左后', 258], ['右后', 266]],
+  ]);
+  assert.equal(rows[1][0].value, 258, '2.58 bar belongs to the left rear tire');
+  assert.deepEqual(tireRows([null, 250]).map(row => row.map(cell => cell.value)), [[null, 250], [null, null]]);
 });
 
 test('accept only four finite axle coordinates in the correct quadrants', () => {

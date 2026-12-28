@@ -782,7 +782,7 @@ async function check(kind) {
   await b.run('document.querySelectorAll(".vcard")[1].click()');
   await press('进入车辆');
   await press('稍后设置');
-  await until(exists('.hero-state') + ' && ' + exists('.hero-tire') + ' && ' + has(car.nickname), 'selected backend vehicle');
+  await until(exists('.hero-state') + ' && ' + exists('.tire-entry') + ' && ' + has(car.nickname), 'selected backend vehicle');
   assert.equal(await b.run(has('后端接收')), false, 'precise report times belong on the connection page');
   await until(exists(lockCommand + ':enabled'));
   await until(() => count('history/trips/list') > 0 && count('history/charging/history') > 0);
@@ -879,7 +879,7 @@ async function check(kind) {
   // Start with the old parked frame. An in-session time regression is
   // deliberately ignored by newestPermittedState.
   await b.reload();
-  await until('!!document.querySelector(".hero-metrics .sub > span:last-child")?.textContent.match(/[0-9]{2}:[0-9]{2}/)');
+  await until('!!document.querySelector(".hero-status-row .sub > span:last-child")?.textContent.match(/[0-9]{2}:[0-9]{2}/)');
   assert.equal(await b.run(has('上报延迟')), false);
   await goto('/backend');
   await until(connectionIs('上报延迟'));
@@ -1151,7 +1151,7 @@ async function historySync(kind, fromPhone) {
   await b.run('document.querySelectorAll(".vcard")[1].click()');
   await press('进入车辆');
   await press('稍后设置');
-  await until(exists('.hero-state') + ' && ' + exists('.hero-tire') + ' && ' + has(car.nickname), 'selected backend vehicle');
+  await until(exists('.hero-state') + ' && ' + exists('.tire-entry') + ' && ' + has(car.nickname), 'selected backend vehicle');
   assert.equal(await b.run(has('后端接收')), false, 'precise report times belong on the connection page');
   assert.equal(await b.run('import("/src/platform/secure.ts").then(p => p.secureGet("leapmotor-session"))'), null);
   const savedPin = `import('/src/platform/operationAuth.ts').then(p => p.readOperationPin(${JSON.stringify(binding)}, 'saved'))`;

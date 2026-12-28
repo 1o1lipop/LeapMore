@@ -135,30 +135,18 @@ try {
     await route('/home');
     assert.equal(await b.run("window.checkedHomeViewer === document.querySelector('.home-model iframe') && window.checkedHomeViewerLoads === 0"), true);
   }
-  assert.equal(await b.run('document.querySelector(".hero-tire span").textContent'), '2.30');
-  await b.click('.hero-tire');
-  assert.equal(await b.run('!!document.querySelector(".hero .tire-diagram") && !document.querySelector("dialog[open]")'), true);
-  assert.equal(await b.run('document.querySelector(".hero-tire").ariaExpanded'), 'true');
-  assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.tire-point'), point => point.ariaLabel)`),
-    ['左前轮，240 kPa','右前轮，240 kPa','左后轮，230 kPa','右后轮，230 kPa']);
-  if (process.env.LEAPMORE_TEST_3D === '1') {
-    await wait(850);
-    assert.equal(await b.run('document.querySelector(".tire-diagram").dataset.view'), 'model');
-    assert.equal(await b.run('window.checkedHomeViewer.contentWindow.viewer.controls.getPolarAngle() < .01'), true);
-  } else assert.equal(await b.run(`(() => {
-    const wheels = document.querySelectorAll('.tire-car .tire-wheel');
-    return wheels.length === 4 && [...document.querySelectorAll('.tire-point')].every((point, i) => {
-      const text = point.querySelector('.tire-reading').getBoundingClientRect(), wheel = wheels[i].getBoundingClientRect();
-      return Math.abs(text.top + text.height/2 - wheel.top - wheel.height/2) < 2 &&
-        (i % 2 ? text.left > wheel.left : text.right < wheel.right);
-    });
-  })()`), true, '四轮读数要与对应车轮对齐');
-  await b.click('.hero [aria-label="设置范围"]');
+  assert.equal(await b.run("document.querySelector('.tire-entry').ariaLabel"), '四轮胎压：左前 240 kPa，右前 240 kPa，左后 230 kPa，右后 230 kPa');
+  assert.deepEqual(await b.run("Array.from(document.querySelectorAll('.tire-entry .tire-corner'), cell => [cell.querySelector('b').textContent, cell.querySelector('small').textContent])"),
+    [['240', 'kPa'], ['240', 'kPa'], ['230', 'kPa'], ['230', 'kPa']]);
+  await b.click('.tire-entry');
+  assert.equal(await b.run('!!document.querySelector("dialog[open] .tire-range") && !document.querySelector(".tire-diagram")'), true);
+  assert.equal(await b.run('document.querySelector(".tire-entry").getAttribute("aria-haspopup")'), 'dialog');
   await b.click('.tire-range [aria-label="提高最低胎压"]');
   assert.equal(await b.run("document.querySelector('.pressure-field input').value"), '201');
   await b.click('dialog[open] .sheet-back');
-  await match(/200–270 kPa/);
-  await b.click('.hero [aria-label="设置范围"]');
+  assert.equal(await b.run('!!document.querySelector("dialog[open]")'), false);
+  await b.click('.tire-entry');
+  assert.deepEqual(await b.run("Array.from(document.querySelectorAll('.tire-range input'), node => node.value)"), ['200','270']);
   await fill('最低胎压（kPa）','270');
   assert.ok(await b.run("document.querySelector('.tire-range button[type=submit]').disabled"));
   await fill('最低胎压（kPa）','230');
@@ -168,30 +156,22 @@ try {
   await fill('最高胎压（kPa）','239');
   await match(/4 个轮胎将触发提醒/);
   await click('保存范围');
-  await match(/231–239 kPa/);
-  for (const selector of process.env.LEAPMORE_TEST_3D === '1' ? ['.tire-point'] : ['.tire-point', '.tire-wheel']) {
-    assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('${selector}'), node => node.dataset.pressureState)`),
-      ['high','high','low','low']);
-  }
-  assert.deepEqual(await b.run("Array.from(document.querySelectorAll('.tire-point small'), el => el.textContent)"),
-    ['偏高','偏高','偏低','偏低']);
-  await b.click('.hero [aria-label="设置范围"]');
+  assert.equal(await b.run('!!document.querySelector("dialog[open]")'), false);
+  assert.deepEqual(await b.run("Array.from(document.querySelectorAll('.tire-entry .tire-corner b'), node => node.dataset.pressureState || null)"),
+    ['high','high','low','low']);
+  await b.click('.tire-entry');
+  assert.deepEqual(await b.run("Array.from(document.querySelectorAll('.tire-range input'), node => node.value)"), ['231','239']);
   await fill('最低胎压（kPa）','235');
   await fill('最高胎压（kPa）','245');
   await click('保存范围');
-  await match(/235–245 kPa/);
-  assert.equal(await b.run("document.querySelectorAll('.tire-diagram .tire[data-pressure-alert]').length"), 2);
-  await b.click('.hero-tire');
-  assert.equal(await b.run('document.querySelector(".hero-tire").ariaExpanded'), 'false');
-  assert.equal(await b.run('!!document.querySelector(".tire-footer,.tire-diagram")'), false);
-  assert.equal(await b.run("document.querySelector('.hero-tire').getAttribute('aria-description')"), '胎压异常');
-  assert.equal(await b.run(`(() => {
-    const label = document.querySelector('.hero-tire[data-pressure-alert] span');
-    const marker = document.querySelector('.hero-tire[data-pressure-alert]');
-    return label.textContent === '2.30' && getComputedStyle(label).color === getComputedStyle(marker,'::after').backgroundColor;
-  })()`), true);
-  const warning = await b.run("document.querySelector('[data-night-sky] .hero-tire') ? 'rgb(255, 174, 167)' : 'rgb(174, 48, 39)'");
-  assert.equal(await b.run("getComputedStyle(document.querySelector('.hero-tire'), '::after').backgroundColor"), warning);
+  assert.equal(await b.run('!!document.querySelector("dialog[open]")'), false);
+  assert.equal(await b.run("document.querySelectorAll('.tire-entry .tire-corner b[data-pressure-state]').length"), 2);
+  assert.equal(await b.run("document.querySelector('.tire-entry').getAttribute('aria-description')"), '胎压异常');
+  assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.tire-entry .tire-corner'), cell => [
+    cell.querySelector('b').textContent, cell.querySelector('b').dataset.pressureState || null])`),
+    [['240', null], ['240', null], ['230', 'low'], ['230', 'low']]);
+  const warning = await b.run("document.querySelector('[data-night-sky] .tire-entry') ? 'rgb(255, 162, 155)' : 'rgb(156, 50, 34)'");
+  assert.equal(await b.run("getComputedStyle(document.querySelector('.tire-entry [data-pressure-state=low]')).color"), warning);
   await b.run(`(() => {
     const car = JSON.parse(localStorage.getItem('leapmore.activeVehicle'));
     const config = { climate: true, temperature: 21, fan: 2, seat: 'none', steering: false, mirrors: false, destination: null };

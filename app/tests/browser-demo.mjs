@@ -66,11 +66,18 @@ try{
  assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.tabbar .tab'), button =>
    [button.textContent, button.getAttribute('aria-label'), !!button.querySelector('svg'), button.offsetHeight >= 44])`),
  ['车辆', '记录', '统计', '我的'].map(label => [label, label, true, true]));
- assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.home-entries > .entry'), entry => entry.textContent)`),
+ assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.home-entries > .entry .entry-title'), entry => entry.textContent)`),
  ['充电管理', '车辆控制']);
- assert.equal(await b.run('document.querySelector(".hero-tire").ariaLabel'), '最低胎压 2.30 bar');
+ assert.equal(await b.run('!!document.querySelector(".hero-tire")'), false);
+ assert.equal(await b.run('document.querySelector(".tire-entry").ariaLabel'),
+   '四轮胎压：左前 240 kPa，右前 240 kPa，左后 230 kPa，右后 230 kPa');
+ assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.home-entries > .entry'), entry => entry.textContent.trim())`),
+   ['充电管理', '240kPa240kPa230kPa230kPa', '车辆控制']);
+ assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.home-mileage .mileage-label'), label => label.textContent)`),
+   ['总里程', '充电功率', '电池最低温', '充电后行驶']);
+ assert.equal(await b.run(`document.querySelector('.home-mileage').innerText.includes('未充电')`), true);
  const tiles = await cardSurfaces('.home-cards .grid2 > .card, .home-entries > .entry');
- assert.equal(tiles.length, 4);
+ assert.equal(tiles.length, 5);
  assert.ok(tiles.every(t => t[2] === '0px' && t[3] === 'none'));
  const shot=async(name)=>{if (!process.env.LEAPMORE_SCREENSHOT_DIR) return; const s=await b.send('Page.captureScreenshot',{format:'png',fromSurface:true});await writeFile(join(process.env.LEAPMORE_SCREENSHOT_DIR,'leapmore-'+name+'.png'), Buffer.from(s.data,'base64'));};
  await shot('home-320');
@@ -94,7 +101,7 @@ try{
    const { backgroundColor, color } = getComputedStyle(button.firstElementChild);
    return [button.ariaLabel, button.textContent.trim(), backgroundColor, color];
  })`);
- assert.deepEqual(mapButtons.map(button => button.slice(0, 2)), [['驻车照片','照片'],['鸣笛寻车','寻车']]);
+ assert.deepEqual(mapButtons.map(button => button.slice(0, 2)), [['驻车照片','照片'],['鸣笛寻车','鸣笛寻车']]);
  assert.deepEqual(mapButtons[0].slice(2), mapButtons[1].slice(2));
  assert.notEqual(mapButtons[0][2], 'rgba(0, 0, 0, 0)');
  await page('/records-source');

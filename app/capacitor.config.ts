@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   loggingBehavior: 'none',
   // Android WebView needs mixed content for ws:// on a user-configured local HA.
   android: { allowMixedContent: true, webContentsDebuggingEnabled: process.env.LEAPMORE_WEBVIEW_DEBUG === '1' },
-  ios: { contentInset: 'never' },
+  ios: { contentInset: 'never', allowsLinkPreview: false },
   plugins: { CapacitorHttp: { enabled: false } },
 };
 export default config;

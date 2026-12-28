@@ -3,7 +3,7 @@ import type { MouseEvent, PointerEvent, RefObject } from 'react';
 import { capturePage } from './pageSnapshot';
 import { motionDuration, motionEasing } from './iosMotion';
 
-const excluded = 'input, select, textarea, [contenteditable], [role="slider"], dialog, .sliding-selector, .amap-view, .sample-timeline, .energy-plot, .model-orbit, [data-no-tab-swipe]';
+const excluded = 'input, select, textarea, [contenteditable], [role="slider"], dialog, .sliding-selector, .amap-view, .map-card, .home-map-link, .sample-timeline, .energy-plot, .model-orbit, [data-no-tab-swipe]';
 const modalOpen = () => !!document.querySelector('dialog[open]');
 
 export const tabSwipeRouteKey = (route: string) => route === '/records?tab=trips' ? '/records' : route;
@@ -38,7 +38,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
     const animate = (element: HTMLElement, from: number, to: number) => element.animate(
       [{ translate: `${from}px` }, { translate: `${to}px` }],
       { duration: motionDuration(180, 320), easing: motionEasing('cubic-bezier(.23, 1, .32, 1)'), fill: 'forwards' });
-    let tracking: { id: number; x: number; y: number; width: number; horizontal: boolean } | undefined;
+    let tracking: { id: number; x: number; y: number; width: number; horizontal: boolean; at: number } | undefined;
     let preview: HTMLElement | undefined;
     let livePreview: { route: string; unmount: () => void } | undefined;
     let displacement = 0, previewOffset = 0;
@@ -83,6 +83,9 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       if (reduced.matches) return;
       const direction = delta < 0 ? 1 : -1;
       const destination = target(direction);
+      // A first/last tab has nowhere to go; don't rubber-band the whole page
+      // sideways (which also drops the dark map compositing on iOS).
+      if (!destination && !preview) return;
       const saved = destination && cache.current.get(tabSwipeRouteKey(destination));
       if (!(saved && preview === saved.page) && !(livePreview && livePreview.route === destination)) {
         removePreview();
@@ -170,7 +173,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       const point = event.changedTouches[0];
       const { left, right, width } = viewport.getBoundingClientRect();
       if (point.clientX - left < 24 || right - point.clientX < 24) return;
-      tracking = { id: point.identifier, x: point.clientX, y: point.clientY, width, horizontal: false };
+      tracking = { id: point.identifier, x: point.clientX, y: point.clientY, width, horizontal: false, at: performance.now() };
     }
 
     function move(event: TouchEvent) {
@@ -182,6 +185,10 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       if (!tracking.horizontal) {
         if (dy > 12 && dy >= dx) { tracking = undefined; return; }
         if (dx < 8 || dx < dy * 1.5) return;
+        // A held finger (long press) that then drags is not a tab swipe.
+        if (performance.now() - tracking.at > 450) { tracking = undefined; return; }
+        const direction = point.clientX < tracking.x ? 1 : -1;
+        if (!target(direction)) { tracking = undefined; return; }
         if (!event.cancelable) { reset(); return; }
         tracking.horizontal = true;
         if (!reduced.matches) root!.classList.add('tab-swipe-active', 'tab-swipe-dragging');

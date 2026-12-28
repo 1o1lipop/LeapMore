@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 44;
+const WRAPPER_VERSION = 45;
 const q = new URLSearchParams(window.viewerParams||location.search);
 const year = q.get("year");
 let homeView = q.has('home');
@@ -869,9 +869,10 @@ function fitPreviewCamera(){
   }
   // 车身边缘随车型和取景宽高比变化，两次投影为左右与顶部留出余量。
   for(let i=0;i<2;i++){
-    const scale=projectedCarScale(v.camera,editing ? .94 : homeView ? .91 : .78,editing ? .79 : homeView ? .65 : .63);
+    // The home scene fills the hero on its own, so the car is framed a little smaller inside it.
+    const scale=projectedCarScale(v.camera,editing ? .94 : homeView ? .75 : .78,editing ? .79 : homeView ? .54 : .63);
     if(Math.abs(scale-1)<.04)break;
-    radius=bound(radius*scale,editing ? (c.minDistance??7) : homeView ? 8 : 9.75,homeView?22:28);
+    radius=bound(radius*scale,editing ? (c.minDistance??7) : homeView ? 8 : 9.75,homeView?30:28);
     c.setRadiusImmediately(radius);commitCamera(c);
   }
 }

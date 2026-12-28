@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { RefObject } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useModelContext, useVehicleRefreshing } from '../context';
@@ -12,15 +12,18 @@ import { ChildPageLink } from '../../ui/pageNavigation';
 import { Icon } from '../../ui/Icon';
 import { PullToRefresh } from '../../ui/PullToRefresh';
 import { ChargePool, chargeLevel } from './ChargeDisplay';
-import { isToday, pressureBar } from './homeSummary';
+import { isToday } from './homeSummary';
 import { mapPoint } from './Location';
-import { ParkingPhoto, useParkingPhotoAvailable } from './ParkingPhoto';
+import { ParkingPhoto, useParkingPhotoAvailable, useVehicleLidar } from './ParkingPhoto';
 import { VehicleMap, homeMapAnchor } from './AmapView';
 import { useChargingConfig, usePreheatSchedules } from './chargeSchedules';
 import { SentryIndicator } from './Sentry';
 
 import { HomeClimate } from './HomeClimate';
-import { tireSummary } from '../../data/tirePressure';
+import { TireRangeSheet } from './Tires';
+import { tireRows } from '../../data/tirePressure';
+import { statNumber } from '../records/PeriodMetric';
+import { useMileageOverview } from '../records/useMileageOverview';
 
 function Battery({ percent, charging }: { percent: number | null; charging: boolean }) {
   return <span aria-hidden="true" className="home-battery" data-charging={charging || undefined}>
@@ -51,6 +54,74 @@ function RefreshVehicle({ active }: { active: boolean }) {
   return <PullToRefresh enabled={active} label="刷新车况" refreshing={refreshing} onRefresh={() => refresh(true)} />;
 }
 
+function TireTile({ tires, range }: {
+  tires: readonly (number | null)[]; range: { min: number; max: number };
+}) {
+  const [open, setOpen] = useState(false);
+  const rows = tireRows(tires);
+  const state = (reading: number | null) => reading === null ? undefined : reading < range.min ? 'low' : reading > range.max ? 'high' : undefined;
+  const label = rows.flat().map(cell => cell.label + ' ' + (cell.value === null ? '未上报' : value(cell.value) + ' kPa')).join('，');
+  const alert = rows.flat().some(cell => state(cell.value));
+  const corner = (position: { label: string; value: number | null }, className: string) =>
+    <span className={'tire-corner ' + className} key={position.label}>
+      <b data-pressure-state={state(position.value)}>{position.value === null ? '—' : value(position.value)}</b>
+      <small>kPa</small>
+    </span>;
+  return <>
+    <button type="button" className="entry tire-entry" aria-label={'四轮胎压：' + label}
+      aria-description={alert ? '胎压异常' : '设置胎压提醒范围'} data-pressure-alert={alert || undefined}
+      aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <span className="tire-quad" aria-hidden="true">
+        {corner(rows[0][0], 'tl')}
+        {corner(rows[0][1], 'tr')}
+        <svg className="tire-car-icon" viewBox="0 0 56 100" aria-hidden="true">
+          <rect className="tire-car-wheel" x="4" y="18" width="6.5" height="17" rx="3.2" />
+          <rect className="tire-car-wheel" x="45.5" y="18" width="6.5" height="17" rx="3.2" />
+          <rect className="tire-car-wheel" x="4" y="65" width="6.5" height="17" rx="3.2" />
+          <rect className="tire-car-wheel" x="45.5" y="65" width="6.5" height="17" rx="3.2" />
+          <path className="tire-car-body" d="M28 5C39 5 45 11 46.5 22L47.5 77C47.8 88 41 95 28 95S8.2 88 8.5 77L9.5 22C11 11 17 5 28 5Z" />
+          <path className="tire-car-glass" d="M15.5 25Q28 18.5 40.5 25L38 40Q28 37 18 40Z" />
+          <rect className="tire-car-glass" x="18" y="44" width="20" height="27" rx="6" />
+          <path className="tire-car-line" d="M16 80H40M11 30V70M45 30V70" />
+        </svg>
+        {corner(rows[1][0], 'bl')}
+        {corner(rows[1][1], 'br')}
+      </span>
+    </button>
+    {open && <TireRangeSheet close={() => setOpen(false)} />}
+  </>;
+}
+
+function MileageStrip({ active }: { active: boolean }) {
+  const { mileage, totalKm, totalPending, sinceChargeKm, sinceChargePending } = useMileageOverview(active);
+  const { current } = useModelContext();
+  const charging = current.charging === 'charging';
+  const power = charging ? current.power : null;
+  const temp = current.batteryTemperature?.celsius ?? null;
+  if (!mileage) return null;
+  return <section className="home-mileage" aria-label="里程与充电概览"
+    aria-busy={totalPending || sinceChargePending || undefined}>
+    <div className="mileage-cell">
+      <span className="mileage-label">总里程</span>
+      <span className="mileage-value"><b>{totalKm === null ? '—' : statNumber(totalKm, 0)}</b>{totalKm !== null && <i>km</i>}</span>
+    </div>
+    <div className="mileage-cell">
+      <span className="mileage-label">充电功率</span>
+      {power !== null
+        ? <span className="mileage-value"><b>{value(power, 1)}</b><i>kW</i></span>
+        : <span className="mileage-value mileage-idle"><b>{charging ? '—' : '未充电'}</b></span>}
+    </div>
+    <div className="mileage-cell">
+      <span className="mileage-label">电池最低温</span>
+      <span className="mileage-value"><b>{temp === null ? '—' : value(temp, 1)}</b><i>°C</i></span>
+    </div>
+    <div className="mileage-cell">
+      <span className="mileage-label">充电后行驶</span>
+      <span className="mileage-value"><b>{sinceChargeKm === null ? '—' : statNumber(sinceChargeKm, 1)}</b>{sinceChargeKm !== null && <i>km</i>}</span>
+    </div>
+  </section>;
+}
+
 const HomeMap = memo(function HomeMap({ active, lat, lon, illustrated }: { active: boolean; lat: number; lon: number; illustrated: boolean }) {
   const { pathname } = useLocation();
   const keep = pathname === '/location' || active || Capacitor.getPlatform() === 'android' && ['/home', '/records', '/energy', '/mine'].includes(pathname);
@@ -62,10 +133,9 @@ const HomeMap = memo(function HomeMap({ active, lat, lon, illustrated }: { activ
   return <div className="home-mini-map"><VehicleMap active={active} lat={lat} lon={lon} height="100%" preview illustrated={illustrated} /></div>;
 });
 
-export function Home({ active, modelSlot, basicState, tires, toggleTires, driveReview }: {
+export function Home({ active, modelSlot, basicState, driveReview }: {
   driveReview?: { scene: string; setBackground: (scene: string) => void; setMode: (mode: '3d') => void };
   active: boolean; modelSlot: RefObject<HTMLDivElement>; basicState: boolean;
-  tires: ReactNode; toggleTires: () => void;
 }) {
   const model = useModelContext();
   const c = useVehicleControls();
@@ -80,9 +150,10 @@ export function Home({ active, modelSlot, basicState, tires, toggleTires, driveR
     else next.delete('panel');
     updateParams(next, { replace: true });
   }
-  const pressure = tireSummary(model.current.tires, model.tireRange);
   const [picture, showPicture] = useState(false);
   const parkingPhoto = useParkingPhotoAvailable();
+  // LiDAR cars keep the plain locate label; other cars honk and flash.
+  const lidar = useVehicleLidar() === true;
   useEffect(() => {
     if (!active || !parkingPhoto) showPicture(false);
   }, [active, parkingPhoto]);
@@ -100,22 +171,28 @@ export function Home({ active, modelSlot, basicState, tires, toggleTires, driveR
   const recoveryLabel = '正在重新读取车况' + (v.at ? ' · 上次更新 ' + updateTime : '');
   return <div className="home">
     <RefreshVehicle active={active} />
-    <div className="hero" data-reev={reev || undefined} data-basic-state={basicState || undefined} data-tires={!!tires || undefined}>
+    <div className="hero" data-reev={reev || undefined} data-basic-state={basicState || undefined}>
       <header className="hero-top">
         <div className="hero-title">
           <HomeFleet key={model.profileScope + ':' + model.vehicleId} active={active} />
           {c.sentryActive && <span className="hero-sentry"><SentryIndicator /></span>}
           {model.scenario === 'pending' && <span className="pending-lock pill pending">待车端确认</span>}
         </div>
-        <button type="button" className="hero-tire" aria-expanded={!!tires} aria-controls={tires ? 'home-tires' : undefined}
-          aria-label={pressure.lowest === null ? '胎压，暂未上报' : '最低胎压 ' + pressureBar(pressure.lowest) + ' bar'}
-          data-pressure-alert={pressure.alert || undefined} aria-description={pressure.alert ? '胎压异常' : undefined}
-          onClick={toggleTires}>
-          <span>{pressureBar(pressure.lowest)}</span>
-        </button>
       </header>
       <div className="hero-metrics">
         <RangeSummary range={v.range} soc={v.soc} reev={reev} fuel={v.fuel} charging={v.charging === 'charging'} />
+      </div>
+      <div className="home-model-slot" ref={modelSlot} aria-hidden="true" />
+      {basicState && <section className="card backend-readings" aria-label="基础车况">
+        <div className="backend-readings-head"><b>基础车况</b><ChildPageLink className="link" to="/vehicle-access">车图未授权</ChildPageLink></div>
+        <dl>
+          <div><dt>车窗</dt><dd>{v.windowOpen == null ? '—' : v.windowOpen ? '未关' : '已关'}</dd></div>
+          <div><dt>后备箱</dt><dd>{v.trunkOpen == null ? '—' : v.trunkOpen ? '开启' : '已关'}</dd></div>
+          <div><dt>空调</dt><dd>{v.climateOn == null ? '—' : v.climateOn ? '开启' : '关闭'}</dd></div>
+          <div><dt>车内温度</dt><dd>{v.inside == null ? '—' : value(v.inside, 1) + '°C'}</dd></div>
+        </dl>
+      </section>}
+      <div className="hero-status-row">
         <div className="sub" role="status">
           <span className="hero-state">
             <span data-driving={(!offline && v.driving) || undefined}>{stateLabel}</span>
@@ -128,17 +205,6 @@ export function Home({ active, modelSlot, basicState, tires, toggleTires, driveR
           <span>{model.stateRecovering ? recoveryLabel : updateLabel}</span>
         </div>
       </div>
-      <div className="home-model-slot" ref={modelSlot} aria-hidden="true" />
-      {tires}
-      {basicState && !tires && <section className="card backend-readings" aria-label="基础车况">
-        <div className="backend-readings-head"><b>基础车况</b><ChildPageLink className="link" to="/vehicle-access">车图未授权</ChildPageLink></div>
-        <dl>
-          <div><dt>车窗</dt><dd>{v.windowOpen == null ? '—' : v.windowOpen ? '未关' : '已关'}</dd></div>
-          <div><dt>后备箱</dt><dd>{v.trunkOpen == null ? '—' : v.trunkOpen ? '开启' : '已关'}</dd></div>
-          <div><dt>空调</dt><dd>{v.climateOn == null ? '—' : v.climateOn ? '开启' : '关闭'}</dd></div>
-          <div><dt>车内温度</dt><dd>{v.inside == null ? '—' : value(v.inside, 1) + '°C'}</dd></div>
-        </dl>
-      </section>}
       <VehicleShortcuts visible={active} />
     </div>
     <div className="home-cards">
@@ -169,7 +235,7 @@ export function Home({ active, modelSlot, basicState, tires, toggleTires, driveR
             {point && <span className="map-pin" aria-hidden="true" style={{ left: 100 * homeMapAnchor.x + '%', top: 100 * homeMapAnchor.y + '%' }}><Icon name="carFill" size={19} /></span>}
           </Link>
           <div className="map-pills tile-actions">{parkingPhoto && <button className="map-pill" aria-label="驻车照片" onClick={() => showPicture(true)}><span><Icon name="camera" size={18} />照片</span></button>}
-            {model.cabin.action(120) && <button className="map-pill" aria-label="鸣笛寻车" disabled={!!c.reason('find')} onClick={c.find}><span><Icon name="carHorn" size={18} />寻车</span></button>}
+            {model.cabin.action(120) && <button className="map-pill" aria-label={lidar ? '寻车' : '鸣笛寻车'} disabled={!!c.reason('find')} onClick={c.find}><span><Icon name="carHorn" size={18} />{lidar ? '寻车' : '鸣笛寻车'}</span></button>}
           </div></div> :
           <div className="card grant-card"><div className="confirm-ic"><Icon name="locate" /></div><b>车辆定位未授权</b>
             <ChildPageLink className="link" to="/vehicle-access">查看车辆授权</ChildPageLink>{model.cabin.action(120) && <button className="map-pill" disabled={!!c.reason('find')} onClick={c.find}>鸣笛寻车</button>}</div>}
@@ -181,9 +247,11 @@ export function Home({ active, modelSlot, basicState, tires, toggleTires, driveR
           <ChargePool level={level} />
           <Icon name="plug" size={23} /><span className="entry-title">充电管理</span>
         </Link>
+        <TireTile tires={v.tires} range={model.tireRange} />
         <button type="button" className="entry control-entry" aria-haspopup="dialog" onClick={() => controls(true)}>
           <Icon name="climatePresets" size={23} /><span className="entry-title">车辆控制</span>
         </button>
+        <MileageStrip active={active} />
       </div>
       {model.mode === 'ha' && <div className="home-caption"><Link className="link" to="/login">登录零跑查看实时车况</Link></div>}
     </div>

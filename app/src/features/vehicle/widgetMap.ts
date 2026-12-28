@@ -1,7 +1,9 @@
-import { CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { appleMap } from '../../platform/appleMap';
+import widgetPalette from '../../data/widgetPalette.json';
 import { mapTiles } from './mapSources';
 import { project } from './amapProjection';
+import { tintWidgetMap, widgetRgb } from './widgetMapTint';
 
 async function decode(encoded: string) {
   const image = new Image();
@@ -13,6 +15,8 @@ async function decode(encoded: string) {
 // The desktop receives the pin and streets as a single image. Keep these
 // fractions in sync with native rendering when cropping to a launcher size.
 export const widgetMapAnchor = { x: .74, y: .60 };
+// Bump when raster tone changes so a surviving WebView drops its cached AMap.
+export const widgetMapRevision = 4;
 
 // Publish one small raster. The launcher doesn't need coordinates, a Key or a network connection.
 export async function widgetMapSnapshot(lat: number, lon: number, apple: boolean, dark: boolean) {
@@ -20,8 +24,11 @@ export async function widgetMapSnapshot(lat: number, lon: number, apple: boolean
   const width = canvas.width = 320, height = canvas.height = 252;
   const ctx = canvas.getContext('2d')!;
   const x = Math.round(width * widgetMapAnchor.x), y = Math.round(height * widgetMapAnchor.y);
+  const ios = Capacitor.getPlatform() === 'ios';
   if (apple) {
     // Request enough context on both sides, then crop at MapKit's actual projection.
+    // Apple MapKit already renders a native dark/light basemap, so keep its own
+    // theme instead of re-toning it. Only AMap's day-only tiles need tinting.
     const shot = await appleMap.snapshot({ lat, lon, zoom: 16, width: 512, height: 336, satellite: false, dark });
     const image = await decode(shot.image);
     const dx = shot.x - x, dy = shot.y - y;
@@ -36,11 +43,16 @@ export async function widgetMapSnapshot(lat: number, lon: number, apple: boolean
       ctx.drawImage(await decode(reply.data), tile.left, tile.top, 256, 256);
     }));
   }
+  if (ios && !apple && dark) {
+    const pixels = ctx.getImageData(0, 0, width, height);
+    tintWidgetMap(pixels.data, widgetRgb(widgetPalette.dark.overview), true);
+    ctx.putImageData(pixels, 0, 0);
+  }
   for (const [radius, color] of [[24, '#1766ca33'], [14, '#ffffff'], [10, '#1166d6']] as const) {
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
   }
-  return canvas.toDataURL('image/jpeg', .86).split(',')[1];
+  return canvas.toDataURL('image/jpeg', .9).split(',')[1];
 }

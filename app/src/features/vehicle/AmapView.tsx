@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import type { ComponentProps, CSSProperties, RefObject } from 'react';
 import { favoriteIcon, useSetting } from '../../data/preferences';
 import { kmBetween } from '../../data/ha/measurements';
@@ -152,6 +153,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   const supportsKeyMap = !illustrated && mapStyle !== 'satellite';
   const [dragging, setDragging] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [bakedDark, setBakedDark] = useState(false);
   const toolsId = useId();
   const routeMaskId = useId().replace(/:/g, '');
   const [routeIntro, setRouteIntro] = useState(() => animateRoute && !matchMedia(reducedMotionQuery).matches);
@@ -209,6 +211,9 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   }, [lat, lon, follow, fit, focused]);
 
   const isDark = mapStyle === 'dark';
+  // The home preview bakes the dark tone into its raster: WebKit drops the
+  // descendant CSS filter while a tab swipe translates the page.
+  const bakeDark = preview && isDark && !appleMaps && Capacitor.getPlatform() === 'ios';
   const { zoom: z, center } = view;
   const p = project(center[0], center[1], z);
   const originX = p.x - size.w * (preview ? previewAnchor.x : .5);
@@ -350,14 +355,15 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
       data-map-style={mapChoice} data-map-zoom={z.toFixed(3)}
       onPointerDownCapture={drawingRoute ? finishRouteIntro : undefined} onKeyDownCapture={drawingRoute ? finishRouteIntro : undefined}
       style={{ height, '--map-bottom': size.bottom + 'px', '--map-visible-height': visibleHeight + 'px' } as CSSProperties} ref={box}>
-      <div className={tileClass(mapStyle, appleMaps, illustrated, !useKeyForMap || palette === 'soft')}>
+      <div className={tileClass(mapStyle, appleMaps, illustrated, !useKeyForMap || palette === 'soft') + (bakeDark && bakedDark ? ' amap-baked' : '')}>
         {illustrated && <div className="illustrated-map" style={preview ? undefined : {
           transform: `translate(${illustrationCenter.x - p.x}px, ${illustrationCenter.y - originY - size.h / 2}px) scale(${Math.max(.55, 2 ** (z - (fit?.zoom ?? defaultLocationZoom)))})`,
         }}><DemoRoads /></div>}
         {appleMaps && !illustrated ? <AppleMap view={{ zoom: z, x: originX, y: originY, width: size.w, height: size.h }}
           dark={isDark} satellite={mapStyle === 'satellite'} dragging={dragging} /> :
         apiKey && useKeyForMap && supportsKeyMap ? <AmapWebMap key={keyRevision} apiKey={apiKey}
-          view={{ zoom: z, x: originX, y: originY, width: size.w, height: size.h }} preview={preview} dragging={dragging} fallback={publicMap} />
+          view={{ zoom: z, x: originX, y: originY, width: size.w, height: size.h }} preview={preview} dragging={dragging} fallback={publicMap}
+          dark={bakeDark} soft={palette === 'soft'} onDarkBaked={setBakedDark} />
           : keyReady && publicMap()}
       </div>
       <div className="amap-tint" />

@@ -141,7 +141,14 @@ export async function prepareCloud3D(client: Pick<LiveVehicleClient, 'get3DManif
       await client.get3DManifest(vehicleId, trace).catch(error => trace?.('manifestCheckError', failureFacts(error)));
       signal?.throwIfAborted();
     }
-    try { return await result(cached); }
+    try {
+      // The viewer wrapper ships with the app but an old model cache keeps its
+      // own copy; refresh it so home framing fixes reach downloaded models.
+      if (!web) await Promise.all(['view.html', 'view.js'].map(async file => {
+        await writeAsset(nativeBase, file, new Uint8Array(await (await asset(file)).arrayBuffer()), signal);
+      }));
+      return await result(cached);
+    }
     catch {
       signal?.throwIfAborted();
       trace?.('cacheError');

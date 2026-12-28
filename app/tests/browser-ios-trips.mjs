@@ -266,18 +266,23 @@ try {
   const checkHomeTools = () => until(`(() => {
     const tools = [...document.querySelectorAll('.app-view .home-entries .entry')];
     const cards = document.querySelector('.app-view .home-cards .grid2')?.getBoundingClientRect();
-    const pressure = document.querySelector('.app-view .hero-tire');
+    const pressure = document.querySelector('.app-view .tire-entry');
     const tire = pressure?.getBoundingClientRect();
-    return cards && tire?.height >= 44 && tire.width >= 44 && /bar/.test(pressure.textContent) &&
+    const readings = pressure ? [...pressure.querySelectorAll('.tire-corner')].map(cell =>
+      cell.querySelector('b').textContent + cell.querySelector('small').textContent).join(',') : '';
+    return cards && tire?.height >= 44 && tire.width >= 44 && !!pressure.querySelector('.tire-car-icon') &&
+      (readings === '240kPa,240kPa,230kPa,230kPa' || readings === '—kPa,—kPa,—kPa,—kPa') &&
+      /^四轮胎压：左前 /.test(pressure.getAttribute('aria-label')) &&
       pressure.contains(document.elementFromPoint(tire.x + tire.width / 2, tire.y + tire.height / 2)) &&
-      tools.map(item => item.textContent).join() === '充电管理,车辆控制' && tools.every(item => {
+      tools.length === 3 && tools.map(item => item.querySelector('.entry-title')?.textContent).filter(Boolean).join() === '充电管理,车辆控制' &&
+      tools.every(item => {
       const box = item.getBoundingClientRect();
-      const label = item.querySelector('.entry-title').getBoundingClientRect();
+      const label = item.querySelector('.entry-title')?.getBoundingClientRect() || box;
       return box.height >= 44 && box.top >= cards.bottom - 1 && label.bottom < innerHeight - 64 &&
         item.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     });
   })()`);
-  const readyHome = () => until(`!!document.querySelector('.hero-tire') && !!document.querySelector('button[aria-label="刷新车况"]:enabled')`);
+  const readyHome = () => until(`!!document.querySelector('.tire-entry') && !!document.querySelector('button[aria-label="刷新车况"]:enabled')`);
   await route('/home'); await readyHome();
   assert.equal(await b.run('!!document.querySelector("[data-gesture-diagnostics]")'), false, 'The temporary gesture overlay is no longer installed');
   await until('!document.querySelector(".tabbar") && window.glassNavigationUpdates.at(-1)?.visible === true');

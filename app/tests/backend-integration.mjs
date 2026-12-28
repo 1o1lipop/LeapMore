@@ -9,7 +9,7 @@ import { autoSwitch, checked, phoneSwitch, sourceIs, syncSwitch } from './record
 export const homeLock = '.hero-actions button[aria-label*="车门"]';
 export const homeRefresh = 'button[aria-label="刷新车况"]';
 export async function homeReady(phone) {
-  await until(phone, '!!document.querySelector(".hero-state") && !!document.querySelector(".hero-tire") && !!document.querySelector(".lock-state:not(button)")', 'home vehicle readings');
+  await until(phone, '!!document.querySelector(".hero-state") && !!document.querySelector(".tire-entry") && !!document.querySelector(".lock-state:not(button)")', 'home vehicle readings');
 }
 export async function lockEnabled(phone, expected, label) {
   await homeReady(phone);

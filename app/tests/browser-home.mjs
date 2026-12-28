@@ -28,28 +28,43 @@ async function layout(reev) {
     const check = await b.run(`(() => {
       const get = s => document.querySelector(s);
       const box = s => get(s).getBoundingClientRect();
-      const name = box('.name-btn'), tire = box('.hero-tire'), bar = box('.hero-tire span');
+      const name = box('.name-btn');
       const range = box('.home-range'), soc = box('.soc-line'), battery = box('.home-battery');
-      const info = box('.hero-metrics .sub'), fuel = get('.fuel-line')?.getBoundingClientRect();
+      const info = box('.hero-status-row .sub'), fuel = get('.fuel-line')?.getBoundingClientRect();
       const baseline = document.createElement('span');
       baseline.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
       get('.energy-val i').append(baseline);
       const bottom = baseline.getBoundingClientRect().bottom;
       baseline.remove();
       return {
-        sameLeft: Math.abs(name.left - range.left) < 2 && name.left === info.left,
+        sameLeft: Math.abs(name.left - range.left) < 2,
         rows: name.bottom <= range.top && range.bottom <= info.top && info.height <= 20,
-        pressure: name.right < tire.left && tire.left > innerWidth * .75 && tire.width >= 44 && tire.height >= 44 &&
-          !get('.hero-tire svg') && bar.top >= tire.top && bar.right <= innerWidth,
+        centered: Math.abs((info.left + info.right) / 2 - innerWidth / 2) < 2,
+        heroTire: !get('.hero-tire'),
+        tireTile: (() => { const tile = box('.tire-entry'), cards = box('.home-cards .grid2'); return tile.width >= 44 && tile.height >= 44 && tile.top >= cards.bottom - 1; })(),
         hit: get('.name-btn').contains(document.elementFromPoint(name.left + 8,name.bottom - 1)),
         aligned: soc.top >= range.top && soc.bottom <= range.bottom && range.right <= innerWidth - 10,
-        baseline: Math.abs(battery.bottom - bottom) <= 1 && (!fuel || Math.abs(box('.fuel-line svg').bottom - bottom) <= 1),
-        compact: battery.width <= 20 && battery.height <= 11 && parseFloat(getComputedStyle(get('.soc-line')).fontSize) <= 12,
-        fuel: !fuel ? false : fuel.left > soc.right && fuel.bottom <= range.bottom && !!get('.fuel-line svg'),
+        baseline: battery.top >= bottom - 2 && battery.bottom <= range.bottom && (!fuel || fuel.top >= soc.bottom - 2),
+        compact: battery.width >= 50 && battery.width <= 80 && battery.height <= 10 &&
+          parseFloat(getComputedStyle(get('.soc-line > span:last-child')).fontSize) <= 15,
+        fuel: !fuel ? false : fuel.top >= soc.bottom - 2 && fuel.bottom <= range.bottom && !!get('.fuel-line svg'),
         singleLock: !get('.lock-state').closest('button,a') && get('.hero-actions button[aria-label*="车门"]') !== null,
+        compactActions: (() => { const c = box('.hero-actions .act .circ'), l = box('.hero-actions .act-label'); return c.width <= 54 && c.height <= 54 && c.width >= 44 && l.height <= 18; })(),
+        compactCards: (() => { const c = box('.home-cards .climate'), m = box('.home-cards .map-card'); return Math.abs(c.width - m.width) < .5 && c.height <= c.width * .94 && m.height <= m.width * .94 && box('.home-cards .temp-main').bottom < box('.home-cards .climate .tile-actions').top && box('.home-cards .home-map-title').bottom < box('.home-cards .map-card .tile-actions').top; })(),
+        carAnchor: (() => { const s = box('.home-model-slot'), st = box('.hero-status-row .sub'), lift = innerWidth * .23; return Math.abs(s.bottom - lift - (st.top - 12)) < 1.5; })(),
+        sceneBlend: (() => {
+          const model = get('.home-model'), probe = document.createElement('div');
+          probe.className = 'model-orbit home-model-orbit'; model.append(probe);
+          const frame = document.createElement('iframe'); model.append(frame);
+          const ok = getComputedStyle(model).getPropertyValue('--car-foot').trim() !== '' &&
+            probe.getBoundingClientRect().height > 100 &&
+            /linear-gradient/.test(getComputedStyle(frame).maskImage);
+          probe.remove(); frame.remove(); return ok;
+        })(),
         clean: !get('.hero-refresh,.prototype-toggle,.backend-times,.name-btn svg,.map-top,.map-time,.climate-link .tile-title svg'),
-        pair: box('.charge-pool.entry').width === box('.control-entry').width &&
-          box('.charge-pool.entry').height >= 44 && box('.charge-pool.entry').height <= 66
+        pair: Math.abs(box('.charge-pool.entry').width - box('.control-entry').width) < .5 &&
+          Math.abs(box('.charge-pool.entry').width - box('.tire-entry').width) < .5 &&
+          box('.charge-pool.entry').height >= 44 && box('.charge-pool.entry').height <= 90
       };
     })()`);
     for (const [key, ok] of Object.entries(check)) assert.equal(ok, key === 'fuel' ? reev : true, width + 'px ' + key);

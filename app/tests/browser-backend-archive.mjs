@@ -361,7 +361,7 @@ async function verifyArchive(env, known) {
     await press('确认连接');
     await until(phone, 'document.querySelectorAll(".vcard").length===1', 'only the authorized car');
     await press('进入车辆');
-    await until(phone, 'document.body.innerText.includes("稍后设置") || !!document.querySelector(".hero-tire")', 'home or setup');
+    await until(phone, 'document.body.innerText.includes("稍后设置") || !!document.querySelector(".tire-entry")', 'home or setup');
     if (await phone.run('document.body.innerText.includes("稍后设置")')) await press('稍后设置');
   }
   try {

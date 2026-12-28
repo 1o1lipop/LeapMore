@@ -1,5 +1,12 @@
+/* 车脚到场景底部的留白由首页槽位和场外渲染的 .home-model 共用，
+   必须挂在两者共同的祖先上，不能只写在 .hero 里。 */
+.vehicle-surfaces { --car-foot: calc(var(--sw) * .23); }
 .home {
-  --stage-height: calc(max(303px, var(--sw) * .82) + var(--page-top) - 2px);
+  /* Fit the hero and the four tiles above the tab bar on phones with home-indicator insets. */
+  --stage-height: min(
+    calc(max(303px, var(--sw) * .82) + var(--page-top) - 62px),
+    calc(var(--app-height) - 76px - var(--nav-bottom) - 104px - 180px - (var(--sw) - 48px) / 2)
+  );
   --home-side: 18px;
   --disc: #fbfdffed;
   --float: #fffffff0;
@@ -7,7 +14,11 @@
   --tile-ink: #24384a;
   --disc-shadow: 0 1px 3px #1f374c12, 0 3px 10px #223a520f;
   --trim: clamp(0px, (var(--stage-height) + var(--sw) * .5 + 277px + var(--nav-bottom) - var(--app-height)) * .55, 18px);
-  display: flex; flex-direction: column; min-height: calc(var(--app-height) - 76px - var(--nav-bottom));
+  display: flex; flex-direction: column;
+  /* Anchor the whole lower block right above the navigation capsule, so spare
+     vertical room on taller phones pushes the tiles down instead of leaving a gap. */
+  height: calc(var(--app-height) - var(--nav-bottom) - var(--nav-bar-height) - 4px);
+  min-height: calc(var(--app-height) - var(--nav-bottom) - var(--nav-bar-height) - 4px);
 }
 html[data-theme="dark"] .home {
   --disc: #263544;
@@ -20,17 +31,18 @@ html[data-theme="dark"] .home {
 .home button:disabled { cursor: default; opacity: .46; }
 .hero {
   --hero-left: 26px; --hero-right: 20px;
-  --action-space: calc(114px - var(--trim) * 1.2);
-  --model-top: calc(var(--stage-height) - var(--sw) * .8974);
+  --action-space: calc(94px - var(--trim) * 1.1);
   position: relative; padding: var(--page-top) var(--hero-right) 0 var(--hero-left);
-  height: calc(var(--stage-height) + var(--action-space));
-  background: linear-gradient(#d8e6f4, #ccd8e8 38%, #e1e6ec 65%, var(--tab-floor, var(--bg)) 85%, transparent);
+  flex: 1 0 auto; height: auto; min-height: calc(var(--stage-height) + var(--action-space));
+  /* The sky band lines up with the 3D scene's sky, bright horizon and pale
+     ground, so the car backdrop blends in instead of showing a seam. */
+  background: linear-gradient(#cfe0f2, #d9e6f3 18%, #e8eef4 34%, #edf0f3 42%, #e6ebf0 62%, #eef2f6 80%, var(--tab-floor, var(--bg)) 90%, transparent);
 }
-.hero-top, .hero-metrics {
+.hero-top, .hero-metrics, .hero-status-row {
   --home-ink: #384b5e; --icon-outline: #344353; --sky-ok: #086844; --sky-fuel: #815900; color: #192632;
 }
 [data-night-sky] .hero { background: linear-gradient(#0d1728, #132238 46%, var(--night-floor) 66%, var(--tab-floor, var(--bg)) 86%, transparent); }
-[data-night-sky] :is(.hero-top, .hero-metrics) {
+[data-night-sky] :is(.hero-top, .hero-metrics, .hero-status-row) {
   --home-ink: #e1ecf7; --icon-outline: #d4dfe9; --sky-ok: #65e3a0; --sky-fuel: #ffca58; color: #edf3f8;
 }
 .hero-top, .hero-metrics, .hero-actions { position: relative; z-index: 4; display: flex; justify-content: space-between; }
@@ -53,48 +65,43 @@ html[data-theme="dark"] .home {
 .fleet-option > :is(small,svg) { font-size: 13px; color: var(--text2); }
 .fleet-rename .field { margin-top: 8px; }
 .fleet-rename p { font-size: 13px; color: var(--text2); margin: 0 0 18px; }
-.hero-tire {
-  display: inline-grid; place-items: center; flex: none;
-  height: var(--tap-size); min-width: var(--tap-size); position: relative;
-  padding: 0 5px; margin-block: calc((30px - var(--tap-size)) / 2);
-  border: 0; border-radius: 12px; background: transparent; color: var(--home-ink);
-  font: 600 16px/1 var(--numeric); font-variant-numeric: tabular-nums; letter-spacing: -.35px;
-}
-.hero-tire:active { background: #7289a61c; }
-.hero-tire[aria-expanded=true] { background: #6085aa20; }
-.hero-tire[data-pressure-alert] { color: #ae3027; }
-[data-night-sky] .hero-tire[data-pressure-alert] { color: #ffaea7; }
-.hero-tire[data-pressure-alert]::after {
-  content: ''; position: absolute; right: 0; top: 7px; width: 6px; height: 6px;
-  border-radius: 50%; background: currentColor;
-}
 .hero-metrics { display: block; pointer-events: none; }
 .home-range {
-  display: flex; align-items: baseline; gap: clamp(12px,3.6vw,16px); width: fit-content; max-width: 100%;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0; width: fit-content; max-width: 100%;
   min-height: var(--tap-size); pointer-events: auto; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
+.home-range .soc-line, .home-range .fuel-line { margin-top: 2px; }
 .energy-val { font: 560 32px/38px var(--numeric); letter-spacing: -.9px; margin-left: -1px; }
-.energy-val i { margin-left: 5px; font: 520 21px/1 -apple-system, system-ui, sans-serif; letter-spacing: -.5px; }
-.soc-line, .fuel-line { display: inline-flex; align-items: baseline; gap: 5px; font: 520 12px/16px var(--numeric); }
+.energy-val i { margin-left: 5px; font: 650 22px/1 -apple-system, system-ui, sans-serif; letter-spacing: -.4px; }
+.soc-line, .fuel-line { display: inline-flex; align-items: center; gap: 7px; font: 520 12px/16px var(--numeric); }
 .soc-line { color: var(--sky-ok); }
+.soc-line > span:last-child { font: 650 13.5px/1 var(--numeric); letter-spacing: -.2px; }
 .fuel-line { color: var(--sky-fuel); gap: 3px; }
-.home-battery { position: relative; display: block; height: 10px; width: 19px; margin-right: 2px; padding: 1px;
-  border: 1px solid currentColor; border-radius: 2.5px; }
-.home-battery::after { content: ''; position: absolute; right: -3px; top: 50%; transform: translateY(-50%); height: 4px; width: 1.5px; background: currentColor; border-radius: 0 2px 2px 0; }
-.home-battery i { display: block; height: 100%; position: relative; border-radius: 1.5px; overflow: hidden; background: currentColor; }
+.home-battery {
+  position: relative; display: block; height: 8px; width: clamp(58px, 18vw, 76px);
+  border: 0; border-radius: 999px; padding: 0; overflow: hidden;
+  background: rgba(96, 118, 140, .32);
+}
+html[data-theme=dark] .home-battery { background: rgba(190, 210, 230, .28); }
+.home-battery::after { display: none; }
+.home-battery i { display: block; height: 100%; position: relative; border-radius: 999px; overflow: hidden; background: currentColor; }
 .home-battery[data-charging] i::before {
   content: ''; position: absolute; inset: 0; background: linear-gradient(105deg,transparent 15%,#9eefbc 50%,transparent 85%);
   animation: battery-flow 2.15s linear infinite;
 }
-.home-battery svg { position: absolute; top: -1px; left: 3.5px; fill: currentColor; stroke: var(--bg); }
+.home-battery svg { display: none; }
 @keyframes battery-flow { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-.hero-metrics .sub, .hero-state, .lock-state { display: flex; align-items: center; gap: 4px; }
-.hero-metrics .sub {
-  margin-top: 2px; gap: 4px 0; flex-wrap: wrap; color: var(--home-ink);
+.hero-status-row {
+  position: absolute; z-index: 5; left: 8px; right: 8px;
+  bottom: calc(var(--action-space) + 4px); pointer-events: none;
+}
+.hero-status-row .sub, .hero-state, .lock-state { display: flex; align-items: center; gap: 4px; }
+.hero-status-row .sub {
+  justify-content: center; gap: 4px 0; flex-wrap: wrap; color: var(--home-ink);
   font-size: 12px; line-height: 18px; font-weight: 500; font-variant-numeric: tabular-nums;
 }
-.hero-metrics .sub > span + span { display: inline-flex; align-items: center; }
-.hero-metrics .sub > span + span::before {
+.hero-status-row .sub > span + span { display: inline-flex; align-items: center; }
+.hero-status-row .sub > span + span::before {
   content: ''; flex: none; height: 11px; width: 1px; background: currentColor; opacity: .48; margin-inline: 10px;
 }
 .hero-state { color: #192632; }
@@ -102,36 +109,41 @@ html[data-theme="dark"] .home {
 .hero-state [data-driving] { color: var(--sky-ok); }
 .lock-state[data-unlocked] { color: #9c3222; }
 [data-night-sky] .lock-state[data-unlocked] { color: #ffaea7; }
+/* The scene bottom is placed so the wheels land just above the status row;
+   the extra --car-foot below them is the ground fade. */
 .home-model-slot {
   position: absolute; left: 0; right: 0; height: var(--sw);
-  top: max(var(--model-top), 100% - var(--action-space) - var(--sw));
+  top: calc(100% - var(--action-space) - 34px + var(--car-foot) - var(--sw));
 }
 .home-model { pointer-events: none; overflow: clip; }
+/* Only the 2D fallback shrinks inside its square frame. The 3D scene stays
+   full size so its sky and ground cover the hero; the viewer frames the car
+   itself smaller so no seam or halo shows around it. */
+.home-model :is(img.static3d, .car-image-missing) {
+  transform: translateY(-4%) scale(.84); transform-origin: 50% 70%;
+}
 .home-model .model-orbit, .home-model button { pointer-events: auto; }
-.home-model .home-model-orbit { inset: 45% 4% 14%; }
+/* Keep the rotate/drag surface on the car now that it sits lower in the hero. */
+.home-model .home-model-orbit { inset: 38% 4% calc(var(--car-foot) - 18px); }
 .home-model .car-image-missing, .home-model img.static3d:not([data-landscape]) { top: 42%; height: 44%; }
-/* The scene slot anchors the car and gestures. Only the sky extends to the top edge. */
+/* The scene slot anchors the car and gestures. Its sky, horizon and floor run
+   edge to edge across the hero; only the bottom ground fades into the page. */
 .home-model[data-model-status=full] { overflow: visible; }
-.home-model iframe, .home-model .imported-backdrop, .home-model[data-model-status=full]::after {
+.home-model iframe, .home-model .imported-backdrop {
   position: absolute; inset: calc(0px - var(--scene-top)) 0 auto;
   height: calc(100% + var(--scene-top));
-  -webkit-mask-image: linear-gradient(black calc(100% - var(--sw) * .19), transparent 100%);
-  mask-image: linear-gradient(black calc(100% - var(--sw) * .19), transparent 100%);
+  -webkit-mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
+  mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
 }
-.home-model[data-model-status=full]::after {
-  content: ''; pointer-events: none;
-  background: linear-gradient(#d8e6f4ab, #f2f7fe80 24%, #edf6ff90 41%, transparent 52%);
+.home-model img.static3d[data-landscape] {
+  -webkit-mask-image: linear-gradient(transparent 0%, transparent 8%, black 26%, black 80%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(transparent 0%, transparent 8%, black 26%, black 80%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
+  mask-composite: intersect;
 }
-[data-night-sky] .home-model[data-model-status=full]::after {
-  background: linear-gradient(#0d1728e0, #0d1728ac 30%, #101e30aa 40%, #0b182c26 58%, #12213166);
-}
-[data-night-sky] .home-model:is(.bg-night,.bg-aurora)[data-model-status=full]::after {
-  background: linear-gradient(#0d17286b, #0d172814 25%, #0d172836 41%, transparent 55%, #13191f17);
-}
-[data-night-sky] .home-model.bg-aurora[data-model-status=full]::after {
-  background: linear-gradient(#0d1728b5, #081a2b55 20%, #081a2b82 41%, transparent 56%, #13191f1f);
-}
-[data-night-sky] :is(.hero-top, .hero-metrics) { text-shadow: 0 1px 4px #061225aa; }
+[data-night-sky] :is(.hero-top, .hero-metrics, .hero-status-row) { text-shadow: 0 1px 4px #061225aa; }
 /* Older Android WebViews reserve a solid status bar outside the viewport.
    Blend just that seam. Edge-to-edge devices already draw under the bar. */
 html[data-platform=android] .home-model[data-model-status=full]::before {
@@ -143,8 +155,12 @@ html[data-platform=android] .home-model[data-model-status=full]::before {
 [data-night-sky] .home-model { --bar-edge: #0d1728; }
 .home-model .c3d-loader { inset: 40% 0 14%; }
 .home-model img[data-landscape] {
-  -webkit-mask-image: linear-gradient(transparent, black 40% 80%, transparent 100%);
-  mask-image: linear-gradient(transparent, black 40% 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(transparent 0%, transparent 8%, black 26%, black 80%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(transparent 0%, transparent 8%, black 26%, black 80%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
+  mask-composite: intersect;
 }
 /* The prototype's day/night frames include more sky than the square paint previews. */
 .home-model img.static3d[data-prototype] { width: 142%; left: -21%; object-fit: cover; object-position: 50% 23%; }
@@ -152,35 +168,45 @@ html[data-platform=android] .home-model[data-model-status=full]::before {
   width: 142%; margin-left: -21%; object-fit: cover; object-position: 50% 44%; padding: 0;
 }
 [data-night-sky] .vehicle-scene img.static3d[data-prototype] { filter: none; }
-[data-night-sky] img[data-landscape] { filter: brightness(.63) saturate(.85); }
-[data-night-sky] .home-model img[data-landscape] {
-  -webkit-mask-image: linear-gradient(transparent 28%, black 52% 81%, transparent);
-  mask-image: linear-gradient(transparent 28%, black 52% 81%, transparent);
+[data-night-sky] img[data-landscape] { filter: brightness(.62) saturate(.84); }
+[data-night-sky] .home-model img.static3d[data-landscape] { filter: brightness(.38) saturate(.8); }
+[data-night-sky] .home-model iframe, [data-night-sky] .home-model .imported-backdrop {
+  -webkit-mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
+  mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
+}
+/* The day studio plate is much brighter than the night sky. Keep only the car
+   and its contact shadow so no grey plate shows through behind it. */
+[data-night-sky] .home-model img.static3d[data-landscape] {
+  -webkit-mask-image: radial-gradient(ellipse 50% 32% at 50% 62%, black 74%, transparent 100%);
+  -webkit-mask-composite: source-over;
+  mask-image: radial-gradient(ellipse 50% 32% at 50% 62%, black 74%, transparent 100%);
+  mask-composite: add;
 }
 .hero-actions { position: absolute; inset: calc(100% - var(--action-space) + 2px) 13px auto; }
-.hero-actions .act { display: flex; flex: 1; align-items: center; flex-direction: column; gap: calc(10px - var(--trim) * .2); }
+.hero-actions .act { display: flex; flex: 1; align-items: center; flex-direction: column; gap: calc(8px - var(--trim) * .15); }
 .hero-actions .act .circ {
-  display: grid; place-items: center; width: calc(58px - var(--trim) * .4); height: calc(58px - var(--trim) * .4);
+  display: grid; place-items: center; width: calc(52px - var(--trim) * .35); height: calc(52px - var(--trim) * .35);
   border: 0; border-radius: 50%; padding: 0; box-shadow: var(--disc-shadow);
   background: var(--disc); color: var(--text); transition: transform 140ms var(--ease-out), background-color 160ms;
 }
 html[data-accent]:not([data-accent=blue]) .hero-actions .act:not([data-open]) .circ { color: var(--accent); }
-.hero-actions .act-label { font-size: 13px; line-height: 18px; font-weight: 500; }
+.hero-actions .act-label { font-size: 12px; line-height: 17px; font-weight: 500; }
 .hero-actions .act[data-open] .circ { background: var(--accent); color: var(--on-accent); }
 .hero-actions .act[data-open] .act-label { color: var(--accent); }
 .hero-actions .act .circ:not(:disabled):active { transform: scale(.95); }
-.home-cards { position: relative; z-index: 6; flex: 1; display: flex; flex-direction: column; padding: 0 var(--home-side); }
+.home-cards { --tile-gap: 12px; --tile-radius: 23px; position: relative; z-index: 6; flex: none; display: flex; flex-direction: column; padding: 0 var(--home-side); }
 .home-cards > :not(.grid2, .home-entries, .home-caption) { margin-bottom: 12px; }
-.home-cards .grid2 { --tile-gap: 12px; gap: var(--tile-gap); }
+.home-cards .grid2 { gap: var(--tile-gap); }
 /* Keep map and climate content in their own layer when Android resizes the 3D view. */
 html[data-platform=android] .home-cards .grid2 { transform: translateZ(0); }
-.home-cards .grid2 > .card { --tile-radius: 23px; min-width: 0; aspect-ratio: 1; border-radius: var(--tile-radius); box-shadow: none; }
+.home-cards .grid2 > .card { min-width: 0; aspect-ratio: 1.08; border-radius: var(--tile-radius); box-shadow: none; }
 /* Explicitly clip composited map tiles during iOS scrolling and view transitions. */
 .home-cards .grid2 > .map-card { overflow: hidden; clip-path: inset(0 round var(--tile-radius)); }
 .home-cards .grid2 > :is(.climate,.map-card) { padding: 0; isolation: isolate; }
 .home-cards .grid2 { position: relative; --fan-top: 14px; --fan-right: 14px; }
 .home-cards .climate { color: var(--tile-ink); z-index: 1; }
 .climate-link, .home-map-link { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.home-map-link { isolation: isolate; }
 .climate-link { display: flex; flex-direction: column; padding: 12px 16px; align-items: flex-start; }
 .temp-main { font: 500 36px/42px var(--numeric); letter-spacing: -1.5px; }
 .temp-main i { font: 500 18px/1 -apple-system, system-ui, sans-serif; margin-left: 2px; letter-spacing: -.5px; }
@@ -223,6 +249,7 @@ html[data-theme=dark] .temp-grip { background: #f4f8fc; border-color: #8ca5bb; }
   writing-mode: vertical-lr; direction: rtl; }
 .temp-popover:has(input:focus-visible) .temp-grip { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tile-actions { position: absolute; bottom: 10px; inset-inline: 12px; display: flex; gap: 7px; pointer-events: none; }
+.home .map-card > .tile-actions { z-index: 2; }
 .tile-actions button { min-width: 44px; width: auto; flex: 1; height: 44px; border: 0; padding: 0; pointer-events: auto;
   font: inherit; font-weight: 500; font-size: 13px; background: none; color: var(--tile-ink); border-radius: 24px; display: grid; align-items: center; justify-items: stretch; }
 .tile-actions button > span { display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: inherit; height: 38px;
@@ -235,7 +262,7 @@ html[data-theme=dark] .tile-actions button[data-warm] span { color: #ffc3a2; bac
 .home .map-card { background: var(--card-2); }
 .home-map-link { padding: 16px 17px; }
 .home-map-title {
-  position: relative; align-self: flex-start; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--tile-ink);
+  position: relative; z-index: 1; align-self: flex-start; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--tile-ink);
   text-shadow: 0 0 3px var(--card), 0 0 8px var(--card); pointer-events: none;
 }
 .home-map-title + .map-missing { margin-top: 4px; }
@@ -251,16 +278,57 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
   --map-minor: #40505a; --map-major: #536777; --map-arterial: #687783;
 }
 .grant-card .map-pill { border: none; background: var(--card-2); padding: 9px 14px; border-radius: 20px; font: inherit; color: var(--text); }
-/* Same two columns as the climate and location tiles, in one low row. */
-.home-entries { display: flex; gap: 12px; margin: 12px 0 8px; }
+/* Three compact tool tiles (charging, tire pressure, vehicle control) with a
+   full-width overview strip underneath. */
+.home-entries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tile-gap); margin: var(--tile-gap) 0 0; }
 .home-entries .entry {
-  min-width: 0; flex: 1 1 0; height: clamp(54px, 7.25vh, 66px);
-  display: flex; align-items: center; justify-content: center; gap: 9px;
+  min-width: 0; width: 100%; height: clamp(74px, 10.3vh, 86px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   position: relative; isolation: isolate; overflow: hidden;
   color: var(--tile-ink);
-  border-radius: 16px; padding: 0 6px; border: 0; font: inherit; cursor: pointer;
+  border-radius: var(--tile-radius); padding: 5px 4px; border: 0; font: inherit; cursor: pointer;
 }
-.home-entries .entry-title { font-size: 16px; font-weight: 600; letter-spacing: -.22px; }
+.home-entries .entry > svg { flex: none; }
+.home-entries .entry-title { font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; }
+.home-entries .tire-entry { padding: 4px 3px; }
+.tire-quad {
+  display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+  grid-template-rows: repeat(2, auto); column-gap: 1px; row-gap: 3px;
+  align-items: center; justify-items: center; width: 100%;
+}
+.tire-corner { display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+.tire-corner b {
+  font: 600 clamp(14px, 4.2vw, 16.5px)/1.05 var(--numeric); font-variant-numeric: tabular-nums; letter-spacing: -.45px;
+}
+.tire-corner small {
+  margin-top: 2px; font: 500 9.5px/1 -apple-system, system-ui, "PingFang SC", sans-serif;
+  color: var(--text2); letter-spacing: -.2px;
+}
+.tire-corner b:is([data-pressure-state=low], [data-pressure-state=high]) { color: #9c3222; }
+html[data-theme=dark] .tire-corner b:is([data-pressure-state=low], [data-pressure-state=high]) { color: #ffa29b; }
+.tire-car-icon { grid-column: 2; grid-row: 1 / 3; width: 28px; height: 58px; }
+.tire-car-body { fill: rgba(120, 140, 160, .08); stroke: rgba(90, 105, 120, .5); stroke-width: 1.5; }
+.tire-car-glass { fill: rgba(90, 110, 130, .28); }
+.tire-car-wheel { fill: rgba(80, 95, 110, .62); }
+.tire-car-line { fill: none; stroke: rgba(90, 105, 120, .35); stroke-width: 1.2; stroke-linecap: round; }
+html[data-theme=dark] .tire-car-body { fill: rgba(190, 210, 230, .09); stroke: rgba(190, 210, 230, .55); }
+html[data-theme=dark] .tire-car-glass { fill: rgba(190, 210, 230, .24); }
+html[data-theme=dark] .tire-car-wheel { fill: rgba(195, 212, 228, .58); }
+html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
+.home-entries .home-mileage {
+  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px;
+  min-height: 62px; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
+  background: var(--tab-glass); box-shadow: var(--tab-shadow);
+  -webkit-backdrop-filter: var(--tab-filter); backdrop-filter: var(--tab-filter);
+}
+.mileage-cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.mileage-cell + .mileage-cell { padding-left: 10px; box-shadow: inset 1px 0 0 rgba(120, 145, 170, .18); }
+html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 rgba(190, 214, 238, .14); }
+.mileage-label { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
+.mileage-value { display: flex; align-items: baseline; gap: 3px; font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: -.5px; }
+.mileage-value i { font-style: normal; font-size: 11px; line-height: 1; font-weight: 500; color: var(--text2); }
+.mileage-idle b { font-size: clamp(14.5px, 4.1vw, 17.5px); letter-spacing: -.3px; }
 /* The wave centre is measured from the bottom of the entire tile. */
 .home-entries .uc-pool { z-index: -1; inset: 0; opacity: .19; }
 .home-entries .uc-wave { top: -5px; height: 10px; }
@@ -270,14 +338,43 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 .home-entries .charge-pool[data-live=true] .uc-pool { opacity: .42; }
 .home-entries .charge-pool[data-live=true] > svg { color: var(--success); }
 .home-entries .entry[data-scheduled]::after {
-  content: ''; position: absolute; top: 11px; right: 12px;
+  content: ''; position: absolute; top: 9px; right: 10px;
   width: 7px; height: 7px; border-radius: 50%; background: var(--success);
   box-shadow: 0 0 0 1.5px var(--card);
 }
 @media (max-height: 740px) {
-  .home-entries { margin: 9px 0 6px; }
-  .home-entries .entry { height: 50px; border-radius: 15px; gap: 5px; }
-  .home-entries .entry-title { font-size: 15px; }
+  .home-entries { --tile-gap: 9px; }
+  .home-entries .entry { height: 64px; gap: 2px; padding: 3px 4px; }
+  .home-entries .entry-title { font-size: 13px; }
+  .tire-quad { grid-template-columns: minmax(0, 1fr) 25px minmax(0, 1fr); row-gap: 1px; }
+  .tire-corner b { font-size: 13.5px; }
+  .tire-car-icon { width: 23px; height: 50px; }
+  .home-entries .home-mileage { min-height: 50px; padding: 5px 11px 6px; }
+  .mileage-label { font-size: 10px; line-height: 13px; }
+  .mileage-value b { font-size: 17px; }
+  .mileage-idle b { font-size: 14px; }
+}
+@media (max-width: 380px) {
+  .home-entries .entry { height: clamp(72px, 10vh, 82px); }
+  .home-entries .entry-title { font-size: 13px; }
+  .tire-corner b { font-size: 15.5px; }
+  .home-entries .home-mileage { min-height: 60px; padding: 6px 11px 7px; }
+}
+@media (max-width: 359px) {
+  .home-entries { --tile-gap: 9px; }
+  .home-entries .entry { height: 62px; padding: 4px 2px; }
+  .home-entries .entry-title { font-size: 12.5px; letter-spacing: -.3px; }
+  .tire-quad { grid-template-columns: minmax(0, 1fr) 23px minmax(0, 1fr); row-gap: 1px; }
+  .tire-corner b { font-size: 13px; letter-spacing: -.6px; }
+  .tire-corner small { font-size: 8.5px; margin-top: 1px; }
+  .tire-car-icon { width: 21px; height: 48px; }
+  .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; column-gap: 4px; }
+  .mileage-cell + .mileage-cell { padding-left: 5px; }
+  .mileage-label { font-size: 9.5px; letter-spacing: -.3px; }
+  .mileage-value { gap: 2px; }
+  .mileage-value b { font-size: 15px; letter-spacing: -.6px; }
+  .mileage-value i { font-size: 9.5px; }
+  .mileage-idle b { font-size: 12.5px; }
 }
 .home-caption { font-size: 11px; line-height: 17px; padding: 0 0 4px; }
 .hero[data-basic-state] { height: auto; padding-bottom: 18px; }
@@ -309,7 +406,7 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 .anchored-dialog .sheet button[aria-pressed=true] { background: rgba(var(--accent-rgb),.1); color: var(--accent); }
 @media (max-width: 380px) {
   .home { --home-side: 15px; }
-  .home-range { gap: 12px; }
+  .home-range { gap: 0; }
   .tile-actions { bottom: 7px; inset-inline: 9px; gap: 6px; }
   .tile-actions button { font-size: 12px; }
   .temp-main { font-size: 32px; line-height: 36px; }
@@ -322,14 +419,14 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 @media (max-width: 359px) {
   .home { --home-side: 12px; --stage-height: calc(285px + var(--page-top)); }
   .hero { --hero-left: 18px; --hero-right: 12px; }
-  .hero-actions .act .circ { width: 52px; height: 52px; }
+  .hero-actions .act .circ { width: 48px; height: 48px; }
   .hero-title > .name { font-size: 21px; }
-  .home-range { gap: 10px; }
+  .home-range { gap: 0; }
   .energy-val { font-size: 29px; }
   .energy-val i { font-size: 19px; margin-left: 4px; }
   .soc-line, .fuel-line { gap: 3px; }
-  .hero-metrics .sub { font-size: 11px; }
-  .hero-metrics .sub > span + span::before { margin-inline: 6px; }
+  .hero-status-row .sub { font-size: 11px; }
+  .hero-status-row .sub > span + span::before { margin-inline: 6px; }
   .temp-main { font-size: 28px; }
   .temp-main i { font-size: 14px; }
   .temp-target { font-size: 12px; line-height: 16px; }
@@ -344,7 +441,6 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 @media (max-height: 740px) {
   .hero:not([data-basic-state]) {
     --stage-height: calc(var(--sw) * .42 + var(--page-top) + 89px);
-    --model-top: calc(var(--stage-height) - var(--sw) * .86);
     --action-space: 80px;
   }
   .hero-title > .name { font-size: 20px; }
@@ -475,3 +571,9 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .vehicle-surfaces[data-icons] .tile-actions button { flex: none; width: var(--tap-size); height: var(--tap-size); border-radius: 50%; }
 .vehicle-surfaces[data-icons] .tile-actions button > span { width: 100%; height: 100%; font-size: 0; gap: 0; border: none; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
+
+/* Keep the pin and the action pills on their own composited layers while the
+   tab swipe translates the page: WebKit otherwise drops them under the baked
+   map raster mid-gesture. */
+.tab-swipe-active .home-map-link .map-pin,
+.tab-swipe-active .map-card .tile-actions { will-change: transform; }

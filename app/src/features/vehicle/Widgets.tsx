@@ -20,7 +20,7 @@ import { SettingsPage } from '../settings/SettingsPage';
 import { DemoRoads } from './DemoRoads';
 import { AmapView, homeMapAnchor } from './AmapView';
 import { mapPoint } from './mapPoint';
-import { widgetMapAnchor, widgetMapSnapshot } from './widgetMap';
+import { widgetMapAnchor, widgetMapRevision, widgetMapSnapshot } from './widgetMap';
 import { useAmapKey } from './AmapKey';
 import { isPressureReading, tireSummary } from '../../data/tirePressure';
 import { isReviewC10 } from '../appearance/c10Review';
@@ -92,7 +92,7 @@ function useWidgetSummary(data: ReturnType<typeof useWidgetData>, direct: boolea
   const lat = Number(point?.lat.toFixed(4)), lon = Number(point?.lon.toFixed(4));
   const canMap = !!point && (!!installed || previewMap) && mapReady && Number.isFinite(lat) && Number.isFinite(lon);
   const { data: mapImage } = useQuery({
-    queryKey: ['widget-map', widgetVehicle(model), lat, lon, appleMaps, model.colorScheme],
+    queryKey: ['widget-map', widgetMapRevision, widgetVehicle(model), lat, lon, appleMaps, model.colorScheme],
     queryFn: () => widgetMapSnapshot(lat, lon, appleMaps, model.colorScheme === 'dark'),
     enabled: canMap, staleTime: 600000, gcTime: 0, retry: 1,
   });

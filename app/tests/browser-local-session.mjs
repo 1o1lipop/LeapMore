@@ -1242,7 +1242,7 @@ sessionTests: try {
     await text(tab, /正在重新读取车况 · 上次更新/);
     await text(tab, /未收到可读取的网络响应，显示上次车况\s*查看诊断/, 32_000);
     await text(tab, /80%/);
-    assert.match(await tab.run('document.querySelector(".hero-metrics .sub > span:last-child").textContent'), /^上次车况 · \d/);
+    assert.match(await tab.run('document.querySelector(".hero-status-row .sub > span:last-child").textContent'), /^上次车况 · \d/);
     assert.ok(wakeNetworkTest.attempts.length >= 4 && wakeNetworkTest.attempts.length <= 7);
     assert.ok(wakeNetworkTest.attempts.every(at => at < 30_000));
     assert.deepEqual(requests, beforeWake);
@@ -1625,18 +1625,17 @@ sessionTests: try {
     assert.equal(await tab.run('document.querySelectorAll(".home-model iframe").length'), 0);
     assert.notEqual(await tab.run('JSON.parse(localStorage.getItem("leapmore.visualMode"))'), '2d');
   }
-  await tab.click('.hero-tire');
-  await text(tab, /200–270 kPa/);
-  assert.equal(await tab.run('document.querySelector(".tire-3")?.dataset.pressureState'), 'missing');
-  assert.equal(await tab.run('document.querySelector(".tire-3")?.ariaLabel'), '右后轮，未上报');
-  assert.equal(await tab.run('!!document.querySelector(".hero .tire-diagram") && !document.querySelector("dialog[open]")'), true);
-  await tab.click('.hero-tire');
+  await tab.click('.tire-entry');
+  assert.deepEqual(await tab.run("Array.from(document.querySelectorAll('dialog[open] .tire-range input'), node => node.value)"), ['200','270']);
+  assert.match(await tab.run('document.querySelector("dialog[open] .tire-range .pressure-status")?.textContent'), /胎压未完整上报/);
+  assert.equal(await tab.run('!!document.querySelector(".hero .tire-diagram")'), false);
+  await tab.click('dialog[open] [aria-label="关闭"]');
   assert.doesNotMatch(await tab.run('document.body.innerText'), /数据可能过期|上次车况/);
   collectedAt = reportedAt;
   await tab.click('.home [data-pull-refresh]');
-  const homeTime = '!!document.querySelector(".hero-metrics .sub > span:last-child")?.textContent.match(/[0-9]{2}:[0-9]{2}/)';
+  const homeTime = '!!document.querySelector(".hero-status-row .sub > span:last-child")?.textContent.match(/[0-9]{2}:[0-9]{2}/)';
   await until(tab, homeTime);
-  assert.doesNotMatch(await tab.run('document.querySelector(".hero-metrics .sub").innerText'), /上报延迟|上次车况/);
+  assert.doesNotMatch(await tab.run('document.querySelector(".hero-status-row .sub").innerText'), /上报延迟|上次车况/);
   collectedAt = null;
   await tab.click('.home [data-pull-refresh]');
   await until(tab, homeTime);
@@ -1829,7 +1828,7 @@ sessionTests: try {
   const [red, green, blue] = (await tab.run('getComputedStyle(document.querySelector(".lock-state[data-unlocked]")).color')).match(/\d+/g).map(Number);
   assert.ok(red > green + 40 && red > blue + 40);
   assert.deepEqual(await tab.run('Array.from(document.querySelectorAll(".home-entries .entry-title"),e=>e.textContent)'), ['充电管理', '车辆控制']);
-  assert.equal(await tab.run('document.querySelector(".hero-tire").ariaLabel'), '最低胎压 2.31 bar');
+  assert.equal(await tab.run('document.querySelector(".tire-entry").ariaLabel'), '四轮胎压：左前 234 kPa，右前 235 kPa，左后 231 kPa，右后 未上报');
   await click(tab, '车辆控制');
   await text(tab, /车辆控制/);
   assert.equal(await tab.run("!!document.querySelector('.vehicle-controls .proximity-controls')"), false);
