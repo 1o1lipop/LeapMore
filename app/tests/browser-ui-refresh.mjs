@@ -247,6 +247,12 @@ try {
   await until('!document.querySelector("dialog[open]") && document.querySelector(".charge-status-action:disabled")?.textContent === "充电枪已解锁"');
   await plug('充电完成');
   assert.equal(await b.run('document.querySelector(".uc-soc").textContent'), await b.run(query(limit + ' small') + '.textContent'));
+  for (const width of [320, 375, 430, 390]) {
+    await b.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
+    const gap = await b.run(`document.querySelector(".uc-range").getBoundingClientRect().left -
+      document.querySelector(".uc-soc small").getBoundingClientRect().right`);
+    assert.ok(gap >= 12, `屏宽 ${width}px 时，100% 与纯电续航之间只剩 ${gap}px`);
+  }
   await plug('已插枪');
   assert.ok(await b.run('!!document.querySelector(".charge-status-action:enabled")'));
   await plug('未插枪');

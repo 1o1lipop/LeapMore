@@ -29,6 +29,15 @@
 - 用户确认同步时，才将这一批本地迭代合并为一个正式新版本并递增整数序号（例如 v31 之后下一次同步为 `v32`），推送代码、发布对应 Release 并更新文档；之后新的本地迭代从 `v32-1` 开始。
 - 应用内 `buildNumber` 可随每次本地改动递增以免缓存混淆，但与公开版本号的整数递增解耦。
 
+### 本地迭代记录（未同步 GitHub）
+
+| 本地版本 | Build | 内容 | 依据 |
+|---|---|---|---|
+| `v31-1` | 57 | 从上游 `v0.2.4`（`d3b11c2`）仅移植充电管理修复：`.uc-reading,.uc-metrics` 改为 `grid-template-columns: 1fr 1fr`、`max-width: clamp(220px,66vw,264px)`，避免电量 100% 时百分号与纯电续航数值重叠；`tests/browser-ui-refresh.mjs` 增加 320/375/430/390px 宽度下间距 ≥12px 断言 | 上游 `app/src/features/vehicle/charge.css` |
+
+- 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
+- 本地产物：`LeapMore-v0.2.3-ios-home-v31-1.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release）。
+
 ## 提交记录与改动清单
 
 | 提交 | 构建号 | 内容 |
