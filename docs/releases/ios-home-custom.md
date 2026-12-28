@@ -14,29 +14,29 @@
 
 | 项目 | 值 |
 |---|---|
-| 应用内版本（`app/package.json`、`leapmore-build.json`） | `0.2.3` / Build `56` |
+| 应用内版本（`app/package.json`、`leapmore-build.json`） | `0.2.4` / Build `58` |
 | IPA 原生底包 | 官方 `v0.2.2` iOS 安装包（原生 `Info.plist`：`0.2.2` / `39`） |
 | 打包方式 | 不重编原生，只替换 `Payload/App.app/public` 前端资源 |
-| 产物命名 | `LeapMore-v0.2.3-ios-home-v31.ipa` / `.zip` |
-| 安装包下载 | [GitHub Releases · ios-home-v31](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v31)（`.ipa` 与 `.zip` 内容相同） |
+| 产物命名 | `LeapMore-v0.2.4-ios-home-v32.ipa` / `.zip` |
+| 安装包下载 | [GitHub Releases · ios-home-v32](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v32)（`.ipa` 与 `.zip` 内容相同） |
 
-> 说明：应用内版本号标记为 0.2.3（用于与上游 0.2.3 的地图优化对应）；原生二进制与签名保持官方 0.2.2 底包不变，因此系统设置中看到的原生版本仍为 0.2.2。
+> 说明：应用内版本号对齐上游 0.2.4（对应已移植的充电显示修复）；原生二进制与签名保持官方 0.2.2 底包不变，因此系统设置中看到的原生版本仍为 0.2.2，上游 0.2.4 依赖原生的配对增强未包含在本包内。
 
 ### 版本命名与同步节奏（自 v31 起）
 
-- 已正式同步到 GitHub 并发布 Release 的版本使用整数序号：`v31`、`v32`、`v33`……，产物命名为 `LeapMore-v0.2.3-ios-home-vN.ipa` / `.zip`。
-- 在用户明确确认同步之前，对当前正式版本的每次本地修改或新增按 `v31-1`、`v31-2`、`v31-3`…… 命名（产物 `LeapMore-v0.2.3-ios-home-v31-1.ipa` 等）；**只生成 `/workspace/` 下的本地安装包，不推送 GitHub、不发布 Release、不更新公开的下载链接与版本表**。
-- 用户确认同步时，才将这一批本地迭代合并为一个正式新版本并递增整数序号（例如 v31 之后下一次同步为 `v32`），推送代码、发布对应 Release 并更新文档；之后新的本地迭代从 `v32-1` 开始。
+- 已正式同步到 GitHub 并发布 Release 的版本使用整数序号：`v31`、`v32`、`v33`……，产物命名为 `LeapMore-<应用内版本>-ios-home-vN.ipa` / `.zip`（当前 `LeapMore-v0.2.4-ios-home-v32.ipa`）。
+- 在用户明确确认同步之前，对当前正式版本的每次本地修改或新增按 `v32-1`、`v32-2`、`v32-3`…… 命名（产物 `LeapMore-v0.2.4-ios-home-v32-1.ipa` 等）；**只生成 `/workspace/` 下的本地安装包，不推送 GitHub、不发布 Release、不更新公开的下载链接与版本表**。
+- 用户确认同步时，才将这一批本地迭代合并为一个正式新版本并递增整数序号（v32 之后下一次同步为 `v33`），推送代码、发布对应 Release 并更新文档；之后新的本地迭代从 `v33-1` 开始。
 - 应用内 `buildNumber` 可随每次本地改动递增以免缓存混淆，但与公开版本号的整数递增解耦。
 
-### 本地迭代记录（未同步 GitHub）
+### 本地迭代记录（已随 v32 同步）
 
 | 本地版本 | Build | 内容 | 依据 |
 |---|---|---|---|
 | `v31-1` | 57 | 从上游 `v0.2.4`（`d3b11c2`）仅移植充电管理修复：`.uc-reading,.uc-metrics` 改为 `grid-template-columns: 1fr 1fr`、`max-width: clamp(220px,66vw,264px)`，避免电量 100% 时百分号与纯电续航数值重叠；`tests/browser-ui-refresh.mjs` 增加 320/375/430/390px 宽度下间距 ≥12px 断言 | 上游 `app/src/features/vehicle/charge.css` |
 
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 本地产物：`LeapMore-v0.2.3-ios-home-v31-1.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release）。
+- 该迭代已随 v32 正式同步（原本地产物 `LeapMore-v0.2.3-ios-home-v31-1.ipa` 由 v32 包取代）。
 
 ## 提交记录与改动清单
 
@@ -56,7 +56,9 @@
 | `e096f25` | 53 | 修复长时间后台恢复时车窗按钮闪烁；补充 WebView 重载说明；同步至 GitHub |
 | `cd25c2a` | 54 | 温控页两排座舱背景换为写实白色座舱，调整按钮坐标；同步至 GitHub |
 | `7341ba3` | 55 | 温控页按钮横向排列并居中对齐、移除主驾/副驾文字（该版深色模式曾改为 iOS 风格纯黑，已在 v31 撤销）；同步至 GitHub |
-| 本次 | 56 | 撤销 iOS 风格纯黑深色主题，恢复 v29 原深色配色；保留温控页布局与按钮对齐；同步至 GitHub |
+| `75f5b8b` | 56 | 撤销 iOS 风格纯黑深色主题，恢复 v29 原深色配色；保留温控页布局与按钮对齐；同步至 GitHub |
+| `4922ec9` | 57 | v31-1：移植上游 0.2.4 充电 100% 重叠修复与多宽度间距断言（本地迭代） |
+| 本次 | 58 | 应用内版本对齐 `0.2.4`，合并本地迭代正式发布 `ios-home-v32`；同步至 GitHub |
 
 > 曾尝试把整个前端整体迁到上游 0.2.3（v19），因真机操作明显卡顿已弃用；当前分支自 v20 起回到 v18 界面，仅移植 0.2.3 的地图优化。
 
@@ -141,24 +143,33 @@
 - ≤650px 高度的小屏将横向座椅按钮收窄至 42px，避免主驾/副驾两组之间或与后视镜按钮碰撞。
 - 该版曾把深色模式改为 iOS 风格纯黑，已在 Build 56 撤销（见下节）。
 
-### 13. 撤销纯黑深色主题，恢复原深色配色（本次，Build 56）
+### 13. 撤销纯黑深色主题，恢复原深色配色（Build 56）
 
 - v30 将深色模式改为纯黑 `#000000`、深灰卡片与白色文字，实际观感不合适，本次完整回退该主题改动。
 - 恢复 v29 的深色配色：页面底色 `--night-floor: #13191f`、卡片 `#202831` / `#2c3743`、文字 `#edf3f8` / `#aebdca`、天空渐变 `#151d24`–`#202427`、温控按钮 `--tile-face: #33373c` 与浅色文字 `#c3c7cd`，以及原标签栏底色与温控页卡片背景。
 - 保留 v30 的温控页布局调整（无「主驾 / 副驾」文字、座椅按钮横向居中、方向盘加热居中、小屏按钮收窄）和背景图方向盘伪影修复；深色背景图本身色调未变，继续使用。
 - 对应浏览器测试中的深色文字颜色断言恢复为 `rgb(237, 243, 248)`。
 
+### 14. 对齐上游 0.2.4 并同步发布 v32（本次，Build 58）
+
+- 上游 0.2.4（`d3b11c2`）含三块改动：充电管理 100% 显示修复、HTTP 加密配对 IPv6 / 域名 / 端口映射增强、行程与充电详情地图加载遮罩。
+- 仅移植第一块（`charge.css` 的 `.uc-reading,.uc-metrics` 改为 `grid-template-columns: 1fr 1fr`、`max-width: clamp(220px,66vw,264px)`），避免电量 100% 时百分号与纯电续航数值重叠；`tests/browser-ui-refresh.mjs` 增加 320/375/430/390px 下间距 ≥12px 断言。
+- HTTP 配对增强依赖上游同步修改的 iOS / Android / Harmony 原生 `BackendTransport` 的 `isLANBase` 校验（≤28 字符 IPv4 → ≤266 字符支持 IPv6/域名），本改版原生仍是官方 0.2.2，不能通过只替换 `public` 生效，故不搬。
+- 详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面 + 0.2.3 地图性能移植版分叉过大，未整搬。
+- 应用内版本号对齐 `0.2.4`（Build 58），本地迭代 `v31-1` 一并正式同步为 `v32`。
+
 ## 未改动与已知事项
 
 - 关于页已移除「检查更新」「下载安装包」按钮；保留下来的官网与下载渠道链接仍指向官方（上游 `MiRaToo/LeapMore`），本分支尚未改接本仓库。
 - 自动版本提醒已关闭；关于页的手动「检查更新」「下载安装包」按钮已按 v24 移除。
 - Android 与鸿蒙端的界面与功能未同步上述改动。
-- 上游 0.2.3 的其余功能（如驻车照片能力判定、行程长图、小组件自定义等）不在本分支内。
+- 上游 0.2.3 / 0.2.4 的其余功能（驻车照片能力判定、行程长图、小组件自定义、HTTP 加密配对 IPv6/域名/端口映射、详情地图加载遮罩等）不在本分支内；关于页显示的 `0.2.4` 仅代表已移植的充电修复，不含上游依赖原生改动的配对能力。
 - **iOS 长时间后台挂起后的页面重载无法在前端彻底修复**：原生 `Info.plist` 虽含 `processing` / `bluetooth-central` / `location` 后台模式，App 进程可保留，但系统仍可能回收 WKWebView 的 WebContent 进程；回到前台时 WebKit 会重新加载页面，React 状态与查询缓存清空，于是 3D 车模 iframe 与首页数据都像冷启动一样重新加载。彻底解决需要原生层做状态恢复 / 后台保活，本改版只替换 `Payload/App.app/public`、不重编原生，因此不做该改动。前端持久化车况与车模缓存虽能缓解首屏空白，但会短暂显示旧车况，可能影响控车状态判断与行程 / 充电记录，风险高于收益，本版本未启用。
 
 ## 验证
 
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
+- v32 实测：`npm run build`（含 `tsc --noEmit`）通过；`npm test` 404 项通过；`tests/browser-ui-refresh.mjs` 中 100% 电量在 320/375/430/390px 下间距 ≥12px 断言通过（该测试随后在常用地址新增按钮断言处遇既有失败，与本次无关）；`tests/browser-home.mjs`、`tests/browser-comfort.mjs` 通过；安装包内 `leapmore-build.json` 为 `0.2.4` / Build 58。
 - v31 实测：`npm run build`（含 `tsc --noEmit`）通过；`npm test` 404 项通过；`tests/browser-home.mjs`、`tests/browser-comfort.mjs` 通过；`tests/browser-features.mjs` 深色文字描边断言恢复为 `rgb(237, 243, 248)` 并通过（关于页「无公开安装包时不拼接虚假下载地址」断言为 v24 移除更新按钮后的既有失败，与本次无关）；无头浏览器确认深色 `--night-floor: #13191f`、`--card: #202831`、`--text: #edf3f8`、`--tile-face: rgba(48, 52, 58, .64)`，温控页仍无「主驾 / 副驾」文字且座椅横向居中。
 - v30 实测：`npm run typecheck` 通过；`npm test` 404 项通过；`tests/browser-home.mjs`、`tests/browser-comfort.mjs` 通过；`tests/browser-features.mjs` 中深色文字颜色断言曾同步更新为白色；320–430px 宽度温控页 7 个座舱按钮无重叠、不越界；方向盘与座椅按钮中心与背景对齐。
 - v29 实测：`tests/browser-home.mjs` 通过；无头浏览器在 320/360/375/390/430px 宽度下验证温控页 7 个座舱按钮无重叠、不越界；浅色 / 深色两版背景与方向盘加热、座椅加热交互均正常；`npm run typecheck`、`npm test` 404 项通过。
