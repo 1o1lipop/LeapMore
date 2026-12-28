@@ -1642,9 +1642,10 @@ sessionTests: try {
   const quickStates = () => tab.run(`Array.from(document.querySelectorAll('.hero-actions .circ'), button =>
     [button.parentElement.hasAttribute('data-open'), button.getAttribute('aria-description'), button.disabled])`);
   assert.deepEqual(await quickStates(), [
-    [true, '车门未锁', false], [true, '后备箱未关', false], [true, '未关，开度未知', false], [true, '遮阳帘未关', false],
+    [true, '车门未锁', false], [false, '车门未锁', false], [true, '后备箱未关', false], [true, '未关，开度未知', false], [true, '遮阳帘未关', false],
   ]);
-  const lockButton = '.hero-actions .circ:first-child';
+  const unlockButton = '.hero-actions .circ[aria-label="解锁车门"]';
+  const lockButton = '.hero-actions .circ[aria-label="上锁车门"]';
   const confirmControl = async () => {
     await until(tab, '!!document.querySelector("dialog [aria-label=零跑操作密码]")');
     await fill(tab, '零跑操作密码', '654321');
@@ -1709,16 +1710,16 @@ sessionTests: try {
   reportedAt = Date.now();
   await tab.click('.home [data-pull-refresh]');
   await until(tab, 'document.querySelector(".lock-state span")?.textContent === "车门已锁"');
-  await until(tab, `!document.querySelector(${JSON.stringify(lockButton)})?.disabled && !document.querySelector('dialog[open]')`);
+  await until(tab, `!document.querySelector(${JSON.stringify(unlockButton)})?.disabled && !document.querySelector('dialog[open]')`);
   lockQuery = { id: 'event-unlock-id', event: true, result: { state: 0 }, polls: [] };
   const writesBeforeUnlock = remoteWrites.length;
-  await tab.click(lockButton);
+  await tab.click(unlockButton);
   await savedConfirmation(tab);
   await click(tab, '确认发送');
   await text(tab, /车门指令已发送，车辆待确认/);
   await until(tab, '!document.querySelector("dialog[open]")');
-  assert.equal(await tab.run(`document.querySelector(${JSON.stringify(lockButton)}).disabled`), true);
-  await tab.click(lockButton);
+  assert.equal(await tab.run(`document.querySelector(${JSON.stringify(unlockButton)}).disabled`), true);
+  await tab.click(unlockButton);
   assert.deepEqual(remoteWrites.slice(writesBeforeUnlock), [['110', { value: 'unlock' }]]);
   await tab.run('location.hash="/charging"');
   await text(tab, /车门指令已发送，车辆待确认/);
@@ -1938,7 +1939,7 @@ sessionTests: try {
   await tab.click('.home [data-pull-refresh]');
   await text(tab, /73%/);
   assert.deepEqual(await quickStates(), [
-    [false, '车门已锁', false], [false, '后备箱已关', false], [false, '车窗状态未知', true], [false, '遮阳帘已关', false],
+    [false, '车门已锁', false], [false, '车门已锁', false], [false, '后备箱已关', false], [false, '车窗状态未知', true], [false, '遮阳帘已关', false],
   ]);
   assert.equal(await tab.run('document.querySelector(".lock-state[data-unlocked]")'), null);
   assert.deepEqual(await tab.run(`(() => {
@@ -2219,7 +2220,7 @@ sessionTests: try {
   assert.deepEqual(await badges(), ['必选', '未授权', '已授权', '未授权']);
   await tab.run('location.hash="/home"');
   await text(tab, /车辆控制未授权/);
-  assert.deepEqual((await quickStates()).map(item => item[2]), [false]);
+  assert.deepEqual((await quickStates()).map(item => item[2]), [false, false]);
   await tab.run('location.hash="/vehicle-access"');
   await text(tab, /刷新授权/);
   moduleRights = '100,200,300,400';
