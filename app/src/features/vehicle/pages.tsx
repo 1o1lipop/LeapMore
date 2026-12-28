@@ -72,7 +72,9 @@ function ClimateControls() {
   const target = draft.temp ?? chosenPreset?.[2].temp ?? c.targetTemp;
   const auto = model.cabin.fanControl === 'auto';
   const manual = model.cabin.fanControl === 'manual';
-  const manualFan = manual && fan.min < fan.max;
+  // Expose the reported fan level for every vehicle with a usable fan range,
+  // not only models whose hardware permission table declares manual control.
+  const manualFan = fan.min < fan.max;
   function apply() {
     const commands = [...cabin.commands];
     if (climateDirty) {

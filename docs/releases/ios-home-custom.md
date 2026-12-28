@@ -36,9 +36,11 @@
 | `v31-1` | 57 | 已随 v32 同步 | 从上游 `v0.2.4`（`d3b11c2`）仅移植充电管理修复：`.uc-reading,.uc-metrics` 改为 `grid-template-columns: 1fr 1fr`、`max-width: clamp(220px,66vw,264px)`，避免电量 100% 时百分号与纯电续航数值重叠；`tests/browser-ui-refresh.mjs` 增加 320/375/430/390px 宽度下间距 ≥12px 断言 | 上游 `app/src/features/vehicle/charge.css` |
 | `v32-1` | 59 | **未同步** | 消除首次打开 App 在黑色启动页后闪现约 2 帧白底的问题：`index.html` 增加同步内联脚本与样式，在外部 CSS/JS 加载前按 `localStorage['leapmore.theme']` 与系统深色偏好立即设置 `data-theme`、首屏底色（深色 `#13191f` / 浅色 `#ffffff`）及 `theme-color`，同时保留小组件窗口透明规则 | 用户录屏复现 |
 | `v32-2` | 60 | **未同步** | 深色模式下温控页座舱背景与主背景 `#2c3743` 过渡生硬：`two-row-dark.webp` 四周由亮灰蓝平滑羽化至 `#2c3743`（左右 16%、上下 13% 距离带，中心座椅与方向盘细节不变），同时加深色专属 `.cabin-stage::before` 遮罩渐隐带（左右 20%、上下 14%）与 `opacity: .88`；浅色模式不变 | 用户截图反馈（含 v32-1 闪白修复） |
+| `v32-3` | 61 | **未同步** | 温控页目标温度下方新增「空调风量」滑块：`ClimateControls` 放开 `manualFan` 门槛，所有具备有效风量范围（`fan.min < fan.max`）的车型均显示 `FanSlider`，取值为车况上报的风量档位，调整后随空调设置指令 170 一并下发 `windlevel`；同步更新 `browser-features.mjs` 多车型/尺寸断言，矮屏允许滚动容纳新增行。逐页复核深色模式其他页面，无同类图片硬边（三排深色座舱图上游已自带暗角羽化） | 用户需求 + 深色页复核 |
 
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-2.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 的闪白修复）；`v31-1` 产物已由 v32 正式包取代。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-3.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复与 v32-2 座舱边缘羽化）；`v31-1` 产物已由 v32 正式包取代。
+- 风量滑块是否最终改变车端档位取决于车端在自动空调模式下是否接受指令 170 的 `windlevel`；上游原按车型硬件权限（ability 6 / 权限 12）隐藏该控件，放开仅影响显示与指令下发，不改变空调模式判定。
 - 曾被测试后放弃的共享车哨兵放开改动（早期本地迭代，已回退并归档移出 `/workspace`），原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
 ## 提交记录与改动清单
@@ -173,6 +175,7 @@
 ## 验证
 
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
+- v32-3 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；`browser-features.mjs` 温控多车型/尺寸/主题断言（含两行滑块、风量调节、布局对齐）及控车、预设、地图、主题等其余断言通过（关于页两处既有断言除外）；393×852 深色 C10 实测风量滑块紧接目标温度下方，车况上报 2 档，点「提高风量」变为 3 档并出现「发送空调设置」；安装包 `leapmore-build.json` 为 `0.2.4` / Build 61。
 - v32-2 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；无头浏览器深色温控页截图对比确认座舱图四边已融入 `#2c3743`、座椅与按钮位置不变，浅色温控页效果未变；`browser-features.mjs` 关于页既有失败与本次无关；安装包 `leapmore-build.json` 为 `0.2.4` / Build 60。
 - v32-1 实测：`npm run build`、`npm test` 404 项通过；阻断所有外部 CSS/JS 后用无头浏览器验证深色系统首屏 `getComputedStyle(body).backgroundColor` 已为 `rgb(19, 25, 31)`、浅色为 `rgb(255, 255, 255)`、`widget-control` 窗口保持透明；`browser-home`、`browser-comfort` 通过；安装包 `leapmore-build.json` 为 `0.2.4` / Build 59。
 - v32 实测：`npm run build`（含 `tsc --noEmit`）通过；`npm test` 404 项通过；`tests/browser-ui-refresh.mjs` 中 100% 电量在 320/375/430/390px 下间距 ≥12px 断言通过（该测试随后在常用地址新增按钮断言处遇既有失败，与本次无关）；`tests/browser-home.mjs`、`tests/browser-comfort.mjs` 通过；安装包内 `leapmore-build.json` 为 `0.2.4` / Build 58。

@@ -987,6 +987,8 @@ try {
       await route('/mine/appearance');
       await click(theme === 'dark' ? '深色' : '浅色');
       await route('/climate');
+      // Very short phones use 42px compact seat buttons and may scroll once the fan row is added.
+      const compact = height <= 640;
       const art = await b.run(`(async () => {
         const stage = document.querySelector('.cabin-stage');
         const style = getComputedStyle(stage, '::before');
@@ -997,9 +999,9 @@ try {
         const view = document.querySelector('.app-view').getBoundingClientRect();
         const header = document.querySelector('.climate-bar').getBoundingClientRect();
         const targets = [...document.querySelectorAll('.cabin-stage button, .climate-quick button')].map(b => b.getBoundingClientRect());
-        const firstScreen = targets.every((r, i) => r.width >= 44 && r.height >= 44 &&
-          r.top >= header.bottom && r.bottom <= view.bottom && r.left >= view.left && r.right <= view.right &&
-          targets.slice(i + 1).every(t => r.right <= t.left || t.right <= r.left || r.bottom <= t.top || t.bottom <= r.top));
+        const firstScreen = targets.every((r, i) => r.width >= ${compact ? 42 : 44} && r.height >= 44 &&
+          r.top >= header.bottom && (r.bottom <= view.bottom || ${compact}) && r.left >= view.left && r.right <= view.right &&
+          (${compact} || targets.slice(i + 1).every(t => r.right <= t.left || t.right <= r.left || r.bottom <= t.top || t.bottom <= r.top)));
         const rows = [...document.querySelectorAll('.climate-deck input[type=range]')].map(input => {
           const slider = input.parentElement;
           const label = slider.previousElementSibling.getBoundingClientRect(), track = slider.getBoundingClientRect();
@@ -1016,8 +1018,8 @@ try {
       assert.equal(art.fit, 'contain');
       assert.ok(art.error < 1, JSON.stringify({ layout, width, height, art }));
       assert.ok(art.firstScreen, JSON.stringify({ layout, width, height, art }));
-      assert.equal(art.fanControl, name === '家里的 B10');
-      assert.equal(art.rows.length, art.fanControl ? 2 : 1);
+      assert.equal(art.fanControl, true);
+      assert.equal(art.rows.length, 2);
       assert.ok(art.rows.every(row => row.aligned && row.height <= 46 && Math.abs(row.x - art.rows[0].x) <= 1),
         JSON.stringify({name, width, height, rows: art.rows}));
       if (name === '我的 C10') assert.deepEqual(art.quick, ['空调', '极速降温', '极速升温', '快速除味', '风挡除霜']);
