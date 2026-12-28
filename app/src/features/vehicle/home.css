@@ -1,6 +1,6 @@
 /* 车脚到场景底部的留白由首页槽位和场外渲染的 .home-model 共用，
    必须挂在两者共同的祖先上，不能只写在 .hero 里。 */
-.vehicle-surfaces { --car-foot: calc(var(--sw) * .23); }
+.vehicle-surfaces { --car-foot: calc(var(--sw) * .23); position: relative; isolation: isolate; }
 .home {
   /* Fit the hero and the four tiles above the tab bar on phones with home-indicator insets. */
   --stage-height: min(

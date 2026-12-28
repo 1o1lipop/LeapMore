@@ -259,9 +259,12 @@ function Screen() {
   useLayoutEffect(() => {
     const from = previousTab.current;
     previousTab.current = main ? tab : -1;
-    // A swipe already animates the arriving page. Android also re-rasterizes
-    // the entire scrolling WebView when its root gains a transient transform.
-    if (platform === 'android' || screen.current?.classList.contains('tab-swipe-active')) return;
+    // A swipe already animates the arriving page. Android re-rasterizes the
+    // entire scrolling WebView when its root gains a transient transform, and
+    // iOS WebKit can drop the composited page contents (leaving a blank tab
+    // until the next scroll) once a whole-view animation ends. Keep native tab
+    // switches instantaneous.
+    if (platform === 'ios' || platform === 'android' || screen.current?.classList.contains('tab-swipe-active')) return;
     // A swipe already animated the page into place; replaying the tab-entry
     // slide afterwards read as a bounce on every tab change.
     if ((location.state as { tabSwipe?: boolean } | null)?.tabSwipe) return;
@@ -278,8 +281,26 @@ function Screen() {
     if (!viewport) return;
     if (focus.current !== path && !document.activeElement?.closest('.tabbar')) viewport.focus({ preventScroll: true });
     focus.current = path;
-    return restorePageScroll(viewport, restoredTop ?? (scrollKey && energyScroll.current.key === scrollKey ? energyScroll.current.top : 0));
-  }, [path, scrollingPage, scrollKey, restoredTop]);
+    const top = restoredTop ?? (scrollKey && energyScroll.current.key === scrollKey ? energyScroll.current.top : 0);
+    const stopRestore = restorePageScroll(viewport, top);
+    // iOS WebKit can briefly keep the outgoing page's scroll offset after the
+    // new tab's content replaces it, putting the whole page above the viewport.
+    // Keep a top-level tab pinned to the top for a moment, unless the user has
+    // already started touching or scrolling it.
+    if (platform !== 'ios' || top !== 0 || tab < 0) return stopRestore;
+    let stopped = false;
+    const timers: number[] = [];
+    const inputs = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+    const stopPin = () => {
+      stopped = true;
+      timers.forEach(clearTimeout);
+      inputs.forEach(name => viewport.removeEventListener(name, stopPin));
+    };
+    const pin = () => { if (!stopped && viewport.scrollTop !== 0) viewport.scrollTop = 0; };
+    timers.push(window.setTimeout(pin, 80), window.setTimeout(pin, 240), window.setTimeout(pin, 430), window.setTimeout(pin, 620));
+    inputs.forEach(name => viewport.addEventListener(name, stopPin, { passive: true }));
+    return () => { stopPin(); stopRestore?.(); };
+  }, [path, scrollingPage, scrollKey, restoredTop, platform, tab]);
   // Keep the detail map mounted only on the direct return to the same vehicle's home.
   const [openedLocation, setOpenedLocation] = useState('');
   const atLocation = path === '/location';
