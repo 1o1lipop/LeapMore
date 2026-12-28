@@ -32,12 +32,14 @@ function Battery({ percent, charging }: { percent: number | null; charging: bool
   </span>;
 }
 
+const socLevel = (soc: number | null) => soc === null ? undefined : soc <= 20 ? 'low' : soc <= 60 ? 'mid' : 'high';
+
 const RangeSummary = memo(function RangeSummary({ range, soc, reev, fuel, charging }: {
   range: number | null; soc: number | null; reev: boolean; fuel: number | null; charging: boolean;
 }) {
   return <Link className="home-range" to="/charging" aria-description="查看充电管理">
     <span className="energy-val"><span className="sr-only">续航</span>{value(range)}<i>km</i></span>
-    <span className="soc-line">
+    <span className="soc-line" data-level={socLevel(soc)}>
       <Battery percent={soc} charging={charging} />
       <span><span className="sr-only">电量</span>{value(soc)}{soc !== null && '%'}</span>
     </span>

@@ -39,11 +39,11 @@ html[data-theme="dark"] .home {
   background: linear-gradient(#cfe0f2, #d9e6f3 18%, #e8eef4 34%, #edf0f3 42%, #e6ebf0 62%, #eef2f6 80%, var(--tab-floor, var(--bg)) 90%, transparent);
 }
 .hero-top, .hero-metrics, .hero-status-row {
-  --home-ink: #384b5e; --icon-outline: #344353; --sky-ok: #22c55e; --sky-fuel: #815900; color: #192632;
+  --home-ink: #384b5e; --icon-outline: #344353; --sky-ok: #22c55e; --sky-warn: #ca8a04; --sky-low: #dc2626; --sky-fuel: #815900; color: #192632;
 }
 [data-night-sky] .hero { background: linear-gradient(#0d1728, #132238 46%, var(--night-floor) 66%, var(--tab-floor, var(--bg)) 86%, transparent); }
 [data-night-sky] :is(.hero-top, .hero-metrics, .hero-status-row) {
-  --home-ink: #e1ecf7; --icon-outline: #d4dfe9; --sky-ok: #65e3a0; --sky-fuel: #ffca58; color: #edf3f8;
+  --home-ink: #e1ecf7; --icon-outline: #d4dfe9; --sky-ok: #65e3a0; --sky-warn: #ffd24d; --sky-low: #ff7b7b; --sky-fuel: #ffca58; color: #edf3f8;
 }
 .hero-top, .hero-metrics, .hero-actions { position: relative; z-index: 4; display: flex; justify-content: space-between; }
 .hero-top { align-items: flex-start; gap: 10px; }
@@ -75,6 +75,8 @@ html[data-theme="dark"] .home {
 .energy-val i { margin-left: 5px; font: 650 22px/1 -apple-system, system-ui, sans-serif; letter-spacing: -.4px; }
 .soc-line, .fuel-line { display: inline-flex; align-items: center; gap: 7px; font: 520 12px/16px var(--numeric); }
 .soc-line { color: var(--sky-ok); }
+.soc-line[data-level=mid] { color: var(--sky-warn); }
+.soc-line[data-level=low] { color: var(--sky-low); }
 .soc-line > span:last-child { font: 650 13.5px/1 var(--numeric); letter-spacing: -.2px; }
 .fuel-line { color: var(--sky-fuel); gap: 3px; }
 .home-battery {
@@ -86,7 +88,7 @@ html[data-theme=dark] .home-battery { background: rgba(190, 210, 230, .28); }
 .home-battery::after { display: none; }
 .home-battery i { display: block; height: 100%; position: relative; border-radius: 999px; overflow: hidden; background: currentColor; }
 .home-battery[data-charging] i::before {
-  content: ''; position: absolute; inset: 0; background: linear-gradient(105deg,transparent 15%,#9eefbc 50%,transparent 85%);
+  content: ''; position: absolute; inset: 0; background: linear-gradient(105deg,transparent 15%,rgba(255,255,255,.55) 50%,transparent 85%);
   animation: battery-flow 2.15s linear infinite;
 }
 .home-battery svg { display: none; }
