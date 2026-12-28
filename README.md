@@ -8,6 +8,8 @@
 
 [查看 LeapMore 0.2.2 更新说明](docs/releases/v0.2.2.md)
 
+> 本仓库另含 iOS 前端改版分支 `v18-map023`，改动清单、版本说明与上游署名见 [iOS 首页改版说明](docs/releases/ios-home-custom.md)（基于上游 0.2.2 / 0.2.3，非官方版本）。
+
 ## 魔搭免上传部署
 
 **已经有自己的空间？** 请看[魔搭空间更新教程](https://github.com/MiRaToo/ha-leapmotor-cn/blob/main/docs/STUDIO-UPDATE.md)。在原空间升级即可，无需重新复制或配对。
