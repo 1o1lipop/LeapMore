@@ -1,20 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { focusManager, useQueries, useQueryClient } from '@tanstack/react-query';
+import { focusManager, useQueryClient } from '@tanstack/react-query';
 import { ChildPageLink } from '../../ui/pageNavigation';
 import { SettingsPage } from './SettingsPage';
 import { deferred } from '../../ui/deferred';
 import { readSetting } from '../../data/localDatabase';
 import { useSetting } from '../../data/preferences';
-import { backupDownloads, checkUpdates, compareBuild, displayRelease, skipKey, gitcodeRepository, githubRepository, installedPackageUrl, officialWebsite, packageFormats,
+import { backupDownloads, checkUpdates, compareBuild, displayRelease, gitcodeRepository, githubRepository, installedPackageUrl, officialWebsite, packageFormats,
   releasePlatform, releaseRepositoryUrl, validReleaseRepository } from '../../data/releases';
 import type { ReleaseUpdate } from '../../data/releases';
-import { nativeSettings } from '../../platform/settings';
-import { checkLinkAccess } from '../../platform/linkAccess';
 import { useExternalLink } from './useExternalLink';
-import { asset, Sheet } from '../../ui/components';
+import { asset } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
 import { disclaimer } from '../account/pages';
 
@@ -127,98 +125,11 @@ function downloadLinks(release: ReleaseUpdate | null, installedBuild: number) {
 
 type Destination = ReturnType<typeof downloadLinks>[number];
 
-function sourceName(url: string) {
-  switch (new URL(url).hostname) {
-    case 'github.com': return 'GitHub';
-    case 'gitcode.com': return 'GitCode';
-    default: return '官网';
-  }
-}
-
-function PackageDownload({ files, busy, onDownload, onChange }: {
-  files: Destination[]; busy: boolean; onDownload: (url: string) => void; onChange: () => void;
-}) {
-  const [selected, setSelected] = useState('');
-  const file = files.find(link => link.url === selected) ?? files[0];
-  const multiple = files.length > 1;
-  const label = busy ? '下载中…' : multiple ? <>下载 {packageFormats[platform]}<small>{sourceName(file.url)}</small></> : file.label;
-  const style = 'btn secondary update-destination';
-  return <div className="package-download">
-    {Capacitor.isNativePlatform() || Capacitor.getPlatform() === 'openharmony'
-      ? <button type="button" className={style} disabled={busy} aria-busy={busy}
-          onClick={() => onDownload(file.url)}>{label}</button>
-      : <a className={style} href={file.url} download rel="noreferrer">{label}</a>}
-    {multiple && <label className="package-source">
-      <Icon name="chevrond" size={16} />
-      <select aria-label="选择下载源" value={file.url} disabled={busy}
-        onChange={event => { setSelected(event.target.value); onChange(); }}>
-        {files.map(link => <option key={link.url} value={link.url}>{sourceName(link.url)}</option>)}
-      </select>
-    </label>}
-  </div>;
-}
-
 function UpdateLink({ link, open }: {
   link: Destination; open: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return <a className="btn update-destination text-link" href={link.url}
     onClick={open} target="_blank" rel="noreferrer"><span>{link.label}</span><Icon name="external" size={15} /></a>;
-}
-
-function noteText(text: string) {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).map((part, index) => {
-    if (index % 2 === 0) return part;
-    if (part.startsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>;
-    return <em key={index}>{part.slice(1, -1)}</em>;
-  });
-}
-
-function ReleaseNotes({ body }: { body: string }) {
-  const id = useId();
-  const preview = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [overflow, setOverflow] = useState(false);
-  useLayoutEffect(() => {
-    const box = preview.current!;
-    if (expanded) return;
-    const measure = () => setOverflow(box.scrollHeight > box.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    observer.observe(box.firstElementChild!);
-    return () => observer.disconnect();
-  }, [expanded, body]);
-  const content: ReactNode[] = [];
-  const lines = body.split(/\r?\n/);
-  const bullet = /^\s*[-+*]\s+/;
-  const heading = /^(#{1,6})\s+/;
-  let items: ReactNode[] = [];
-  for (const [index, raw] of lines.entries()) {
-    const line = raw.trim();
-    if (bullet.test(line)) {
-      items.push(<li key={index}>{noteText(line.replace(bullet, ''))}</li>);
-      continue;
-    }
-    if (items.length) {
-      content.push(<ul key={'list-' + index}>{items}</ul>);
-      items = [];
-    }
-    if (!line) continue;
-    content.push(heading.test(line) ? <h4 key={index}>{noteText(line.replace(heading, ''))}</h4> :
-      <p key={index}>{noteText(line)}</p>);
-  }
-  if (items.length) content.push(<ul key="last-list">{items}</ul>);
-  return <section className="about-release-notes" aria-label="更新说明">
-    <div className="about-notes-header">
-      <h3>更新说明</h3>
-      {overflow && <button type="button" className="link" aria-expanded={expanded} aria-controls={id}
-        onClick={() => setExpanded(value => !value)}>{expanded ? '收起' : '展开全部'}<Icon name="chevron" size={14} /></button>}
-    </div>
-    <div ref={preview} id={id} className={expanded ? '' : 'about-notes-preview'} data-overflow={overflow}>
-      <div className="about-notes-body">{content}</div>
-    </div>
-  </section>;
 }
 
 export function AppUpdateNotice() {
@@ -250,90 +161,25 @@ function AvailableUpdate({ release, dismiss }: { release: ReleaseUpdate; dismiss
   </div>;
 }
 
-type ReleaseCheck = 'idle' | 'checking' | 'unavailable' | 'ready';
-
 export function AboutPage({ simulateUpdate }: { simulateUpdate: boolean }) {
-  const { installedBuild, manualCheck, availableRelease, dismiss } = useContext(UpdateContext)!;
+  const { installedBuild, availableRelease, dismiss } = useContext(UpdateContext)!;
   const onOpen = useRef(dismiss);
   useEffect(() => onOpen.current(), []);
-  const [result, setResult] = useState<ReleaseCheck>('idle');
-  const [details, setDetails] = useState(false);
   const { open, error } = useExternalLink();
-  const [checkedAt, setCheckedAt] = useState(0);
   const latest = simulateUpdate ? simulatedRelease : availableRelease;
-  const destinations = downloadLinks(latest, installedBuild);
-  const files = destinations.filter(link => link.file);
-  const [downloading, setDownloading] = useState(false);
-  const [downloadStatus, setDownloadStatus] = useState('');
-  async function download(url: string) {
-    if (downloading || simulateUpdate) return;
-    setDownloading(true);
-    setDownloadStatus('');
-    try {
-      const { saved } = await nativeSettings.downloadPackage({ url });
-      setDownloadStatus(saved ? '安装包已保存' : '已取消保存');
-    } catch {
-      setDownloadStatus(files.length > 1 ? '下载或保存失败，请重试或点右侧箭头切换下载源。' : '下载或保存失败，请重试或使用其他下载渠道。');
-    } finally { setDownloading(false); }
-  }
-  const website = { label: 'LeapMore 官网', url: officialWebsite, file: false };
-  const targets = [website, ...destinations];
-  const probes = useQueries({ queries: targets.map(({ url, file }) => ({
-    queryKey: ['release-link', checkedAt, url], queryFn: () => checkLinkAccess(url, file), enabled: checkedAt > 0,
-    staleTime: Infinity, gcTime: 60_000, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, networkMode: 'always' as const,
-  })) });
-  const access = checkedAt ? Object.fromEntries(targets.map(({ url }, index) =>
-    [url, probes[index].data ?? (probes[index].isError ? '无法连接' : '正在检测…')])) : {};
-  const checking = result === 'checking' || probes.some(probe => probe.isFetching);
-  async function check() {
-    if (checking || downloading) return;
-    setDownloadStatus('');
-    setCheckedAt(0);
-    setResult('checking');
-    try { await manualCheck(); setResult('ready'); }
-    catch { setResult('unavailable'); }
-    // Probe only the final URLs, after refreshing the release information.
-    setCheckedAt(Date.now());
-  }
-  const newer = latest && compareInstalled(latest, installedBuild) > 0 ? latest : null;
-  const status = result === 'checking' ? '正在查询发布版本…' :
-    result === 'unavailable' ? '暂时无法查询发布版本' :
-    newer ? '发现新版本 ' + displayRelease(newer) + (simulateUpdate ? ' · 模拟' : newer.prerelease ? ' · 预发布' : '') :
-    result === 'idle' ? '' : latest ? compareInstalled(latest, installedBuild) < 0
-      ? '当前版本高于公开版本' : '当前已是最新版本' : '暂无 ' + packageFormats[platform] + ' 安装包';
+  const targets = [
+    { label: 'LeapMore 官网', url: officialWebsite, file: false },
+    ...downloadLinks(latest, installedBuild).filter(link => !link.file),
+  ];
   return <SettingsPage title="关于 LeapMore" className="about-sheet">
     <div className="about-brand">
       <img alt="" src={asset('leaplink-icon-simple.png')} width="66" height="66" />
-      <div><strong>LeapMore</strong><div>当前版本 v{__LEAPMORE_VERSION__} · Build {installedBuild} · {{ android: 'Android', ios: 'iOS', openharmony: 'HarmonyOS' }[platform]}</div>
+      <div><div className="about-title"><strong>LeapMore</strong><span className="about-badge">非官方版本</span></div>
+        <div>当前版本 v{__LEAPMORE_VERSION__} · Build {installedBuild} · {{ android: 'Android', ios: 'iOS', openharmony: 'HarmonyOS' }[platform]}</div>
         {__LEAPMORE_COMMIT__ && <small>提交 {__LEAPMORE_COMMIT__}</small>}</div>
     </div>
-    <div className="about-update-actions">
-      <button className="btn ink-button" aria-busy={checking} onClick={() => void check()} disabled={checking || simulateUpdate || downloading}>
-        {checking ? '正在检查…' : '检查更新'}
-      </button>
-      {files.length && !simulateUpdate ? <PackageDownload key={files[0].url} files={files} busy={downloading}
-        onDownload={url => void download(url)} onChange={() => setDownloadStatus('')} /> :
-        <button type="button" className="btn secondary update-destination" disabled>
-          {simulateUpdate ? '下载 ' + simulatedRelease.tag : '下载安装包'}
-        </button>}
-    </div>
-    <div className="about-check-result">
-      <span role="status">{status}</span>
-      {(newer || checkedAt > 0) && <button type="button" className="link" onClick={() => setDetails(true)}>查看详情</button>}
-    </div>
-    {downloadStatus && <p className="package-status" role="status">{downloadStatus}</p>}
-    {details && <Sheet className="about-check-details" title="更新详情" showClose close={() => setDetails(false)}>
-      <p className="sub">{status}</p>
-      {newer?.githubNotes && <ReleaseNotes key={skipKey(newer)} body={newer.githubNotes} />}
-      {checkedAt > 0 && <section aria-label="下载渠道检测">
-        <h3>下载渠道检测</h3>
-        {targets.map(({ url, label }) => <div className="about-probe" key={url}>
-          <span>{label}</span><small role="status">{access[url]}</small>
-        </div>)}
-      </section>}
-    </Sheet>}
-    <section className="about-channels" aria-label="下载渠道"><h2>下载渠道</h2>
-      <div className="update-links">{targets.filter(link => !link.file).map(link =>
+    <section className="about-channels" aria-label="官方下载渠道"><h2>官方下载渠道</h2>
+      <div className="update-links">{targets.map(link =>
         <UpdateLink key={link.url} link={link} open={open} />)}</div>
     </section>
     {error && <p role="status">{error}</p>}
