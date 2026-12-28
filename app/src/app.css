@@ -906,7 +906,12 @@ html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: rgba(48, 52, 
 /* Keep the faded cabin image off the WebView's scrolling layer. Older
    Android GPUs otherwise repeat tiles from the title and seat controls. */
 :root[data-platform=android] .cabin-stage::before { transform: translateZ(0); }
-html[data-theme="dark"] .cabin-stage::before { opacity: .9; }
+/* Feather the dark cabin artwork into the climate backdrop instead of a hard frame. */
+html[data-theme="dark"] .cabin-stage::before {
+  opacity: .88;
+  --side-fade: linear-gradient(to right, transparent, black 20% 80%, transparent);
+  --end-fade: linear-gradient(to bottom, transparent, black 14%, black calc(var(--art-end) - 14%), transparent var(--art-end));
+}
 .cabin-switch, .cabin-level, .cabin-fridge {
   box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; padding: 0;
   color: var(--tile-ink); font: inherit; border: 0; cursor: pointer; touch-action: manipulation;
