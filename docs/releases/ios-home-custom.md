@@ -18,6 +18,7 @@
 | IPA 原生底包 | 官方 `v0.2.2` iOS 安装包（原生 `Info.plist`：`0.2.2` / `39`） |
 | 打包方式 | 不重编原生，只替换 `Payload/App.app/public` 前端资源 |
 | 产物命名 | `LeapMore-v0.2.3-ios-home-v26.ipa` / `.zip` |
+| 安装包下载 | [GitHub Releases · ios-home-v26](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v26)（`.ipa` 与 `.zip` 内容相同） |
 
 > 说明：应用内版本号标记为 0.2.3（用于与上游 0.2.3 的地图优化对应）；原生二进制与签名保持官方 0.2.2 底包不变，因此系统设置中看到的原生版本仍为 0.2.2。
 

@@ -17,6 +17,7 @@
 | 应用内版本 | `0.2.3` / Build `51` |
 | 安装包底包 | 官方 v0.2.2 iOS 安装包（原生 `0.2.2` / `39`），不重编原生，仅替换 `Payload/App.app/public` |
 | 安装包命名 | `LeapMore-v0.2.3-ios-home-v26.ipa` / `.zip` |
+| 安装包下载 | [GitHub Releases · ios-home-v26](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v26) |
 | 分支 | `v18-map023` |
 
 ### 改动清单
