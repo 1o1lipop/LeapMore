@@ -38,8 +38,9 @@ export function AppleMap({ view, dark, satellite, dragging = false, thumbnail = 
   const scaleX = zoomRatio / frame.factorX, scaleY = zoomRatio / frame.factorY;
   const left = frame.x * zoomRatio - view.x - frame.originX * scaleX;
   const top = frame.y * zoomRatio - view.y - frame.originY * scaleY;
-  return <img className="apple-map-image" draggable={false} alt="" src={frame.image} style={{
-    left: 100 * left / view.width + '%', top: 100 * top / view.height + '%',
-    width: 100 * frame.width * scaleX / view.width + '%', height: 100 * frame.height * scaleY / view.height + '%',
-  }} />;
+  const placement = {
+    left: 0, top: 0, width: frame.width, height: frame.height, transformOrigin: '0 0',
+    transform: `translate3d(${left}px, ${top}px, 0) scale(${scaleX}, ${scaleY})`,
+  };
+  return <img className="apple-map-image" draggable={false} alt="" src={frame.image} style={placement} />;
 }

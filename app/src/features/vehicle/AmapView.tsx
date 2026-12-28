@@ -59,11 +59,24 @@ function fitBounds(bounds: ReturnType<typeof routeBounds>, w: number, h: number,
 function MapTile({ tile, style }: { tile: ReturnType<typeof mapTiles>[number]; style: CSSProperties }) {
   return <img src={tile.src} alt="" draggable={false} referrerPolicy="no-referrer" style={style} onError={e => {
     const img = e.currentTarget;
-    if (img.dataset.fallback) return;
+    if (img.dataset.fallback) {
+      img.dataset.failed = '1';
+      img.style.visibility = 'hidden';
+      return;
+    }
     img.dataset.fallback = '1';
     img.src = tile.fallback;
   }} />;
 }
+
+// Only re-render tiles when a grid edge is crossed. Fractional panning and
+// zooming move their shared layer, keeping neighbouring edges contiguous.
+const TileGrid = memo(function TileGrid({ style, zoom, left, top, right, bottom }: {
+  style: MapStyle; zoom: number; left: number; top: number; right: number; bottom: number;
+}) {
+  return mapTiles(style, zoom, left, top, right - left - 1, bottom - top - 1).map(tile =>
+    <MapTile key={tile.src} tile={tile} style={{ left: tile.left, top: tile.top }} />);
+});
 
 function tileClass(style: MapStyle, apple: boolean, illustrated: boolean, soft: boolean) {
   if (illustrated) return 'amap-tiles';
@@ -145,7 +158,12 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   const [size, setSize] = useState({ w: 360, h: typeof height === 'number' ? height : 240, top: 0, bottom: 0 });
   const [view, setView] = useState<Camera>({ center: [lat, lon], zoom: route && !live ? 13 : defaultLocationZoom });
   const camera = useRef(view);
-  camera.current = view;
+  useLayoutEffect(() => { camera.current = view; }, [view]);
+  const moveFrame = useRef<number | undefined>(undefined);
+  const gestureRect = useRef<DOMRect | undefined>(undefined);
+  useLayoutEffect(() => () => {
+    if (moveFrame.current !== undefined) cancelAnimationFrame(moveFrame.current);
+  }, []);
   const [follow, setFollow] = useState(true);
   const { choice: mapChoice, setChoice: setMapChoice, style: mapStyle } = useMapStyle();
   const { key: apiKey, revision: keyRevision, useKeyForMap, appleMaps, ready: keyReady, palette } = useAmapKey();
@@ -175,6 +193,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
     // The map fills the screen. Its focus, gestures and attribution use the unobstructed area.
     const area = mapWindow?.current;
     const measure = () => {
+      gestureRect.current = undefined;
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
       const top = area?.offsetTop ?? 0;
@@ -222,14 +241,14 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   const tileZoom = tileZoomFor(z, pixelRatio);
   const tileScale = 2 ** (z - tileZoom);
   function publicMap() {
-    const tiles = illustrated || appleMaps ? [] : mapTiles(mapStyle, tileZoom, originX / tileScale, originY / tileScale, size.w / tileScale, size.h / tileScale);
-    const alignPixel = (position: number) => Math.round(position * pixelRatio) / pixelRatio;
-    return tiles.map(tile => {
-      const left = alignPixel(tile.left * tileScale), top = alignPixel(tile.top * tileScale);
-      return <MapTile key={tile.key + mapStyle} tile={tile} style={{ left, top,
-        width: alignPixel((tile.left + TILE) * tileScale) - left,
-        height: alignPixel((tile.top + TILE) * tileScale) - top }} />;
-    });
+    if (illustrated || appleMaps) return null;
+    const edge = TILE * tileScale;
+    const left = Math.floor(originX / edge) * TILE, top = Math.floor(originY / edge) * TILE;
+    const right = Math.ceil((originX + size.w) / edge) * TILE, bottom = Math.ceil((originY + size.h) / edge) * TILE;
+    return <div className="amap-grid" style={{ transformOrigin: '0 0',
+      transform: `translate3d(${left * tileScale - originX}px, ${top * tileScale - originY}px, 0) scale(${tileScale})` }}>
+      <TileGrid style={mapStyle} zoom={tileZoom} left={left} top={top} right={right} bottom={bottom} />
+    </div>;
   }
   const trajectory = useMemo(() => {
     const anchor = route?.[0] ? project(route[0].lat, route[0].lon, routeZoom) : { x: 0, y: 0 };
@@ -313,8 +332,9 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   }
 
   function routeSampleAt(clientX: number, clientY: number, radius = 22) {
-    const rect = box.current?.getBoundingClientRect();
-    if (!rect || !onRouteSelect) return undefined;
+    if (!onRouteSelect) return undefined;
+    const rect = gestureRect.current ??= box.current?.getBoundingClientRect();
+    if (!rect) return undefined;
     const x = (clientX - rect.left - tx) / scale, y = (clientY - rect.top - ty) / scale;
     let best = (radius / scale) ** 2, time: number | undefined;
     const check = (px: number, py: number, at: number) => {
@@ -334,8 +354,46 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
     return time;
   }
 
+  function movePointers() {
+    moveFrame.current = undefined;
+    const start = pinch.current;
+    if (start) {
+      const { x, y, length } = spanBetween([...pointers.current.values()]);
+      const rect = gestureRect.current ??= box.current?.getBoundingClientRect();
+      if (!rect) return;
+      const zoom = zoomLimit(start.zoom + Math.log2(length / start.length));
+      const scale = 2 ** (zoom - start.zoom);
+      updateCamera({ zoom, center: unproject(start.world.x * scale - x + rect.left + size.w / 2,
+        start.world.y * scale - y + rect.top + focusY, zoom) });
+      return;
+    }
+    const d = drag.current, point = pointers.current.values().next().value;
+    if (!d || !point) return;
+    if (d.picking) {
+      const sample = routeSampleAt(point.x, point.y, 28);
+      if (sample !== undefined) onRouteSelect?.(sample);
+      return;
+    }
+    const dx = point.x - d.start.x, dy = point.y - d.start.y;
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+    if (!d.moved) setFollow(false);
+    d.moved = true;
+    const zoom = d.camera.zoom;
+    const base = project(...d.camera.center, zoom);
+    updateCamera({ zoom, center: unproject(base.x - dx, base.y - dy, zoom) });
+  }
+
+  // Apply the final coordinates before handing off between pan and pinch.
+  function flushMove() {
+    if (moveFrame.current === undefined) return;
+    cancelAnimationFrame(moveFrame.current);
+    movePointers();
+  }
+
   function endPointer(id: number, point?: ScreenPoint) {
-    if (!pointers.current.delete(id)) return;
+    if (!pointers.current.has(id)) return;
+    flushMove();
+    pointers.current.delete(id);
     const d = drag.current;
     if (point && d && !d.fromPinch) {
       if (d.picking) {
@@ -346,6 +404,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
     pinch.current = null;
     const remaining = pointers.current.values().next().value;
     drag.current = remaining ? { start: remaining, camera: camera.current, picking: false, moved: false, fromPinch: true } : null;
+    if (!remaining) gestureRect.current = undefined;
     setDragging(!!remaining);
   }
 
@@ -446,6 +505,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
             }}
             onPointerDown={(e) => {
               if (e.button !== 0 || pointers.current.size >= 2 || e.pointerType !== 'touch' && pointers.current.size > 0) return;
+              flushMove();
               if (toolsOpen) setToolsOpen(false);
               const point = { x: e.clientX, y: e.clientY };
               pointers.current.set(e.pointerId, point);
@@ -453,7 +513,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
               const current = camera.current;
               if (pointers.current.size === 2) {
                 const { x, y, length } = spanBetween([...pointers.current.values()]);
-                const rect = e.currentTarget.getBoundingClientRect();
+                const rect = gestureRect.current ??= e.currentTarget.getBoundingClientRect();
                 const centerPixel = project(...current.center, current.zoom);
                 pinch.current = { zoom: current.zoom, length, world: {
                   x: centerPixel.x + x - rect.left - size.w / 2,
@@ -469,31 +529,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
             onPointerMove={(e) => {
               if (!pointers.current.has(e.pointerId)) return;
               pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-              const pinchStart = pinch.current;
-              if (pinchStart) {
-                const { x, y, length } = spanBetween([...pointers.current.values()]);
-                const rect = e.currentTarget.getBoundingClientRect();
-                const zoom = zoomLimit(pinchStart.zoom + Math.log2(length / pinchStart.length));
-                const scale = 2 ** (zoom - pinchStart.zoom);
-                updateCamera({ zoom, center: unproject(pinchStart.world.x * scale - x + rect.left + size.w / 2,
-                  pinchStart.world.y * scale - y + rect.top + focusY, zoom) });
-                return;
-              }
-              const d = drag.current;
-              if (!d) return;
-              if (d.picking) {
-                const sample = routeSampleAt(e.clientX, e.clientY, 28);
-                if (sample !== undefined) onRouteSelect?.(sample);
-                return;
-              }
-              const dx = e.clientX - d.start.x;
-              const dy = e.clientY - d.start.y;
-              if (Math.abs(dx) + Math.abs(dy) < 2) return;
-              d.moved = true;
-              const zoom = d.camera.zoom;
-              const base = project(...d.camera.center, zoom);
-              setFollow(false);
-              updateCamera({ zoom, center: unproject(base.x - dx, base.y - dy, zoom) });
+              moveFrame.current ??= requestAnimationFrame(movePointers);
             }}
             onPointerUp={e => endPointer(e.pointerId, { x: e.clientX, y: e.clientY })}
             onPointerCancel={e => endPointer(e.pointerId)}

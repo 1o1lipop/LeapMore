@@ -117,8 +117,9 @@ export function AmapWebMap({ apiKey, view, preview, dragging, fallback, dark = f
     const { lat, lon } = requestCenter(image);
     const center = project(Number(lat), Number(lon), image.zoom);
     const box = imagePlacement({ ...image, x: center.x - image.width / 2, y: center.y - image.height / 2 }, view);
-    return { left: box.left * 100 / view.width + '%', top: box.top * 100 / view.height + '%',
-      width: box.width * 100 / view.width + '%', height: box.height * 100 / view.height + '%' };
+    if (preview) return box;
+    return { left: 0, top: 0, width: image.width, height: image.height, transformOrigin: '0 0',
+      transform: `translate3d(${box.left}px, ${box.top}px, 0) scale(${box.width / image.width})` };
   }
 
   return <>
@@ -137,7 +138,8 @@ export function AmapWebMap({ apiKey, view, preview, dragging, fallback, dark = f
           if (image !== pending) return;
           const { naturalWidth, naturalHeight } = event.currentTarget;
           if (naturalWidth !== image.width * 2 || naturalHeight !== image.height * 2) { retryLater(); return; }
-          setLoaded(image);
+          // A response from before a drag must not replace a better frame.
+          if (covers(imagePlacement(image, view), view)) setLoaded(image);
           setPending(undefined);
         }} onError={() => { if (image === pending) retryLater(); }} />;
     })}

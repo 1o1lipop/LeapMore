@@ -215,7 +215,7 @@ try {
   })()`));
   assert.ok(await tab.run('(() => { const view = document.querySelector(".amap-view"); const tile = view.querySelector("img"); ' +
     'return Number(new URL(tile.src).searchParams.get("z")) === Math.floor(Number(view.dataset.mapZoom)) + 1 ' +
-    '&& parseFloat(tile.style.width) < 256 && !!view.querySelector(".amap-route"); })()'));
+    '&& tile.getBoundingClientRect().width > 0 && tile.getBoundingClientRect().width < 256 && !!view.querySelector(".amap-route"); })()'));
   assert.deepEqual(requests, []);
 
   await route('/location');
