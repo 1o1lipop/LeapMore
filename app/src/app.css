@@ -885,8 +885,8 @@ html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: rgba(48, 52, 
   html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: #33373c; }
 }
 .cabin-map {
-  --art: var(--cabin-art-two); --art-ratio: 4 / 5; --art-end: 100%;
-  --seat-offset: 25%; --wheel-center: 15.5%; --first-seat: 39%; --second-seat: 78%;
+  --art: var(--cabin-art-two); --art-ratio: 3 / 4; --art-end: 100%;
+  --seat-offset: 23.4%; --wheel-center: 14.7%; --wheel-x: 28%; --first-seat: 27.5%; --second-seat: 78%;
   width: min(100%, 328px); margin: 0 auto; position: relative; aspect-ratio: var(--art-ratio);
 }
 .cabin-map[data-layout=three] {
@@ -918,7 +918,7 @@ html[data-theme="dark"] .cabin-stage::before { opacity: .9; }
 .cabin-switch[data-place=left] { left: 0; }
 .cabin-switch[data-place=right] { right: 0; }
 .cabin-switch[data-place=right] svg { transform: scaleX(-1); }
-.cabin-switch[data-place=steering] { left: calc(50% - var(--seat-offset)); top: min(var(--wheel-center), calc(var(--first-seat) - 70px)); transform: translate(-50%, -50%); }
+.cabin-switch[data-place=steering] { left: var(--wheel-x, calc(50% - var(--seat-offset))); top: min(var(--wheel-center), calc(var(--first-seat) - 70px)); transform: translate(-50%, -50%); }
 .cabin-seat, .cabin-fridge { top: var(--first-seat); transform: translate(-50%, -50%); }
 .cabin-seat { position: absolute; display: grid; justify-items: center; }
 .cabin-seat[data-side=left] { left: calc(50% - var(--seat-offset)); }
@@ -1059,6 +1059,12 @@ html[data-theme="dark"] .cabin-stage::before { opacity: .9; }
   .climate-quick { margin-top: 8px; }
   .climate-quick button { gap: 2px; }
   .climate-quick i { width: 44px; height: 44px; }
+}
+@media (max-height: 650px) {
+  .climate-cabin .cabin-map:not([data-layout=three]) {
+    --seat-offset: 25%; --wheel-x: 30%; --wheel-center: 20%; --first-seat: 38%;
+  }
+  .climate-cabin .cabin-switch { width: 40px; height: 40px; }
 }
 .scene-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .scene-picker button { display: grid; justify-items: center; gap: 5px; padding: 3px 3px 6px; border: 1.5px solid transparent; border-radius: 13px; color: var(--text); background: var(--card-2); font-size: 13px; }
