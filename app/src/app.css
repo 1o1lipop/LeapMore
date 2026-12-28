@@ -874,19 +874,19 @@ html[data-theme="dark"] { color-scheme: dark; }
 }
 html[data-theme="dark"] .cabin-panel {
   --cabin-art-two: url('/cabin/two-row-dark.webp'); --cabin-art-three: url('/cabin/three-row-dark.webp');
-  --tile-face: #33373c; --tile-ink: #c3c7cd; --heat-ink: #ff9a8d; --vent-ink: #82ccff;
-  --tile-shadow: 0 4px 12px rgba(0, 0, 0, .32);
+  --tile-face: #2c2c2e; --tile-ink: #ffffff; --heat-ink: #ff9a8d; --vent-ink: #82ccff;
+  --tile-shadow: 0 4px 12px rgba(0, 0, 0, .5);
 }
 /* Let the upholstery show through the controls while keeping glyphs and readings crisp. */
 .climate-cabin .cabin-panel { --tile-face: rgba(253, 253, 252, .67); --tile-ink: #53595f; }
-html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: rgba(48, 52, 58, .64); --tile-ink: #e2e5e9; }
+html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: rgba(44, 44, 46, .82); --tile-ink: #ffffff; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .climate-cabin .cabin-panel { --tile-face: #fdfdfc; }
-  html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: #33373c; }
+  html[data-theme="dark"] .climate-cabin .cabin-panel { --tile-face: #2c2c2e; }
 }
 .cabin-map {
   --art: var(--cabin-art-two); --art-ratio: 3 / 4; --art-end: 100%;
-  --seat-offset: 23.4%; --wheel-center: 14.7%; --wheel-x: 28%; --first-seat: 27.5%; --second-seat: 78%;
+  --seat-offset: 23.4%; --wheel-center: 14%; --wheel-x: 26.1%; --first-seat: 27.5%; --second-seat: 78%;
   width: min(100%, 328px); margin: 0 auto; position: relative; aspect-ratio: var(--art-ratio);
 }
 .cabin-map[data-layout=three] {
@@ -918,7 +918,7 @@ html[data-theme="dark"] .cabin-stage::before { opacity: .9; }
 .cabin-switch[data-place=left] { left: 0; }
 .cabin-switch[data-place=right] { right: 0; }
 .cabin-switch[data-place=right] svg { transform: scaleX(-1); }
-.cabin-switch[data-place=steering] { left: var(--wheel-x, calc(50% - var(--seat-offset))); top: min(var(--wheel-center), calc(var(--first-seat) - 70px)); transform: translate(-50%, -50%); }
+.cabin-switch[data-place=steering] { left: var(--wheel-x, calc(50% - var(--seat-offset))); top: min(var(--wheel-center), calc(var(--first-seat) - 58px)); transform: translate(-50%, -50%); }
 .cabin-seat, .cabin-fridge { top: var(--first-seat); transform: translate(-50%, -50%); }
 .cabin-seat { position: absolute; display: grid; justify-items: center; }
 .cabin-seat[data-side=left] { left: calc(50% - var(--seat-offset)); }
@@ -928,6 +928,11 @@ html[data-theme="dark"] .cabin-stage::before { opacity: .9; }
 .cabin-seat-actions { display: grid; overflow: hidden; }
 .cabin-level { position: relative; display: grid; place-items: center; width: 54px; height: 44px; background: transparent; }
 .cabin-level + .cabin-level { border-top: 1px solid var(--line); }
+/* Two-row climate map: side-by-side seat controls centered on the upholstery, no seat captions. */
+.climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-label { display: none; }
+.climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-actions { grid-auto-flow: column; grid-auto-columns: 48px; }
+.climate-cabin .cabin-map:not([data-layout=three]) .cabin-level { width: 48px; }
+.climate-cabin .cabin-map:not([data-layout=three]) .cabin-level + .cabin-level { border-top: 0; border-left: 1px solid var(--line); }
 .cabin-level span { position: absolute; right: 4px; bottom: 3px; font-size: 9px; line-height: 1; }
 .cabin-level[data-active=true] span { font-size: 12px; font-weight: 650; }
 .cabin-level .seat-wave { opacity: .25; }
@@ -1065,6 +1070,8 @@ html[data-theme="dark"] .cabin-stage::before { opacity: .9; }
     --seat-offset: 25%; --wheel-x: 30%; --wheel-center: 20%; --first-seat: 38%;
   }
   .climate-cabin .cabin-switch { width: 40px; height: 40px; }
+  .climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-actions { grid-auto-columns: 42px; }
+  .climate-cabin .cabin-map:not([data-layout=three]) .cabin-level { width: 42px; min-width: 0; }
 }
 .scene-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .scene-picker button { display: grid; justify-items: center; gap: 5px; padding: 3px 3px 6px; border: 1.5px solid transparent; border-radius: 13px; color: var(--text); background: var(--card-2); font-size: 13px; }
