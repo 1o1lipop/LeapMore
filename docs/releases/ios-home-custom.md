@@ -29,14 +29,16 @@
 - 用户确认同步时，才将这一批本地迭代合并为一个正式新版本并递增整数序号（v32 之后下一次同步为 `v33`），推送代码、发布对应 Release 并更新文档；之后新的本地迭代从 `v33-1` 开始。
 - 应用内 `buildNumber` 可随每次本地改动递增以免缓存混淆，但与公开版本号的整数递增解耦。
 
-### 本地迭代记录（已随 v32 同步）
+### 本地迭代记录
 
-| 本地版本 | Build | 内容 | 依据 |
-|---|---|---|---|
-| `v31-1` | 57 | 从上游 `v0.2.4`（`d3b11c2`）仅移植充电管理修复：`.uc-reading,.uc-metrics` 改为 `grid-template-columns: 1fr 1fr`、`max-width: clamp(220px,66vw,264px)`，避免电量 100% 时百分号与纯电续航数值重叠；`tests/browser-ui-refresh.mjs` 增加 320/375/430/390px 宽度下间距 ≥12px 断言 | 上游 `app/src/features/vehicle/charge.css` |
+| 本地版本 | Build | 同步状态 | 内容 | 依据 |
+|---|---|---|---|---|
+| `v31-1` | 57 | 已随 v32 同步 | 从上游 `v0.2.4`（`d3b11c2`）仅移植充电管理修复：`.uc-reading,.uc-metrics` 改为 `grid-template-columns: 1fr 1fr`、`max-width: clamp(220px,66vw,264px)`，避免电量 100% 时百分号与纯电续航数值重叠；`tests/browser-ui-refresh.mjs` 增加 320/375/430/390px 宽度下间距 ≥12px 断言 | 上游 `app/src/features/vehicle/charge.css` |
+| `v32-1` | 59 | **未同步** | 消除首次打开 App 在黑色启动页后闪现约 2 帧白底的问题：`index.html` 增加同步内联脚本与样式，在外部 CSS/JS 加载前按 `localStorage['leapmore.theme']` 与系统深色偏好立即设置 `data-theme`、首屏底色（深色 `#13191f` / 浅色 `#ffffff`）及 `theme-color`，同时保留小组件窗口透明规则 | 用户录屏复现 |
 
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 该迭代已随 v32 正式同步（原本地产物 `LeapMore-v0.2.3-ios-home-v31-1.ipa` 由 v32 包取代）。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-1.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release）；`v31-1` 产物已由 v32 正式包取代。
+- 曾被测试后放弃的共享车哨兵放开改动（前 `v32-1` / `v32-2`）已回退，原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
 ## 提交记录与改动清单
 
@@ -164,11 +166,13 @@
 - 自动版本提醒已关闭；关于页的手动「检查更新」「下载安装包」按钮已按 v24 移除。
 - Android 与鸿蒙端的界面与功能未同步上述改动。
 - 上游 0.2.3 / 0.2.4 的其余功能（驻车照片能力判定、行程长图、小组件自定义、HTTP 加密配对 IPv6/域名/端口映射、详情地图加载遮罩等）不在本分支内；关于页显示的 `0.2.4` 仅代表已移植的充电修复，不含上游依赖原生改动的配对能力。
+- 首次打开 App 的约 2 帧白闪来自原生 WKWebView 默认白底与黑色启动屏的衔接；本地 `v32-1` 通过 `index.html` 内联首屏底色把页面解析后的底色统一为当前主题，可消除 / 缩短页面侧白底。若白底出现在 HTML 解析之前（由原生 `UIWindow` / WKWebView 背景色决定），仅替换 `Payload/App.app/public` 无法彻底消除，需原生层设置 WebView 背景色或调整启动屏。
 - **iOS 长时间后台挂起后的页面重载无法在前端彻底修复**：原生 `Info.plist` 虽含 `processing` / `bluetooth-central` / `location` 后台模式，App 进程可保留，但系统仍可能回收 WKWebView 的 WebContent 进程；回到前台时 WebKit 会重新加载页面，React 状态与查询缓存清空，于是 3D 车模 iframe 与首页数据都像冷启动一样重新加载。彻底解决需要原生层做状态恢复 / 后台保活，本改版只替换 `Payload/App.app/public`、不重编原生，因此不做该改动。前端持久化车况与车模缓存虽能缓解首屏空白，但会短暂显示旧车况，可能影响控车状态判断与行程 / 充电记录，风险高于收益，本版本未启用。
 
 ## 验证
 
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
+- v32-1 实测：`npm run build`、`npm test` 404 项通过；阻断所有外部 CSS/JS 后用无头浏览器验证深色系统首屏 `getComputedStyle(body).backgroundColor` 已为 `rgb(19, 25, 31)`、浅色为 `rgb(255, 255, 255)`、`widget-control` 窗口保持透明；`browser-home`、`browser-comfort` 通过；安装包 `leapmore-build.json` 为 `0.2.4` / Build 59。
 - v32 实测：`npm run build`（含 `tsc --noEmit`）通过；`npm test` 404 项通过；`tests/browser-ui-refresh.mjs` 中 100% 电量在 320/375/430/390px 下间距 ≥12px 断言通过（该测试随后在常用地址新增按钮断言处遇既有失败，与本次无关）；`tests/browser-home.mjs`、`tests/browser-comfort.mjs` 通过；安装包内 `leapmore-build.json` 为 `0.2.4` / Build 58。
 - v31 实测：`npm run build`（含 `tsc --noEmit`）通过；`npm test` 404 项通过；`tests/browser-home.mjs`、`tests/browser-comfort.mjs` 通过；`tests/browser-features.mjs` 深色文字描边断言恢复为 `rgb(237, 243, 248)` 并通过（关于页「无公开安装包时不拼接虚假下载地址」断言为 v24 移除更新按钮后的既有失败，与本次无关）；无头浏览器确认深色 `--night-floor: #13191f`、`--card: #202831`、`--text: #edf3f8`、`--tile-face: rgba(48, 52, 58, .64)`，温控页仍无「主驾 / 副驾」文字且座椅横向居中。
 - v30 实测：`npm run typecheck` 通过；`npm test` 404 项通过；`tests/browser-home.mjs`、`tests/browser-comfort.mjs` 通过；`tests/browser-features.mjs` 中深色文字颜色断言曾同步更新为白色；320–430px 宽度温控页 7 个座舱按钮无重叠、不越界；方向盘与座椅按钮中心与背景对齐。
