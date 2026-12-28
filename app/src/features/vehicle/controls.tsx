@@ -125,7 +125,11 @@ function useControlsModel() {
   const window = windows[windowPosition];
   const windowOpen = windowPosition !== 'closed' && windowPosition !== 'unknown';
   // Backend submissions verify parked state again. Keep the direct-mode freshness requirement.
-  const canToggleWindow = windowPosition !== 'unknown' && (model.backendClient || model.scenario !== 'stale') && !cmd.reason('window');
+  // A long background pause leaves the last report stale (or not yet read back) until the
+  // foreground refresh lands; keep the shortcut's appearance stable during that short gap.
+  const windowBlocked = cmd.reason('window');
+  const windowRefreshing = !windowBlocked && (windowPosition === 'unknown' || !model.backendClient && model.scenario === 'stale');
+  const canToggleWindow = !windowBlocked && !windowRefreshing;
   const canChooseWindowMode = canToggleWindow && supportsWindowModes(model.vehicle);
   const windowOptions = windowChoices.map(key => ({ key, ...windows[key], selected: key === windowPosition }));
   const lockTitle = locked === false ? '上锁车门' : '解锁车门';
@@ -294,7 +298,7 @@ function useControlsModel() {
   const chargeLabel = model.simulated ? demoPlugLabels[model.debug.charging] : chargeLabels[model.current.charging];
   return { ...cmd, availablePresets, demoControlsReady, settings, chargeLabel, sentry, sentryActive, keepSentry, toggleSentry, cancelKeepSentry: () => saveKeepSentry(false), applyPreparation, setDoorLock, setClimatePower, climate, targetTemp, heating, hasComfort, cabinWritable, cabinCommand, sheet, setSheet, locked, lockTitle, climateOn, climateTitle, trunk, trunkTitle,
     simulateParts: model.simulated ? patch : undefined,
-    window, windowOpen, canToggleWindow, shadeOpen, lock, toggleTrunk, setWindow, canChooseWindowMode, windowOptions, shade, toggleClimate, adjustTemperature, powerCommand, climateCommand, presetCommand, preset, seatLevel, charging, find };
+    window, windowOpen, canToggleWindow, windowRefreshing, shadeOpen, lock, toggleTrunk, setWindow, canChooseWindowMode, windowOptions, shade, toggleClimate, adjustTemperature, powerCommand, climateCommand, presetCommand, preset, seatLevel, charging, find };
 }
 const Controls = createContext<ReturnType<typeof useControlsModel> | null>(null);
 export const useVehicleControls = () => useContext(Controls)!;
@@ -503,14 +507,16 @@ export function ControlsProvider({ children }: { children: ReactNode }) {
   </Controls.Provider>;
 }
 
-function QuickButton({ icon, label, title, status, active, onClick, disabled, expanded, detail }: {
-  icon: IconName; label: string; title: string; status: string; active: boolean; onClick: (button: HTMLButtonElement) => void; disabled?: boolean; expanded?: boolean; detail?: string;
+function QuickButton({ icon, label, title, status, active, onClick, disabled, expanded, detail, refreshing }: {
+  icon: IconName; label: string; title: string; status: string; active: boolean; onClick: (button: HTMLButtonElement) => void;
+  disabled?: boolean; expanded?: boolean; detail?: string; refreshing?: boolean;
 }) {
   if (detail) return <button type="button" aria-label={title} aria-description={status} data-open={active || undefined}
+    data-window-refreshing={refreshing || undefined}
     disabled={disabled} aria-expanded={expanded} onClick={e => onClick(e.currentTarget)}>
     <Icon name={icon} size={23} /><span>{label}</span><small>{detail}</small>
   </button>;
-  return <div className="act" data-open={active || undefined}><button className="circ" aria-label={title} aria-description={status}
+  return <div className="act" data-open={active || undefined} data-window-refreshing={refreshing || undefined}><button className="circ" aria-label={title} aria-description={status}
     title={status} disabled={disabled} aria-expanded={expanded} onClick={e => onClick(e.currentTarget)}><Icon name={icon} size={23} /></button><span className="act-label">{label}</span></div>;
 }
 
@@ -541,7 +547,7 @@ export function VehicleShortcuts({ compact = false, visible = true }: { compact?
       {cabin.action(230) && <QuickButton icon={c.window.icon} label="车窗" title="车窗" status={c.window.status} active={c.windowOpen}
         detail={compact ? c.window.status === '全关' ? '已关闭' : c.window.status.replace('车窗', '') : undefined}
         expanded={c.canChooseWindowMode ? !!anchor : undefined} onClick={button => c.canChooseWindowMode ? setAnchor(button) : c.setWindow(c.windowOpen ? 'closed' : 'vent')}
-        disabled={!c.canToggleWindow} />}
+        refreshing={c.windowRefreshing} disabled={!c.canToggleWindow} />}
       {cabin.action(240) && <QuickButton icon={c.shadeOpen ? 'roofShadeOpen' : 'roofShade'} label="遮阳帘" title="遮阳帘"
         detail={compact ? state(c.shadeOpen) : undefined}
         status={c.shadeOpen === null ? '遮阳帘状态未知' : c.shadeOpen ? '遮阳帘未关' : '遮阳帘已关'} active={c.shadeOpen === true} onClick={c.shade} disabled={!!c.reason('shade')} />}

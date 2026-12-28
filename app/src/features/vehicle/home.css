@@ -196,6 +196,9 @@ html[data-accent]:not([data-accent=blue]) .hero-actions .act:not([data-open]) .c
 .hero-actions .act[data-open] .circ { background: var(--accent); color: var(--on-accent); }
 .hero-actions .act[data-open] .act-label { color: var(--accent); }
 .hero-actions .act .circ:not(:disabled):active { transform: scale(.95); }
+/* A stale report after a long background pause only blocks the window shortcut briefly.
+   Keep its appearance stable while the foreground refresh lands instead of dimming it. */
+.home .hero-actions .act[data-window-refreshing] .circ:disabled { opacity: 1; }
 .home-cards { --tile-gap: 12px; --tile-radius: 23px; position: relative; z-index: 6; flex: none; display: flex; flex-direction: column; padding: 0 var(--home-side); }
 .home-cards > :not(.grid2, .home-entries, .home-caption) { margin-bottom: 12px; }
 .home-cards .grid2 { gap: var(--tile-gap); }
