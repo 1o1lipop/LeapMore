@@ -323,7 +323,8 @@ html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
 .home-entries .home-mileage {
   grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px;
   min-height: 62px; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
-  background: var(--tab-glass); box-shadow: var(--tab-shadow);
+  position: relative; isolation: isolate;
+  background: var(--tab-glass); box-shadow: none;
   -webkit-backdrop-filter: var(--tab-filter); backdrop-filter: var(--tab-filter);
 }
 .mileage-cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
