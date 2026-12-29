@@ -28,7 +28,7 @@ const windows = {
   half: { label: '半开', status: '半开', command: '车窗半开', icon: 'sideWindowHalf' },
   full: { label: '全开', status: '全开', command: '车窗全开', icon: 'sideWindowFull' },
   open: { status: '未关，开度未知', icon: 'sideWindowOpen' },
-  unknown: { status: '车窗状态未知', icon: 'sideWindowOpen' },
+  unknown: { status: '车窗状态未知', icon: 'sideWindow' },
 } as const;
 const initial = {
   demoDoors: [false, false, false, false], demoWindows: undefined as number[] | undefined,
