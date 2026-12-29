@@ -128,8 +128,8 @@ export function useAndroidBack(rootTab: boolean) {
   }, []);
 }
 
-export function Sheet({ title, sub, children, close, back, showClose, className = '', decorated = true, dismissOnBackdrop = true, swipeToClose = true, state, anchor }: {
-  title: string; sub?: string; children: ReactNode; close?: () => void; back?: () => void; showClose?: boolean; className?: string;
+export function Sheet({ title, titleBadge, sub, children, close, back, showClose, className = '', decorated = true, dismissOnBackdrop = true, swipeToClose = true, state, anchor }: {
+  title: string; titleBadge?: string; sub?: string; children: ReactNode; close?: () => void; back?: () => void; showClose?: boolean; className?: string;
   decorated?: boolean; dismissOnBackdrop?: boolean; swipeToClose?: boolean; state?: string; anchor?: HTMLElement;
 }) {
   const id = useId();
@@ -183,9 +183,9 @@ export function Sheet({ title, sub, children, close, back, showClose, className 
       {showClose && close ? <header className="sheet-heading">
         {back && <button type="button" className="iconbtn sheet-back" aria-label="返回上一级" onClick={back}><Icon name="back" size={18} /></button>}
         <div>
-        <h2 id={id}>{title}</h2>{sub && <div className="sub">{sub}</div>}
+        <h2 id={id}>{title}{titleBadge && <span className="sheet-badge">{titleBadge}</span>}</h2>{sub && <div className="sub">{sub}</div>}
       </div><button type="button" className="iconbtn" aria-label="关闭" onClick={close}><Icon name="x" size={20} /></button></header> : <>
-        <h2 id={id} className={decorated ? '' : 'sr-only'}>{title}</h2>{sub && <div className="sub">{sub}</div>}
+        <h2 id={id} className={decorated ? '' : 'sr-only'}>{title}{titleBadge && <span className="sheet-badge">{titleBadge}</span>}</h2>{sub && <div className="sub">{sub}</div>}
       </>}{children}
     </section>
   </dialog>;

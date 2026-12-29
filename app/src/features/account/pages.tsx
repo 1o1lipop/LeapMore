@@ -212,7 +212,7 @@ export function Login() {
       <button className="link demo-login" disabled={!!busy} onClick={() => { model.chooseMode('demo'); navigate('/vehicles', { replace: true }); }}><Icon name="car" size={19} />使用演示账号</button>
       {canResume && !(model.mode === 'cloud' && model.expired) && <button className="link resume-login" disabled={!!busy} onClick={() => void resumeCloud()}>继续使用已登录账号</button>}
     </div>
-    {(pathname === '/welcome' || terms) && <Sheet className="welcome-sheet" title={terms ? '用户协议与隐私说明' : '欢迎使用 LeapMore'} close={terms ? () => setTerms(false) : undefined}>
+    {(pathname === '/welcome' || terms) && <Sheet className="welcome-sheet" title={terms ? '用户协议与隐私说明' : '欢迎使用 LeapMore'} titleBadge={terms ? undefined : '修改版'} close={terms ? () => setTerms(false) : undefined}>
       <div className="welcome-note"><Icon name="shield" size={21} /><p>{disclaimer}</p></div>
       <div className="welcome-note"><Icon name="user" size={21} /><p>建议使用零跑子账号，以免官方 App 上的主账号下线。请只绑定你有权使用的车辆。</p></div>
       <button className="btn accent" onClick={() => { if (terms) setTerms(false); else navigate('/login', { replace: true }); }}>{terms ? '完成' : '我知道了'}</button>
