@@ -463,7 +463,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
         aria-label={name || '充电位置'}
         title={name || undefined}
       >
-        <Icon name={marker === 'charge' ? 'bolt' : mapWindow ? 'carFill' : 'car'} size={mapWindow && marker === 'car' ? 18 : 15} />
+        <Icon name={marker === 'charge' ? 'bolt' : mapWindow ? 'carFill' : 'car'} size={15} />
         {marker === 'charge' && <span>{name}<time>{pinTime}</time></span>}
       </button>}
       {!preview && (
