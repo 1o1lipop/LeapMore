@@ -54,9 +54,10 @@
 | `v32-12` | 70 | **未同步** | 冷启动提速：全局 `<PublishWidget />` 的 3 倍密度大号组件地图快照改为延后生成。`Widgets.tsx` 新增 `useColdStartMapReady(defer)`：以模块加载时刻 `coldStartStamp` 为起点，经 `requestAnimationFrame` 等首帧绘制后再等待 `coldStartMapDelay=1800ms` 才放行地图查询；`useWidgetSummary` 增加 `deferColdStartMap` 参数，仅 `PublishWidget` 传 `true`，`WidgetPreview` 不延迟。冷启动先立即发布不含 `mapImage` 的完整车况摘要（原生组件显示「在 App 中查看」占位），约 1.8 秒后再生成 3x 地图并补发，避免 `MKMapSnapshotter`（2304×1536、`userInitiated`）和 30 张 zoom-18 瓦片与首页首屏争抢资源 | 用户反馈冷启动闪黑偶发偏长、首页加载变慢 |
 
 | `v32-13` | 71 | **未同步** | 欢迎弹窗标题「欢迎使用 LeapMore」右侧红框处增加「修改版」小徽章：`Sheet` 新增可选 `titleBadge`，仅 `/welcome` 欢迎弹窗传入（协议页不显示）；`.welcome-sheet h2` 改为 flex 对齐、`.sheet-badge` 用 `12px` 字号 + `rgba(var(--accent-rgb),.12)` 底色与强调色描边，浅深主题自动适配 | 用户截图标注 |
+| `v32-14` | 72 | **未同步** | 「修改版」徽章改为橙色系：浅色 `#b45309` 文字 + `--warning-surface`（`#fff0d4`）底色 + `rgba(255,166,0,.4)` 描边，深色 `#ffc266` 文字 + `--warning-surface`（`#493514`）底色 + `rgba(255,166,0,.45)` 描边；尺寸与位置不变 | 用户要求「弄成橙色的」 |
 
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-13-welcome-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 启动屏白底修正 + 重签与 v32-6～v32-11 首页、车辆位置页与大号组件的定位标、同心对齐、空调卡片按钮居中和地图清晰度优化，v32-12 冷启动地图快照延后与 v32-13 欢迎弹窗「修改版」徽章）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-14-orange-badge-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 启动屏白底修正 + 重签与 v32-6～v32-11 首页、车辆位置页与大号组件的定位标、同心对齐、空调卡片按钮居中和地图清晰度优化，v32-12 冷启动地图快照延后、v32-13 欢迎弹窗「修改版」徽章与 v32-14 橙色徽章）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
 - 风量滑块是否最终改变车端档位取决于车端在自动空调模式下是否接受指令 170 的 `windlevel`；上游原按车型硬件权限（ability 6 / 权限 12）隐藏该控件，放开仅影响显示与指令下发，不改变空调模式判定。
 - 曾被测试后放弃的共享车哨兵放开改动（早期本地迭代，已回退并归档移出 `/workspace`），原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
@@ -197,6 +198,7 @@
 
 ## 验证
 
+- v32-14-orange-badge 实测：`npm run build`（Build 72）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort`、`browser-widget-confirm` 通过；393×852 浅/深双主题截图核对「修改版」徽章为橙色系（浅色文字 `rgb(180,83,9)` / 底色 `rgb(255,240,212)` / 描边 `rgba(255,166,0,.4)`，深色文字 `rgb(255,194,102)` / 底色 `rgb(73,53,20)` / 描边 `rgba(255,166,0,.45)`），尺寸 `52.6×22px`、位置 `x=220.8px` 与 v32-13 一致；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-13-welcome 实测：`npm run build`（Build 71）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort`、`browser-widget-confirm` 通过；393×852 浅/深双主题欢迎弹窗实测「修改版」徽章 `52.6×22px`、距标题文字 `10px`、位置 `x=220.8px` 与标注红框吻合，浅色 `#286bb5` / 深色 `#8ac0fa` 强调色自适应；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-12-coldstart 实测：`npm run build`（Build 70）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort`、`browser-widget-confirm` 通过，`browser-features.mjs` 定位标与其余断言通过（关于页第 950 行既有失败除外）；393×852 浅/深双主题首页与车辆位置页截图核对，空调按钮左右距各 `36.3px`、地图按钮距右 `12px`、定位标热区 `44×44` / SVG `15×15` / 光学补偿 `translate(.5px,-1px)`，与 v32-11 一致；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-11-mapui 实测：`npm run build`（Build 69）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过，`browser-features.mjs` 定位标与其余断言通过（关于页第 950 行既有失败除外）；393×852 浅/深双主题实测图标模式「车内空调」卡片下方两圆按钮距卡片左右各 `36.3px`、地图卡片按钮仍距右 `12px`；「车辆位置」页车标白色像素重心与圆心偏差由 `(-0.5pt, +1.02pt)` 降至 `(-0.01pt, +0.05pt)`；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。

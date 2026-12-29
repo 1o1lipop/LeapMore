@@ -82,8 +82,12 @@
 .welcome-sheet h2 { display: flex; align-items: center; gap: 10px; }
 .welcome-sheet .sheet-badge {
   font-size: 12px; font-weight: 600; letter-spacing: .2px; line-height: 1;
-  padding: 5px 8px; border-radius: 7px; color: var(--accent);
-  background: rgba(var(--accent-rgb), .12); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .24);
+  padding: 5px 8px; border-radius: 7px; color: #b45309;
+  background: var(--warning-surface); box-shadow: inset 0 0 0 1px rgba(255, 166, 0, .4);
+}
+html[data-theme="dark"] .welcome-sheet .sheet-badge {
+  color: #ffc266; background: var(--warning-surface);
+  box-shadow: inset 0 0 0 1px rgba(255, 166, 0, .45);
 }
 .welcome-note { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; }
 .welcome-note svg { color: var(--accent); flex: none; margin-top: 2px; }
