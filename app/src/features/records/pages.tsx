@@ -789,7 +789,7 @@ function ChargeDetailContent({ charge, loading = false, standalone = false }: {
       <DetailMetrics items={[
         { icon: 'bolt', label: '平均采样功率', reading: value(average, 1), unit: 'kW' },
         { icon: 'gauge', label: '最大功率', reading: value(peak, 1), unit: 'kW' },
-        { icon: 'thermometer', label: '电池最低温', reading: value(temperature, 1), unit: '°C' },
+        { icon: 'thermometer', label: '电池温度', reading: value(temperature, 1), unit: '°C' },
         ...(charge.active ? [{ icon: 'bolt' as const, label: '充电功率', reading: value(powerSamples?.at(-1)?.value, 1), unit: 'kW' }] : []),
       ]} />
     </>}

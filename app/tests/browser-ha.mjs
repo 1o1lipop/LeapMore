@@ -289,14 +289,14 @@ try{
    await wait(300);
  };
  await route('/charges/ha-charge-ledger-charge'); await showChargeData(); await text(/平均采样功率/);
- await text(/电池最低温\s*12\.5\s*°C/);
+ await text(/电池温度\s*12\.5\s*°C/);
  await b.click('.record-face-switch');
  assert.deepEqual(await b.run("[...document.querySelectorAll('.sample-axis-primary')].map(el=>el.textContent)"),['0','4','8']);
  await b.click('.sample-switch [aria-label=电量]');
  assert.deepEqual(await b.run("[...document.querySelectorAll('.sample-axis-soc')].map(el=>el.textContent)"),['0','50','100']);
  await dragTimeline(.10, .50); await checkReadout({ 充电功率:'暂无', '电量':'55%' });
  await dragTimeline(.50, .75); await checkReadout({ 充电功率:'7.1 kW', '电量':'67%' });
- await dragTimeline(.75,.99); await checkReadout({ 电池最低温:'19 °C' });
+ await dragTimeline(.75,.99); await checkReadout({ 电池温度:'19 °C' });
  await showChargeData();
  const feeReading = () => b.run("document.querySelector('.charge-info > dl .tm:nth-child(3) dd b').textContent");
  const autoFee = await feeReading();
@@ -315,7 +315,7 @@ try{
  await fill('[aria-label=本次实付金额]', '0'); await click('保存'); await text(/实付电费\s*0\.00/);
  await b.click('[aria-label=修改本次电费]'); await click('恢复自动估算'); await text(/预估电费/);
  assert.equal(await feeReading(), autoFee);
- await route('/charging'); await text(/电池最低温\s*19\.0\s*°C/);
+ await route('/charging'); await text(/电池温度\s*19\.0\s*°C/);
  assert.ok(await b.run(`(() => {
    const soc = document.querySelector('.charging-status .uc-soc').getBoundingClientRect();
    const range = document.querySelector('.uc-range').getBoundingClientRect();

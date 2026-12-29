@@ -8,7 +8,7 @@ export interface Entity {
 export const fields = {
   soc: '电池电量 (%)', range: '纯电续航 (km)', odometer: '累计里程 (km)', deliveryDays: '交付天数',
   speed: '车速 (km/h)', motion: '行驶状态（行驶/驻车）', charge: '充电状态', plug: '充电枪连接',
-  power: '充电功率 (kW)', batteryMinTemp: '电池最低温 (°C)', charged: '累计充入电量 (kWh)', used: '累计行驶耗电 (kWh)',
+  power: '充电功率 (kW)', batteryMinTemp: '电池温度 (°C)', charged: '累计充入电量 (kWh)', used: '累计行驶耗电 (kWh)',
   chargeType: '充电类型（AC/DC）', tracker: '车辆定位（含经纬度属性）',
   latitude: '纬度（单独实体）', longitude: '经度（单独实体）',
   locked: '车门锁状态', trunk: '后备箱开关状态', windows: '车窗开关状态', sunshade: '遮阳帘开关状态',

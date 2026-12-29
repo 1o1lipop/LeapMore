@@ -37,6 +37,7 @@ export function HomeClimate({ active }: { active: boolean }) {
   const m = useModelContext();
   const c = useVehicleControls();
   const [preset, setPreset] = useState<HTMLButtonElement>();
+  const [fanSheet, setFanSheet] = useState<HTMLButtonElement>();
   const [draft, setDraft] = useState<number>();
   const hold = useRef<Hold>();
   const suppress = useRef(false);
@@ -49,6 +50,8 @@ export function HomeClimate({ active }: { active: boolean }) {
   const writable = m.cabin.action(170);
   const blocked = !!c.reason('climate');
   const { min, max } = m.vehicle?.hvac?.temperature ?? { min: 16, max: 32 };
+  const fanRange = m.vehicle?.hvac?.fan ?? { min: 1, max: 7 };
+  const fanLevels = Array.from({ length: Math.max(0, fanRange.max - fanRange.min + 1) }, (_, i) => fanRange.min + i);
   const canAdjust = active && writable && !blocked && c.climateOn && max > min;
   const target = draft ?? c.targetTemp;
   const adjusting = draft != null;
@@ -75,7 +78,7 @@ export function HomeClimate({ active }: { active: boolean }) {
     if (canAdjust && next !== start) c.adjustTemperature(next);
   }
   useEffect(() => {
-    if (!active || blocked || !writable) setPreset(undefined);
+    if (!active || blocked || !writable) { setPreset(undefined); setFanSheet(undefined); }
     if (!canAdjust) cancel();
     return () => window.clearTimeout(hold.current?.timer);
   }, [active, canAdjust, blocked, writable]);
@@ -145,10 +148,19 @@ export function HomeClimate({ active }: { active: boolean }) {
       {c.hasComfort && <button className="round-btn" onClick={() => c.setSheet('seat')} aria-label="座椅与加热"
         data-on={c.climate.seat > 0 || c.climate.vent > 0 || undefined} data-warm={c.climate.seat > 0 || undefined}>
         <span><Icon name="seatComfort" size={18} />座椅</span></button>}
+      {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked}
+        onClick={e => setFanSheet(e.currentTarget)} aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
+        data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}>
+        <span><Icon name="climateFan" size={18} /><i className="fan-level-badge">{c.climate.fan}档</i></span></button>}
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}
         onClick={() => { setPreset(undefined); c.preset(p); }}><Icon name={p[1]} size={21} />{p[0]}</button>)}
+    </Sheet>}
+    {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble" decorated={false} close={() => setFanSheet(undefined)}>
+      {fanLevels.map(n => <button key={n} className="preset-opt" disabled={blocked} aria-pressed={c.climate.fan === n}
+        onClick={() => { setFanSheet(undefined); c.ask(c.climateCommand({ fan: n }, '风量 ' + n + ' 档')); }}>
+        <Icon name="climateFan" size={19} />{n} 档</button>)}
     </Sheet>}
   </section>
     {writable && <div className="temp-popover">

@@ -53,7 +53,7 @@ export function ChargeDisplay({ action }: { action?: ReactNode }) {
         <dl className="uc-metrics">
           {live && <div><dt>充电功率</dt><dd>{reading(power, 'kW')}</dd></div>}
           {powertrain === 'reev' && <div><dt>燃油续航</dt><dd>{reading(fuelRange, 'km', 0)}</dd></div>}
-          <div className="uc-temperature"><dt>电池最低温</dt><dd>{reading(temp?.celsius, '°C')}</dd></div>
+          <div className="uc-temperature"><dt>电池温度</dt><dd>{reading(temp?.celsius, '°C')}</dd></div>
           {live && <>
             <div><dt>充电时长</dt><dd>{reading(elapsed, '分钟', 0)}</dd></div>
             <div><dt>本次充入</dt><dd>{reading(added, 'kWh', 2)}</dd></div>
