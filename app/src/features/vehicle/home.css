@@ -300,11 +300,14 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 .home-entries .entry-title { font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: -.2px; white-space: nowrap; }
 .home-entries .tire-entry { padding: 4px 3px; }
 .tire-quad {
-  display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr);
   grid-template-rows: repeat(2, auto); column-gap: 1px; row-gap: 3px;
   align-items: center; justify-items: center; width: 100%;
 }
 .tire-corner { display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+/* Keep the four readings aligned with the enlarged car's wheel centres. */
+.tire-corner.tl, .tire-corner.bl { transform: translateX(9.5px); }
+.tire-corner.tr, .tire-corner.br { transform: translateX(-9.5px); }
 .tire-corner b {
   font: 600 clamp(14px, 4.2vw, 16.5px)/1.05 var(--numeric); font-variant-numeric: tabular-nums; letter-spacing: -.45px;
 }
@@ -314,7 +317,7 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 }
 .tire-corner b:is([data-pressure-state=low], [data-pressure-state=high]) { color: #9c3222; }
 html[data-theme=dark] .tire-corner b:is([data-pressure-state=low], [data-pressure-state=high]) { color: #ffa29b; }
-.tire-car-icon { grid-column: 2; grid-row: 1 / 3; width: 28px; height: 58px; }
+.tire-car-icon { grid-column: 2; grid-row: 1 / 3; width: 68px; height: 66px; }
 .tire-car-body { fill: rgba(120, 140, 160, .08); stroke: rgba(90, 105, 120, .5); stroke-width: 1.5; }
 .tire-car-glass { fill: rgba(90, 110, 130, .28); }
 .tire-car-wheel { fill: rgba(80, 95, 110, .62); }
@@ -324,7 +327,7 @@ html[data-theme=dark] .tire-car-glass { fill: rgba(190, 210, 230, .24); }
 html[data-theme=dark] .tire-car-wheel { fill: rgba(195, 212, 228, .58); }
 html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
 .home-entries .home-mileage {
-  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px;
+  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   min-height: 62px; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
   background: var(--tile-surface); box-shadow: none;
 }
@@ -353,9 +356,11 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .home-entries { --tile-gap: 9px; }
   .home-entries .entry { height: 64px; gap: 2px; padding: 3px 4px; }
   .home-entries .entry-title { font-size: 13px; }
-  .tire-quad { grid-template-columns: minmax(0, 1fr) 25px minmax(0, 1fr); row-gap: 1px; }
+  .tire-quad { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); row-gap: 1px; }
+  .tire-corner.tl, .tire-corner.bl { transform: translateX(10.5px); }
+  .tire-corner.tr, .tire-corner.br { transform: translateX(-10.5px); }
   .tire-corner b { font-size: 13.5px; }
-  .tire-car-icon { width: 23px; height: 50px; }
+  .tire-car-icon { width: 56px; height: 56px; }
   .home-entries .home-mileage { min-height: 50px; padding: 5px 11px 6px; }
   .mileage-label { font-size: 10px; line-height: 13px; }
   .mileage-value b { font-size: 17px; }
@@ -371,11 +376,13 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .home-entries { --tile-gap: 9px; }
   .home-entries .entry { height: 62px; padding: 4px 2px; }
   .home-entries .entry-title { font-size: 12.5px; letter-spacing: -.3px; }
-  .tire-quad { grid-template-columns: minmax(0, 1fr) 23px minmax(0, 1fr); row-gap: 1px; }
+  .tire-quad { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); row-gap: 1px; }
+  .tire-corner.tl, .tire-corner.bl { transform: translateX(9px); }
+  .tire-corner.tr, .tire-corner.br { transform: translateX(-9px); }
   .tire-corner b { font-size: 13px; letter-spacing: -.6px; }
   .tire-corner small { font-size: 8.5px; margin-top: 1px; }
-  .tire-car-icon { width: 21px; height: 48px; }
-  .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; column-gap: 4px; }
+  .tire-car-icon { width: 52px; height: 54px; }
+  .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; }
   .mileage-cell + .mileage-cell { padding-inline: 3px; }
   .mileage-label { font-size: 9.5px; letter-spacing: -.3px; }
   .mileage-value { gap: 2px; }
