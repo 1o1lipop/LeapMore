@@ -1,12 +1,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '../../ui/Icon';
+import { Icon, fanBlades } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
 
 const degrees = (n: number | null) => value(n, 1).replace(/\.0$/, '');
+// Solid three-blade fan with the gear number in its hub: one clean symbol,
+// no progress arc or outline clutter, still distinct from the plain power fan.
+function FanLevelIcon({ level }: { level: number }) {
+  return <span className="fan-level-icon">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" dangerouslySetInnerHTML={{ __html: fanBlades }} />
+    <i className="fan-level-badge">{level}</i>
+  </span>;
+}
 // Paint the fade as part of each stroke. An outer CSS mask leaves stale tiles in some Android WebViews.
 const air = <svg aria-hidden="true" className="air" viewBox="0 0 245 94" fill="none" stroke="url(#home-airflow)" strokeWidth=".68">
   <defs><linearGradient id="home-airflow" gradientUnits="userSpaceOnUse" x1="115" x2="181">
@@ -18,38 +26,6 @@ const air = <svg aria-hidden="true" className="air" viewBox="0 0 245 94" fill="n
       d={`M-5 ${43+a*34} C49 ${98-a*26},68 ${-7+a*84},125 ${35+a*18} S180 ${75-a*37},250 ${3+a*36}`} />;
   })}
 </svg>;
-
-// Three complete blades arranged around the central gear number: each blade
-// stays outside the number so nothing is clipped by a hub mask, and the outer
-// arc marks the dial as adjustable (distinct from the plain power fan).
-const fanRingBlade = 'M10.5 5.8C10.2 4 10.7 2.2 11.7 2C13.8 1.6 16.6 3.1 18.1 4.9C18.8 5.8 18.2 6.7 17 6.6C15.1 6.4 13.3 6.2 11.9 6.3C11.1 6.4 10.6 6.3 10.5 5.8Z';
-function FanDial({ value, min, max }: { value: number; min: number; max: number }) {
-  const r = 11.3;
-  const start = 145;
-  const sweep = 250;
-  const point = (deg: number) => {
-    const a = deg * Math.PI / 180;
-    return [12 + r * Math.cos(a), 12 + r * Math.sin(a)] as const;
-  };
-  const [x1, y1] = point(start);
-  const [x2, y2] = point(start + sweep);
-  const ratio = max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0;
-  const [fx, fy] = point(start + sweep * ratio);
-  const track = `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 1 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-  const fill = ratio > .005
-    ? `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 ${sweep * ratio > 180 ? 1 : 0} 1 ${fx.toFixed(2)} ${fy.toFixed(2)}`
-    : '';
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeLinecap="round" strokeLinejoin="round">
-    <path d={track} strokeWidth="1.1" opacity=".22" />
-    {fill && <path d={fill} strokeWidth="1.85" />}
-    <g strokeWidth="1.8">
-      <path d={fanRingBlade} />
-      <path d={fanRingBlade} transform="rotate(120 12 12)" />
-      <path d={fanRingBlade} transform="rotate(240 12 12)" />
-    </g>
-  </svg>;
-}
 
 type Hold = { id: number; x: number; y: number; start: number; next: number; travel: number; timer: number };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -207,7 +183,7 @@ export function HomeClimate({ active }: { active: boolean }) {
       {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked}
         onClick={e => setFanSheet(e.currentTarget)} aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
         data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}>
-        <span><span className="fan-level-icon"><FanDial value={c.climate.fan} min={fanRange.min} max={fanRange.max} /><i className="fan-level-badge">{c.climate.fan}</i></span></span></button>}
+        <span><FanLevelIcon level={c.climate.fan} /></span></button>}
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}

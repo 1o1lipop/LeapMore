@@ -261,11 +261,12 @@ html[data-theme=dark] .temp-grip { background: #f4f8fc; border-color: #8ca5bb; }
 .tile-actions button { min-width: 44px; width: auto; flex: 1; height: 44px; border: 0; padding: 0; pointer-events: auto;
   font: inherit; font-weight: 500; font-size: 13px; background: none; color: var(--tile-ink); border-radius: 24px; display: grid; align-items: center; justify-items: stretch; }
 .tile-actions button > span { display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: inherit; height: 38px;
+  --fan-hub: var(--float);
   background: var(--float); border: 1px solid var(--float-rim); box-shadow: 0 2px 7px #243c5813,0 1px 2px #243c580a; }
 .climate .fan-face, .climate .preset-actions button > span { box-shadow: 0 1px 3px #1926330e; }
-.tile-actions button[data-on] span { background: #e2efff; color: #145ea6; }
+.tile-actions button[data-on] span { --fan-hub: #e2efff; background: #e2efff; color: #145ea6; }
 .tile-actions button[data-warm] span { background: #ffefe6; color: #a34b28; }
-html[data-theme=dark] .tile-actions button[data-on] span { color: #b8dbff; background: #294860; border-color: #5480a6; }
+html[data-theme=dark] .tile-actions button[data-on] span { --fan-hub: #294860; color: #b8dbff; background: #294860; border-color: #5480a6; }
 html[data-theme=dark] .tile-actions button[data-warm] span { color: #ffc3a2; background: #4a322b; border-color: #825a49; }
 .home .map-card { background: var(--card-2); }
 .home-map-link { padding: 16px 17px; }
@@ -584,8 +585,11 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .preset-actions button > span { flex-direction: column; gap: 1px; font-size: 11px; }
 .fan-level-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
 .fan-level-icon svg { width: 24px; height: 24px; }
+/* Solid fan hub carries the gear number; the blades stay complete around it. */
 .preset-actions .fan-level-badge {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 12.5px; height: 12.5px; border-radius: 50%; background: var(--fan-hub);
+  display: grid; place-items: center;
   color: inherit; font: 700 9.5px/1 var(--numeric); font-style: normal; letter-spacing: -.3px;
 }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 6px; justify-content: center; }
@@ -597,7 +601,7 @@ html[data-theme="dark"] .handset-player { background: #233343; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions button { min-width: 40px; width: 40px; height: 40px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 18px; height: 18px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 22px; height: 22px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { font-size: 9px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { width: 10px; height: 10px; font-size: 9px; }
 }
 
 /* Fan level picker: horizontal progress bar with tappable level ticks. */
