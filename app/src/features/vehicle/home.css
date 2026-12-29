@@ -335,9 +335,10 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
 .mileage-value { display: flex; align-items: baseline; gap: 3px; height: 24px;
   font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: -.5px; }
+.mileage-value b { font-size: clamp(16px, 4.4vw, 19px); line-height: 1.12; font-weight: 600; letter-spacing: -.5px; }
 .mileage-value i { font-style: normal; font-size: 11px; line-height: 1; font-weight: 500; color: var(--text2); }
-.mileage-idle b { font-size: clamp(17px, 4.8vw, 21px); letter-spacing: -.5px; }
+/* CJK glyphs visually outsize digits at the same px; optically match the numeric readings. */
+.mileage-idle b { font-size: .83em; font-weight: 500; letter-spacing: -.2px; }
 /* The wave centre is measured from the bottom of the entire tile. */
 .home-entries .uc-pool { z-index: -1; inset: 0; opacity: .19; }
 .home-entries .uc-wave { top: -5px; height: 10px; }
@@ -361,8 +362,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .home-entries .home-mileage { min-height: 50px; padding: 5px 11px 6px; }
   .mileage-cell { grid-template-rows: 13px 24px; }
   .mileage-label { height: 13px; font-size: 10px; line-height: 13px; }
-  .mileage-value b { font-size: 17px; }
-  .mileage-idle b { font-size: 17px; }
+  .mileage-value b { font-size: 16px; }
 }
 @media (max-width: 380px) {
   .home-entries .entry { height: clamp(72px, 10vh, 82px); }
@@ -383,9 +383,9 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .mileage-cell + .mileage-cell { padding-left: 5px; }
   .mileage-label { font-size: 9.5px; letter-spacing: -.3px; }
   .mileage-value { gap: 2px; height: 20px; }
-  .mileage-value b { font-size: 15px; letter-spacing: -.6px; }
+  .mileage-value b { font-size: 14px; letter-spacing: -.6px; }
   .mileage-value i { font-size: 9.5px; }
-  .mileage-idle b { font-size: 15px; letter-spacing: -.6px; }
+  .mileage-idle b { letter-spacing: -.3px; }
 }
 .home-caption { font-size: 11px; line-height: 17px; padding: 0 0 4px; }
 .hero[data-basic-state] { height: auto; padding-bottom: 18px; }
@@ -585,22 +585,26 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
 /* Three actions fit the climate tile in both labelled and icon-only appearances. */
 .preset-actions button > span { flex-direction: column; gap: 1px; font-size: 11px; }
-.fan-level-icon { position: relative; display: grid; place-items: center; width: 22px; height: 22px; }
-.fan-level-icon svg { width: 22px; height: 22px; }
+.fan-level-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px;
+  background: inherit; border-radius: 50%; }
+.fan-level-icon svg { width: 24px; height: 24px; }
+/* Hub of the three-blade fan: inherits the button surface in both themes and active state. */
 .preset-actions .fan-level-badge {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -56%);
-  color: inherit; font: 700 10.5px/1 var(--numeric); font-style: normal; letter-spacing: -.3px;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 10.5px; height: 10.5px; border-radius: 50%; background: inherit;
+  display: grid; place-items: center;
+  color: inherit; font: 700 9.5px/1 var(--numeric); font-style: normal; letter-spacing: -.3px;
 }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 6px; justify-content: center; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 20px; height: 20px; }
-.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 22px; height: 22px; }
+.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 24px; height: 24px; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions button > span { gap: 1px; }
 @media (max-width: 359px) {
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 4px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions button { min-width: 40px; width: 40px; height: 40px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 18px; height: 18px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 20px; height: 20px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { font-size: 9.5px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 22px; height: 22px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { width: 10px; height: 10px; font-size: 9px; }
 }
 
 /* Fan level picker: horizontal progress bar with tappable level ticks. */

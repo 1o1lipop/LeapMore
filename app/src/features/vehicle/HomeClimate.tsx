@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '../../ui/Icon';
+import { Icon, fanBladesPath } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { useModelContext } from '../context';
@@ -19,13 +19,11 @@ const air = <svg aria-hidden="true" className="air" viewBox="0 0 245 94" fill="n
   })}
 </svg>;
 
-type Hold = { id: number; x: number; y: number; start: number; next: number; travel: number; timer: number };
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// Circular fan-speed dial: the arc grows with the current level so the button
-// reads as an adjustable setting at a glance, with the level number at centre.
+// Three-blade fan inside a level arc: the fan reads as airflow at a glance,
+// the arc marks it as adjustable (distinct from the plain power fan), and the
+// central hub carries the current gear number.
 function FanDial({ value, min, max }: { value: number; min: number; max: number }) {
-  const r = 9.2;
+  const r = 11.3;
   const start = 145;
   const sweep = 250;
   const point = (deg: number) => {
@@ -40,12 +38,16 @@ function FanDial({ value, min, max }: { value: number; min: number; max: number 
   const fill = ratio > .005
     ? `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 ${sweep * ratio > 180 ? 1 : 0} 1 ${fx.toFixed(2)} ${fy.toFixed(2)}`
     : '';
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round">
-    <path d={track} strokeWidth="1.7" opacity=".28" />
-    {fill && <path d={fill} strokeWidth="2.05" />}
-    <path d="M7.7 18.5h8.6M9.2 20.4h5.6M10.7 22.1h2.6" strokeWidth="1.45" opacity=".72" />
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeLinecap="round" strokeLinejoin="round">
+    <path d={track} strokeWidth="1.1" opacity=".22" />
+    {fill && <path d={fill} strokeWidth="1.85" />}
+    <path d={fanBladesPath} strokeWidth="2" transform="translate(12 12) scale(.78) translate(-12 -12)" />
   </svg>;
 }
+
+type Hold = { id: number; x: number; y: number; start: number; next: number; travel: number; timer: number };
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function sweepLight(button: HTMLElement) {
   const glass = button.querySelector('.fan-reflection');
