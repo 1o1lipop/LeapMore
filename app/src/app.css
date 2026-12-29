@@ -15,8 +15,9 @@ input, textarea, [contenteditable]:not([contenteditable="false" i]), .about-lice
   user-select: text;
 }
 #root { display: flex; justify-content: center; }
-a { text-decoration: none; color: inherit; -webkit-touch-callout: none; }
-a * { -webkit-touch-callout: none; }
+a { text-decoration: none; color: inherit; -webkit-touch-callout: none; -webkit-user-drag: none; }
+a * { -webkit-touch-callout: none; -webkit-user-drag: none; }
+img, svg { -webkit-user-drag: none; }
 button, a, [role="button"] { touch-action: manipulation; }
 button, select, input { font-family: inherit; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -23,6 +23,18 @@ import './features/account/account.css';
 import './features/vehicle/widgets.css';
 import './ui/iosMotion.css';
 
+// iOS WKWebView starts a native link/image drag on long-press, which shows a
+// black drag preview containing the raw capacitor://localhost#/... URL instead
+// of letting the gesture scroll or trigger the in-app swipe-back. All in-app
+// dragging uses pointer events, so native HTML5 dragging can be disabled.
+document.addEventListener('touchstart', event => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const draggable = target.closest('a[href], img, svg');
+  if (draggable && draggable.getAttribute('draggable') !== 'false') draggable.setAttribute('draggable', 'false');
+}, { capture: true, passive: true });
+document.addEventListener('dragstart', event => { event.preventDefault(); }, true);
+
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnReconnect: 'always', retry: 1 } } });
 const widgetControl = androidWidgetControl();
 if (widgetControl) document.documentElement.classList.add('widget-control-window');
