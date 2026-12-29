@@ -14,10 +14,9 @@
   --tile-ink: #24384a;
   --disc-shadow: 0 1px 3px #1f374c12, 0 3px 10px #223a520f;
   --trim: clamp(0px, (var(--stage-height) + var(--sw) * .5 + 277px + var(--nav-bottom) - var(--app-height)) * .55, 18px);
-  display: flex; flex-direction: column;
-  /* Anchor the whole lower block right above the navigation capsule, so spare
-     vertical room on taller phones pushes the tiles down instead of leaving a gap. */
-  height: calc(var(--app-height) - var(--nav-bottom) - var(--nav-bar-height) - 4px);
+  display: flex; flex-direction: column; flex: 1;
+  /* Fill the space above the navigation capsule on taller phones and let the
+     lower cards absorb leftover height instead of leaving a dead band. */
   min-height: calc(var(--app-height) - var(--nav-bottom) - var(--nav-bar-height) - 4px);
 }
 html[data-theme="dark"] .home {
@@ -202,7 +201,7 @@ html[data-accent]:not([data-accent=blue]) .hero-actions .act:not([data-open]) .c
 /* A stale report after a long background pause only blocks the window shortcut briefly.
    Keep its appearance stable while the foreground refresh lands instead of dimming it. */
 .home .hero-actions .act[data-window-refreshing] .circ:disabled { opacity: 1; }
-.home-cards { --tile-gap: 12px; --tile-radius: 23px; position: relative; z-index: 6; flex: none; display: flex; flex-direction: column; padding: 0 var(--home-side); }
+.home-cards { --tile-gap: 12px; --tile-radius: 23px; position: relative; z-index: 6; flex: 1 0 auto; display: flex; flex-direction: column; padding: 0 var(--home-side); }
 .home-cards > :not(.grid2, .home-entries, .home-caption) { margin-bottom: 12px; }
 .home-cards .grid2 { gap: var(--tile-gap); }
 /* Keep map and climate content in their own layer when Android resizes the 3D view. */
@@ -224,16 +223,18 @@ html[data-platform=android] .home-cards .grid2 { transform: translateZ(0); }
 .fan-btn { position: absolute; top: var(--fan-top); right: var(--fan-right); width: var(--tap-size); height: var(--tap-size);
   border-radius: 50%; border: 0; padding: 0; background: none; color: var(--tile-ink); }
 .fan-face { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit;
-  background: white;
+  background: var(--float); border: 1px solid var(--float-rim);
   overflow: hidden; pointer-events: none; }
 .fan-reflection { position: absolute; inset: -12%; opacity: 0;
   background: radial-gradient(ellipse at 28% 17%, #fff 0% 15%, #fff0 51%),
     linear-gradient(128deg,#6db7e849 11%,#ffffff10 37%,#fff 48%,#ffffff0a 59%,#589dd65c 84%,#74d1e221); }
-.fan-btn.on { color: #1769ae; touch-action: none; }
+.fan-btn.on { color: #145ea6; touch-action: none; }
+.fan-btn.on .fan-face { background: #e2efff; border-color: #b6d6f7; }
 .fan-btn.on svg { animation: spin 2.8s linear infinite; }
-html[data-theme=dark] .fan-btn { color: #32546f; }
-html[data-theme=dark] .fan-face { background: #f2f4f6; }
-html[data-theme=dark] .fan-btn.on { color: #0963a4; }
+html[data-theme=dark] .fan-btn { color: #b8c9d8; }
+html[data-theme=dark] .fan-face { background: var(--float); border-color: var(--float-rim); }
+html[data-theme=dark] .fan-btn.on { color: #b8dbff; }
+html[data-theme=dark] .fan-btn.on .fan-face { background: #294860; border-color: #5480a6; }
 .climate-link :is(.temp-main,.tile-title,.temp-target) { transform-origin: left center; }
 .temp-reading { display: inline-block; font-variant-numeric: tabular-nums; }
 .climate[data-adjusting] .temp-main { transform: translateY(2px) scale(.68); }
@@ -261,12 +262,11 @@ html[data-theme=dark] .temp-grip { background: #f4f8fc; border-color: #8ca5bb; }
 .tile-actions button { min-width: 44px; width: auto; flex: 1; height: 44px; border: 0; padding: 0; pointer-events: auto;
   font: inherit; font-weight: 500; font-size: 13px; background: none; color: var(--tile-ink); border-radius: 24px; display: grid; align-items: center; justify-items: stretch; }
 .tile-actions button > span { display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: inherit; height: 38px;
-  --fan-hub: var(--float);
   background: var(--float); border: 1px solid var(--float-rim); box-shadow: 0 2px 7px #243c5813,0 1px 2px #243c580a; }
 .climate .fan-face, .climate .preset-actions button > span { box-shadow: 0 1px 3px #1926330e; }
-.tile-actions button[data-on] span { --fan-hub: #e2efff; background: #e2efff; color: #145ea6; }
+.tile-actions button[data-on] span { background: #e2efff; color: #145ea6; }
 .tile-actions button[data-warm] span { background: #ffefe6; color: #a34b28; }
-html[data-theme=dark] .tile-actions button[data-on] span { --fan-hub: #294860; color: #b8dbff; background: #294860; border-color: #5480a6; }
+html[data-theme=dark] .tile-actions button[data-on] span { color: #b8dbff; background: #294860; border-color: #5480a6; }
 html[data-theme=dark] .tile-actions button[data-warm] span { color: #ffc3a2; background: #4a322b; border-color: #825a49; }
 .home .map-card { background: var(--card-2); }
 .home-map-link { padding: 16px 17px; }
@@ -289,7 +289,7 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 .grant-card .map-pill { border: none; background: var(--card-2); padding: 9px 14px; border-radius: 20px; font: inherit; color: var(--text); }
 /* Three compact tool tiles (charging, tire pressure, vehicle control) with a
    full-width overview strip underneath. */
-.home-entries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tile-gap); margin: var(--tile-gap) 0 0; }
+.home-entries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr; flex: 1; gap: var(--tile-gap); margin: var(--tile-gap) 0 0; }
 .home-entries .entry {
   min-width: 0; width: 100%; height: clamp(74px, 10.3vh, 86px);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
@@ -326,7 +326,7 @@ html[data-theme=dark] .tire-car-wheel { fill: rgba(195, 212, 228, .58); }
 html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
 .home-entries .home-mileage {
   grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px;
-  min-height: 62px; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
+  min-height: 62px; height: auto; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
   background: var(--tile-surface); box-shadow: none;
 }
 .mileage-cell { min-width: 0; display: grid; grid-template-rows: 14px 24px; align-content: center; row-gap: 2px; }
@@ -583,25 +583,23 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
 /* Three actions fit the climate tile in both labelled and icon-only appearances. */
 .preset-actions button > span { flex-direction: column; gap: 1px; font-size: 11px; }
-.fan-level-icon { position: relative; display: grid; place-items: center; width: 26px; height: 26px; }
-.fan-level-icon svg { width: 26px; height: 26px; }
-/* Solid fan hub carries the gear number; the blades stay full and complete around it. */
+.fan-level-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
+.fan-level-icon svg { width: 24px; height: 24px; }
+/* Outlined fan blades form a clear ring around the gear number, with no hub mask. */
 .preset-actions .fan-level-badge {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 11px; height: 11px; border-radius: 50%; background: var(--fan-hub);
-  display: grid; place-items: center;
   color: inherit; font: 700 9.5px/1 var(--numeric); font-style: normal; letter-spacing: -.3px;
 }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 6px; justify-content: center; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 20px; height: 20px; }
-.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 26px; height: 26px; }
+.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 24px; height: 24px; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions button > span { gap: 1px; }
 @media (max-width: 359px) {
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 4px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions button { min-width: 40px; width: 40px; height: 40px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 18px; height: 18px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 24px; height: 24px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { width: 9.5px; height: 9.5px; font-size: 9px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 22px; height: 22px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { font-size: 9px; }
 }
 
 /* Fan level picker: horizontal progress bar with tappable level ticks. */

@@ -1,18 +1,23 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon, fanBlades } from '../../ui/Icon';
+import { Icon } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
 
 const degrees = (n: number | null) => value(n, 1).replace(/\.0$/, '');
-// Solid three-blade fan with the gear number in its hub: one clean symbol,
-// no progress arc or outline clutter, still distinct from the plain power fan.
+// Outlined three-blade fan matching the power switch's line style; the blades
+// sit in a ring around the hub so the gear number never clips them.
+const fanRingBlade = 'M10.5 5.8C10.2 4 10.7 2.2 11.7 2C13.8 1.6 16.6 3.1 18.1 4.9C18.8 5.8 18.2 6.7 17 6.6C15.1 6.4 13.3 6.2 11.9 6.3C11.1 6.4 10.6 6.3 10.5 5.8Z';
 function FanLevelIcon({ level }: { level: number }) {
   return <span className="fan-level-icon">
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"
-      dangerouslySetInnerHTML={{ __html: fanBlades }} />
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+      strokeLinecap="round" strokeLinejoin="round">
+      <path d={fanRingBlade} />
+      <path d={fanRingBlade} transform="rotate(120 12 12)" />
+      <path d={fanRingBlade} transform="rotate(240 12 12)" />
+    </svg>
     <i className="fan-level-badge">{level}</i>
   </span>;
 }
