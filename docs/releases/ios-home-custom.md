@@ -44,9 +44,8 @@
 | `v32-4` | 62 | **未同步** | 浅色模式下首次打开 App 的闪黑缓解：`index.html` 初始 `color-scheme` 由 `light dark` 改为 `light`，内联脚本同步设置 `meta[name=color-scheme]` 为当前主题对应的 `light` / `dark`，内联样式加入 `color-scheme:only light`（深色 `dark`），避免 iOS 系统深色 + App 浅色时 WKWebView 在外部 CSS 加载前按系统深色绘制默认黑底 | 用户录屏复现 |
 | `v32-5` | 63 | **未同步** | 经逐帧核对录屏确认浅色启动黑帧来自原生 `LaunchScreen.storyboardc` 中铺满屏幕的 `Splash` 启动图（黑底绿色 L+ 标志），与前端主题无关；按用户授权对 `Payload/App.app/Info.plist` 做最小改动：移除 `UILaunchStoryboardName`，改用 iOS 14+ `UILaunchScreen = {}` 系统默认启动背景（浅色为白、深色为黑），并移除已无引用的 `Base.lproj/LaunchScreen.storyboardc/` 三个 nib 文件。随后用 `ldid -w -S<原 entitlements>` 对主 bundle 做浅层 ad-hoc 重签（`flags=0x2`，与原包一致），重建 `_CodeSignature/CodeResources` 并核对 CodeDirectory 的 Info.plist / CodeResources / entitlements 槽位哈希全部匹配。不重编原生代码，Mach-O 代码段与子 bundle（Frameworks / LeapWidget）逐字节未变 | 用户录屏复现 + 逐帧验证 + 用户授权重签 |
 
-| `v32-6` | 66 | **未同步** | 冷启动同色静态启动图：按用户真机浅色首页截图与浅/深首页实测顶部色值，生成 2732×2732 半透明蓝色竖向渐变 `TintBg.png`；恢复 `UILaunchStoryboardName = LaunchScreen` 的启动屏 nib，仅把 nib 中图片名 `Splash`（黑底 L+ 启动图）等长替换为 `TintBg`，放在 bundle 根目录，不改 `Assets.car`、不新增 Appearance 变体。nib 底层 `systemBackgroundColor` 在浅色系统为白、深色系统为黑，叠加半透明渐变后自动合成出接近首页顶部的淡蓝灰 / 深蓝灰，消除纯白 / 纯黑启动闪帧；仅启动屏资源与 `Info.plist` 变化，前端代码与 v32-5 完全一致，浅层 ad-hoc 重签交付 | 用户需求 + 深浅首页逐行取色模拟 |
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-6-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 停用黑底 Splash + 重签与 v32-6 深浅同色启动图）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代，v32-6 取代 v32-5-signed 为当前安装建议。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-5-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定与 v32-5 启动屏白底修正 + 重签）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
 - 风量滑块是否最终改变车端档位取决于车端在自动空调模式下是否接受指令 170 的 `windlevel`；上游原按车型硬件权限（ability 6 / 权限 12）隐藏该控件，放开仅影响显示与指令下发，不改变空调模式判定。
 - 曾被测试后放弃的共享车哨兵放开改动（早期本地迭代，已回退并归档移出 `/workspace`），原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
@@ -180,23 +179,14 @@
 - 浅色模式下首次打开约 0.1–0.3s 的黑底过渡来自原生 `Base.lproj/LaunchScreen.storyboardc` 上铺满屏幕的 `Splash` 启动图（黑底绿色 L+ 标志），并非 `systemBackgroundColor` 随系统深色变化；即使系统已是浅色，该图片仍为黑底，前端 `index.html` 在 WKWebView 加载后才执行，无法覆盖。本地 `v32-4` 将首屏 `color-scheme` 锁为当前主题，保证 WKWebView 首帧底色正确；`v32-5` 经用户授权把 `Info.plist` 的 `UILaunchStoryboardName` 替换为 `UILaunchScreen = {}`，使启动屏使用系统默认背景色（浅色白 / 深色黑），不再显示黑底 Splash 图。由于启动屏只能跟随系统外观、无法读取 App 内 `localStorage` 主题，若「系统浅色 + App 内手动深色」仍会有短暂浅色启动屏；`v32-5-signed` 已完成 ad-hoc 重签并清空旧启动屏 nib，只需在设备上删除旧 App 后重装，以免 iOS 沿用缓存的旧启动屏快照。
 - **iOS 长时间后台挂起后的页面重载无法在前端彻底修复**：原生 `Info.plist` 虽含 `processing` / `bluetooth-central` / `location` 后台模式，App 进程可保留，但系统仍可能回收 WKWebView 的 WebContent 进程；回到前台时 WebKit 会重新加载页面，React 状态与查询缓存清空，于是 3D 车模 iframe 与首页数据都像冷启动一样重新加载。彻底解决需要原生层做状态恢复 / 后台保活，本改版只替换 `Payload/App.app/public`、不重编原生，因此不做该改动。前端持久化车况与车模缓存虽能缓解首屏空白，但会短暂显示旧车况，可能影响控车状态判断与行程 / 充电记录，风险高于收益，本版本未启用。
 
-### 15. v32-6 启动图真正生效的修复（Build 67）
+### 17. 启动图实验结论：回退 v32-5（Build 63）
 
-- 真机录屏逐帧取色发现：上一版把 `TintBg.png` 放在 App bundle 根目录、由 `LaunchScreen.storyboardc` 的 view nib 以 `UIResourceName` 引用时，启动屏仍是整屏均匀纯白（浅色）或纯黑（深色），渐变一帧都未出现，与 `v32-5-signed` 的亮色序列 `[217,214,217] → … → [254,251,254]` 逐值一致。苹果 [TN3118](https://developer.apple.com/cn/documentation/technotes/tn3118-debugging-your-apps-launch-screen) 明确要求 LaunchScreen storyboard 的静态图片必须来自目标 Asset Catalog，bundle 根目录 PNG 会被忽略。
-- 修复方式：把同一份半透明蓝灰竖向渐变按 `BGRA` 预乘 alpha 缩至 1366×1366、gzip（MLEC `version=0`、`compression_type=2`）原地替换 `Assets.car` 中 `Splash` 的 3 个 rendition（@1x/@2x/@3x），同步修正 CSI 头尺寸、TLV 尺寸/行跨度与 `rendition_length`；view nib 中 `TintBg` 等长改回 `Splash`，移除 bundle 根目录 `TintBg.png`。`Assets.car` 文件大小与 BOM 索引、偏移全部不变，签发 `flags=0x2` 的浅层 ad-hoc 签名。
-- 底层 `systemBackgroundColor` 在浅色合成顶部 `[212,222,239]` / 底部 `[237,243,249]`，深色合成顶部 `[13,23,40]` / 底部 `[19,25,31]`，与首页对应底色接近；仍只能跟随系统外观，无法读取 App 内 `localStorage` 主题。
-
-### 16. v32-6 启动图行跨度对齐修复（Build 68）
-
-- Build 67 真机实测：两次冷启动的启动窗仍为整屏均匀纯白 `[255,254,255]`，无淡蓝灰渐变，说明替换后的 `Splash` 未被 iOS 解码。核对 CSI 头发现原始 `Splash` 的 `bytesPerRow=10944`（2732×4=10928 向上 16 字节对齐），而 Build 67 改为未对齐的 `1366×4=5464`，不符合 CoreUI 的对齐要求。
-- 修复：每行尾补 8 字节 padding，使 `bytesPerRow=5472`（16 字节对齐），gzip 压缩后原地写回 3 个 Splash rendition，同步更新 CSI `rendition_length` 与 TLV 的宽高/行跨度；其余字节、BOM 结构与偏移均不变。浅层 ad-hoc 重签 `flags=0x2`。
+- Build 67（`Assets.car` Zip 渐变）与 Build 68（`bytesPerRow=5472` 16 字节对齐）真机录屏均为整屏均匀纯白 `[255,254,255]`，无淡蓝灰渐变，说明 iOS CoreUI 拒绝加载由 `Deepmap2`（MLEC version=3、compression=11）改写为 `Zip` 的 `Splash` 图像并回退 `systemBackgroundColor`。
+- 结论：不改系统编译资源，正式交付回退 `v32-5-signed`（Build 63），保留 v32-1～v32-5 全部前端改动与跟随系统主题的启动屏行为；Build 66/67/68 启动图实验包归档，不作为交付版本。
 
 ## 验证
 
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
-- v32-6-launchfix2 实测：开源 car 解析器导出最终 IPA 的 `Assets.car`，99 项资源全部成功、0 失败，3 张 Splash 还原后浅色合成顶部 `[212,222,239]` / 底部 `[237,243,249]`，深色顶部 `[13,23,40]` / 底部 `[19,25,31]`；浅层 ad-hoc 重签（CodeDirectory `flags=0x2`、`hashSize=32`、`hashType=2`，CodeResources 104/102 项全部匹配，Mach-O 代码段逐字节不变）；产物 8,137,372 字节，SHA-256 `676d1b540fd2e72264538e59ec98dd2b8d59bed4065ca73c22240b7a2c29bba7`，需真机卸载旧 App 并重启后重装验证浅/深启动衔接。
-- v32-6-launchfix 实测：以开源 car 解析器导出最终 IPA 的 `Assets.car`，99 项资源全部成功、0 失败，3 张 Splash 还原出的 RGBA 顶部 `[59,105,182,56]` / 底部 `[131,172,214,37]` 与原渐变一致；nib 仅引用 `Splash` ×1、无 `TintBg`。浅层 ad-hoc 重签（CodeDirectory `flags=0x2`、`hashSize=32`、`hashType=2`，slot -1/-3 哈希匹配，CodeResources 104/102 项全部匹配，Mach-O 代码段逐字节不变）；产物 8,136,029 字节，SHA-256 `8b2901e57adaa55013aa02ab88ad9a0f8d4f74cf890b5911d2d40e333383c095`，需真机删除旧 App 重装后验证浅/深启动衔接。
-- v32-6 实测：以 393×852 浅色/深色首页逐行取色（并与用户真机 1024×2216 浅色截图核对一致），按 `a = 1 - mean(L-D)/255`、`C = D/a` 生成 `TintBg.png`；模拟在白底（浅色系统）合成误差 ≤14 色阶、黑底（深色系统）≤3 色阶，远低于原纯白/纯黑的 40–48 色阶跳变。安装包基于 `v32-5-signed`，恢复 3 个 `LaunchScreen.storyboardc` 文件、view nib 中 `Splash` → `TintBg` 等长替换、新增 `TintBg.png`、Info.plist 恢复 `UILaunchStoryboardName = LaunchScreen` 并移除 `UILaunchScreen`，浅层 ad-hoc 重签（`flags=0x2`，CodeDirectory 槽位与 CodeResources 105/103 项全部匹配，Mach-O 代码段逐字节不变）；8,161,226 字节，SHA-256 `7d2e8b10386dabc5bad710960eed52d3fee4dae31e8d7ddb335a6a83bc951fe4`，需真机删除旧 App 重装后验证启动屏衔接。
 - v32-5-signed 实测：在 v32-5 基础上移除 3 个旧启动屏 nib、浅层 ad-hoc 重签主 bundle（`App` 与 `_CodeSignature/CodeResources` 变化，`App` 仅 load commands 与签名区变化、代码段 `8192..__LINKEDIT` 逐字节不变，entitlements 保持 `group.com.leapmore.app`），CodeDirectory `flags=0x2(adhoc)` 与 v32 / v32-4 一致，slot -1（Info.plist）、slot -3（CodeResources）、slot -5（entitlements）哈希及 CodeResources 的 101 项 `files` / 99 项 `files2` 全部匹配；`CFBundleIdentifier=com.leapmore.app`、显示名 `LeapMore`、可执行文件 `App`、原生版本 `0.2.2 / 39` 均与旧包一致，故 iOS 视为同一 App，删除旧 App 后重装不会残留双图标或旧启动屏快照。产物 8,159,702 字节，SHA-256 `64ec139867304a669de089d1a60ece6cee017f89b0a41c1a905730e3131192de`；仍需真机删除旧 App 重装后确认浅色启动白底。
 - v32-4 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；阻断全部外部 CSS/JS 后实测「系统深色 + App 浅色」首屏为 `color-scheme: light only`、`body: rgb(255, 255, 255)`、`meta[name=color-scheme]: light`，「系统深色 + App 深色」为 `dark` / `rgb(19, 25, 31)` / `dark`，「系统浅色 + 跟随系统」为 `light only` / `rgb(255, 255, 255)`，`widget-control` 保持透明；安装包 `leapmore-build.json` 为 `0.2.4` / Build 62。
 - v32-3 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；`browser-features.mjs` 温控多车型/尺寸/主题断言（含两行滑块、风量调节、布局对齐）及控车、预设、地图、主题等其余断言通过（关于页两处既有断言除外）；393×852 深色 C10 实测风量滑块紧接目标温度下方，车况上报 2 档，点「提高风量」变为 3 档并出现「发送空调设置」；安装包 `leapmore-build.json` 为 `0.2.4` / Build 61。
