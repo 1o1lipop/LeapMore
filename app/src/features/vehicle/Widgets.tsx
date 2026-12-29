@@ -74,12 +74,33 @@ const widgetVehicle = (model: ReturnType<typeof useModelContext>) => model.live 
 const widgetDirectScope = (model: ReturnType<typeof useModelContext>) =>
   model.live && !model.expired && (model.mode !== 'backend' || model.grants.control) ? model.operationScope : '';
 
+// The widget bridge is mounted globally, so on cold start it used to request a
+// full 3x map raster (MapKit / 30 AMap zoom-18 tiles) at the exact moment the
+// home screen was booting. Publish the vehicle summary immediately, and let the
+// map raster start only after the first paint plus a short quiet window.
+const coldStartStamp = typeof performance !== 'undefined' ? performance.now() : 0;
+const coldStartMapDelay = 1800;
+
+function useColdStartMapReady(defer: boolean) {
+  const [ready, setReady] = useState(() => !defer || !coldStartStamp || performance.now() - coldStartStamp >= coldStartMapDelay);
+  useEffect(() => {
+    if (!defer || ready) return;
+    let timer: number | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setReady(true), Math.max(0, coldStartMapDelay - (performance.now() - coldStartStamp)));
+    });
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [defer, ready]);
+  return ready;
+}
+
 function useSurfacePin(surface: ControlSurface, scope: string) {
   return useQuery({ queryKey: surfacePinQueryKey(surface, scope), queryFn: () => hasSurfacePin(surface, scope), enabled: !!scope });
 }
 
-function useWidgetSummary(data: ReturnType<typeof useWidgetData>, direct: boolean, previewMap = false) {
+function useWidgetSummary(data: ReturnType<typeof useWidgetData>, direct: boolean, previewMap = false, deferColdStartMap = false) {
   const { current, range, state, model, commands, controls, rangeLabel, power, details } = data;
+  const coldStartMapReady = useColdStartMapReady(deferColdStartMap);
   const location = current.location;
   const point = model.booted && model.vehicle && !model.expired && !model.simulated && model.canSee('location')
     && location && location.coordinate !== 'unknown' && ['android', 'ios'].includes(Capacitor.getPlatform())
@@ -90,7 +111,8 @@ function useWidgetSummary(data: ReturnType<typeof useWidgetData>, direct: boolea
   });
   const { appleMaps, ready: mapReady } = useAmapKey(!!point && (!!installed || previewMap));
   const lat = Number(point?.lat.toFixed(4)), lon = Number(point?.lon.toFixed(4));
-  const canMap = !!point && (!!installed || previewMap) && mapReady && Number.isFinite(lat) && Number.isFinite(lon);
+  const canMap = !!point && (!!installed || previewMap) && mapReady && Number.isFinite(lat) && Number.isFinite(lon)
+    && (!deferColdStartMap || coldStartMapReady);
   const { data: mapImage } = useQuery({
     queryKey: ['widget-map', widgetMapRevision, widgetVehicle(model), lat, lon, appleMaps, model.colorScheme],
     queryFn: () => widgetMapSnapshot(lat, lon, appleMaps, model.colorScheme === 'dark'),
@@ -132,7 +154,7 @@ export function PublishWidget() {
   const { current, model, commands } = data;
   const pin = useSurfacePin('widget', widgetDirectScope(model));
   const direct = !!model.vehicle?.vin && !!widgetDirectScope(model) && pin.data === true;
-  const summary = useWidgetSummary(data, direct);
+  const summary = useWidgetSummary(data, direct, false, true);
   const serialized = JSON.stringify(summary);
   // Keep the VIN out of the shared display cache. The iOS bridge stores only a digest.
   const cacheScope = Capacitor.getPlatform() === 'ios' && model.live && summary && model.operationScope

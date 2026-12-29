@@ -51,8 +51,10 @@
 | `v32-10` | 68 | **未同步** | 修正「车辆位置」页车标在 iOS WebKit 中与圆标不同心：可见圆标与 SVG 同用 `position:absolute; inset:0; margin:auto` 在 `44×44` 按钮内居中（取消 `translate(-50%,-50%)` 与按钮网格内容盒的差异），并对按钮设 `line-height:0; font-size:0`、对 SVG 设 `display:block`；尺寸与 v32-9 一致 | 用户反馈图标不在圆圈正中间 |
 | `v32-11` | 69 | **未同步** | ① `carFill` 车形上窄下重，白色像素重心较 viewBox 中心低约 1pt、偏左约 0.5pt（几何中心已重合但视觉偏心），给「车辆位置」页车标 SVG 加 `transform: translate(.5px, -1px)` 光学补偿，实测重心偏差降至 0.05pt；同步放宽 `browser-features.mjs` 图标中心容差至 `<2px`；② 图标模式 `.vehicle-surfaces[data-icons] .tile-actions` 改回 `justify-content:center`，仅地图卡片 `.map-card > .tile-actions` 保持 `flex-end`，使「车内空调」卡片下方「预设 / 座椅」两个圆按钮左右等距居中（各 36.3px），地图「鸣笛寻车」仍靠右下 | 用户截图反馈 + 截图像素核对 |
 
+| `v32-12` | 70 | **未同步** | 冷启动提速：全局 `<PublishWidget />` 的 3 倍密度大号组件地图快照改为延后生成。`Widgets.tsx` 新增 `useColdStartMapReady(defer)`：以模块加载时刻 `coldStartStamp` 为起点，经 `requestAnimationFrame` 等首帧绘制后再等待 `coldStartMapDelay=1800ms` 才放行地图查询；`useWidgetSummary` 增加 `deferColdStartMap` 参数，仅 `PublishWidget` 传 `true`，`WidgetPreview` 不延迟。冷启动先立即发布不含 `mapImage` 的完整车况摘要（原生组件显示「在 App 中查看」占位），约 1.8 秒后再生成 3x 地图并补发，避免 `MKMapSnapshotter`（2304×1536、`userInitiated`）和 30 张 zoom-18 瓦片与首页首屏争抢资源 | 用户反馈冷启动闪黑偶发偏长、首页加载变慢 |
+
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-11-mapui-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 启动屏白底修正 + 重签与 v32-6～v32-11 首页、车辆位置页与大号组件的定位标、同心对齐、空调卡片按钮居中和地图清晰度优化）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-12-coldstart-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 启动屏白底修正 + 重签与 v32-6～v32-11 首页、车辆位置页与大号组件的定位标、同心对齐、空调卡片按钮居中和地图清晰度优化，以及 v32-12 冷启动地图快照延后）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
 - 风量滑块是否最终改变车端档位取决于车端在自动空调模式下是否接受指令 170 的 `windlevel`；上游原按车型硬件权限（ability 6 / 权限 12）隐藏该控件，放开仅影响显示与指令下发，不改变空调模式判定。
 - 曾被测试后放弃的共享车哨兵放开改动（早期本地迭代，已回退并归档移出 `/workspace`），原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
@@ -193,6 +195,7 @@
 
 ## 验证
 
+- v32-12-coldstart 实测：`npm run build`（Build 70）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort`、`browser-widget-confirm` 通过，`browser-features.mjs` 定位标与其余断言通过（关于页第 950 行既有失败除外）；393×852 浅/深双主题首页与车辆位置页截图核对，空调按钮左右距各 `36.3px`、地图按钮距右 `12px`、定位标热区 `44×44` / SVG `15×15` / 光学补偿 `translate(.5px,-1px)`，与 v32-11 一致；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-11-mapui 实测：`npm run build`（Build 69）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过，`browser-features.mjs` 定位标与其余断言通过（关于页第 950 行既有失败除外）；393×852 浅/深双主题实测图标模式「车内空调」卡片下方两圆按钮距卡片左右各 `36.3px`、地图卡片按钮仍距右 `12px`；「车辆位置」页车标白色像素重心与圆心偏差由 `(-0.5pt, +1.02pt)` 降至 `(-0.01pt, +0.05pt)`；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-10-mapui 实测：`npm run build`（Build 68）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过，`browser-features.mjs` 车辆位置页定位标断言通过（第 949 行关于页既有失败除外）；393×852 浅/深双主题实测 `.location-page .amap-car` 点击热区 `44×44`、圆标与 SVG 均为 `position:absolute; inset:0; margin:auto` 同心居中、可见圆标 `28×28`、SVG `15×15`，中心偏差 0px；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-9-mapui 实测：`npm run build`（Build 67）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过，`browser-features.mjs` 车辆位置页定位标断言通过（第 949 行关于页既有失败除外）；393×852 浅/深双主题实测 `.location-page .amap-car` 点击热区 `44×44`、可见圆标 `28×28` + `1.5px` 白边、光晕 `5/6px`、车标 SVG `15×15`，中心偏差 0px；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
