@@ -118,8 +118,8 @@ html[data-theme=dark] .widget-desktop { background: linear-gradient(145deg,#2434
   border-radius: 12px; background: var(--card-2); text-align: left;
 }
 .widget-map .demo-roads { width: 100%; height: 100%; inset: 0; }
-.widget-map .map-pin { width: 34px; height: 34px; background: #467caa29; }
-.widget-map .map-pin svg { width: 24px; height: 24px; padding: 4px; color: white; border-width: 1px; background: #4678a2; }
+.widget-map .map-pin { width: 28px; height: 28px; background: #467caa29; }
+.widget-map .map-pin svg { width: 20px; height: 20px; padding: 3px; color: white; border-width: 1px; background: #4678a2; }
 .widget-map-label {
   position: absolute; left: 6px; bottom: 6px; display: grid; gap: 1px; padding: 4px 7px;
   border-radius: 7px; background: var(--widget-surface); color: var(--widget-ink);
