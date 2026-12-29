@@ -870,12 +870,12 @@ html[data-theme="dark"] { color-scheme: dark; }
 .cabin-panel {
   --cabin-art-two: url('/cabin/two-row-light.webp'); --cabin-art-three: url('/cabin/three-row-light.webp');
   --tile-face: #fdfdfc; --tile-ink: #6d7276; --heat-ink: #bb443a; --vent-ink: #1674b4;
-  --tile-shadow: 0 3px 12px rgba(69, 61, 52, .13);
+  --tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(69, 61, 52, 0.12), 0 2px 4px rgba(69, 61, 52, 0.12), 0 8px 18px -6px rgba(69, 61, 52, 0.22);
 }
 html[data-theme="dark"] .cabin-panel {
   --cabin-art-two: url('/cabin/two-row-dark.webp'); --cabin-art-three: url('/cabin/three-row-dark.webp');
   --tile-face: #33373c; --tile-ink: #c3c7cd; --heat-ink: #ff9a8d; --vent-ink: #82ccff;
-  --tile-shadow: 0 4px 12px rgba(0, 0, 0, .32);
+  --tile-shadow: inset 0 1px 0 rgba(213, 232, 251, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.45), 0 10px 22px -8px rgba(0, 0, 0, 0.6);
 }
 /* Let the upholstery show through the controls while keeping glyphs and readings crisp. */
 .climate-cabin .cabin-panel { --tile-face: rgba(253, 253, 252, .67); --tile-ink: #53595f; }
@@ -916,7 +916,7 @@ html[data-theme="dark"] .cabin-stage::before {
   box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; padding: 0;
   color: var(--tile-ink); font: inherit; border: 0; cursor: pointer; touch-action: manipulation;
 }
-.cabin-switch, .cabin-seat-actions { border-radius: 13px; background: var(--tile-face); box-shadow: var(--tile-shadow); }
+.cabin-switch, .cabin-seat-actions { border-radius: 13px; background-color: var(--tile-face); background-image: var(--card-sheen); box-shadow: var(--tile-shadow); }
 .cabin-switch, .cabin-fridge { position: absolute; display: grid; place-content: center; justify-items: center; gap: 2px; }
 .cabin-switch { width: 44px; height: 44px; top: 6px; }
 .cabin-switch span { font-size: 10px; line-height: 1.2; }
@@ -985,7 +985,8 @@ html[data-theme="dark"] .cabin-stage::before {
 .climate-scroll-content { display: flex; flex-direction: column; min-height: 100%; }
 .climate-page.page { display: flex; flex: 1 0 auto; flex-direction: column; min-height: 0; padding: 0; gap: 0; }
 .climate-page > .hint { margin: 6px 14px; }
-.climate-deck { position: relative; background: var(--card); border-radius: 26px 26px 0 0; padding: 12px 20px max(10px, var(--safe-bottom)); text-align: center; }
+.climate-deck { position: relative; background-color: var(--card); background-image: var(--card-sheen); border-radius: 26px 26px 0 0; padding: 12px 20px max(10px, var(--safe-bottom)); text-align: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 -8px 22px -14px rgba(22, 46, 76, 0.26); }
+html[data-theme="dark"] .climate-deck { box-shadow: inset 0 1px 0 rgba(213, 232, 251, 0.12), 0 -8px 22px -14px rgba(0, 0, 0, 0.6); }
 .climate-deck[data-writable=true][data-cabin=false] { margin-top: 48px; }
 .climate-deck[data-writable=true] .climate-setting, .climate-deck > .fan-control, .prep-air-controls > :is(.climate-setting, .fan-control) {
   display: grid; font-size: 13px; grid-template-columns: 5.25em minmax(0, 1fr); align-items: center; column-gap: 8px;
@@ -1008,8 +1009,9 @@ html[data-theme="dark"] .cabin-stage::before {
 .climate-slider :disabled, .climate-quick button:disabled, .climate-schedule:disabled { opacity: .55; }
 .climate-quick { display: flex; justify-content: space-evenly; gap: 6px; margin-top: 10px; }
 .climate-quick button { flex: 0 1 80px; display: grid; justify-items: center; align-content: start; gap: 7px; min-width: 48px; padding: 0; color: var(--text); font: inherit; font-size: 12px; border: 0; background: transparent; }
-.climate-quick i { display: grid; place-items: center; width: 51px; height: 51px; background: var(--card-2); border-radius: 50%; }
-.climate-quick [aria-pressed=true] i, .climate-quick button:enabled:active i { color: var(--on-accent); background: var(--accent); }
+.climate-quick i { display: grid; place-items: center; width: 51px; height: 51px; background-color: var(--card-2); background-image: var(--card-sheen); border-radius: 50%; box-shadow: var(--shadow-raise); }
+.climate-quick button:enabled:active i { transform: translateY(1px); box-shadow: var(--shadow-press); }
+.climate-quick [aria-pressed=true] i, .climate-quick button:enabled:active i { color: var(--on-accent); background-color: var(--accent); }
 .climate-send-dock { position: absolute; bottom: 100%; inset-inline: 0; height: 48px; display: grid; place-items: center; pointer-events: none; }
 .btn.secondary.climate-send {
   width: auto; height: 44px; padding-inline: 20px; border-radius: 24px; background: #fff; color: #1b2026; pointer-events: auto;
