@@ -18,6 +18,7 @@
   position: absolute;
   inset: 0;
   display: block;
+  white-space: nowrap;
   pointer-events: none;
 }
 .dm-digit {

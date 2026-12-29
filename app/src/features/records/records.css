@@ -53,12 +53,20 @@
 .record-summary-top > :first-child .record-reading[data-length=mid] { font-size: 26px; }
 .record-summary-top > :first-child .record-reading[data-length=long] { font-size: 22px; }
 .record-summary-top > :first-child small { font-size: 13px; line-height: 1; }
+/* Fixed tracks keep the large first/last readings from resizing the two middle
+   columns while MotionValue rolls digits between trip and charge datasets. */
+.record-summary-top[data-charging] {
+  display: grid;
+  grid-template-columns: minmax(92px, 1fr) minmax(50px, .62fr) minmax(58px, .72fr) minmax(94px, 1.18fr);
+  align-items: start; gap: 8px;
+}
+.record-summary-top[data-charging] > span { justify-items: start; }
+.record-summary-top[data-charging] .record-summary-label { white-space: nowrap; }
 .record-summary-top[data-charging] > :is(:first-child,:last-child) { gap: 2px; }
 .record-summary-top[data-charging] > :is(:first-child,:last-child) .record-reading {
-  font: 550 clamp(23px,6.5vw,28px)/35px var(--numeric); letter-spacing: -.04em;
+  font: 550 clamp(23px,6.5vw,28px)/35px var(--numeric); letter-spacing: -.04em; white-space: nowrap;
 }
 .record-summary-top[data-charging] > :last-child small { font-size: 13px; line-height: 1; }
-.record-summary-top[data-charging] .dm-value { white-space: normal; max-width: 100%; }
 .record-summary-metrics:not([hidden]) { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin: 10px 0 0; }
 .record-summary-metrics dd { margin: 4px 0 0; font-weight: 550; }
 .record-fold-toggle {
