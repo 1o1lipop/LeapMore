@@ -186,9 +186,15 @@
 - 修复方式：把同一份半透明蓝灰竖向渐变按 `BGRA` 预乘 alpha 缩至 1366×1366、gzip（MLEC `version=0`、`compression_type=2`）原地替换 `Assets.car` 中 `Splash` 的 3 个 rendition（@1x/@2x/@3x），同步修正 CSI 头尺寸、TLV 尺寸/行跨度与 `rendition_length`；view nib 中 `TintBg` 等长改回 `Splash`，移除 bundle 根目录 `TintBg.png`。`Assets.car` 文件大小与 BOM 索引、偏移全部不变，签发 `flags=0x2` 的浅层 ad-hoc 签名。
 - 底层 `systemBackgroundColor` 在浅色合成顶部 `[212,222,239]` / 底部 `[237,243,249]`，深色合成顶部 `[13,23,40]` / 底部 `[19,25,31]`，与首页对应底色接近；仍只能跟随系统外观，无法读取 App 内 `localStorage` 主题。
 
+### 16. v32-6 启动图行跨度对齐修复（Build 68）
+
+- Build 67 真机实测：两次冷启动的启动窗仍为整屏均匀纯白 `[255,254,255]`，无淡蓝灰渐变，说明替换后的 `Splash` 未被 iOS 解码。核对 CSI 头发现原始 `Splash` 的 `bytesPerRow=10944`（2732×4=10928 向上 16 字节对齐），而 Build 67 改为未对齐的 `1366×4=5464`，不符合 CoreUI 的对齐要求。
+- 修复：每行尾补 8 字节 padding，使 `bytesPerRow=5472`（16 字节对齐），gzip 压缩后原地写回 3 个 Splash rendition，同步更新 CSI `rendition_length` 与 TLV 的宽高/行跨度；其余字节、BOM 结构与偏移均不变。浅层 ad-hoc 重签 `flags=0x2`。
+
 ## 验证
 
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
+- v32-6-launchfix2 实测：开源 car 解析器导出最终 IPA 的 `Assets.car`，99 项资源全部成功、0 失败，3 张 Splash 还原后浅色合成顶部 `[212,222,239]` / 底部 `[237,243,249]`，深色顶部 `[13,23,40]` / 底部 `[19,25,31]`；浅层 ad-hoc 重签（CodeDirectory `flags=0x2`、`hashSize=32`、`hashType=2`，CodeResources 104/102 项全部匹配，Mach-O 代码段逐字节不变）；产物 8,137,372 字节，SHA-256 `676d1b540fd2e72264538e59ec98dd2b8d59bed4065ca73c22240b7a2c29bba7`，需真机卸载旧 App 并重启后重装验证浅/深启动衔接。
 - v32-6-launchfix 实测：以开源 car 解析器导出最终 IPA 的 `Assets.car`，99 项资源全部成功、0 失败，3 张 Splash 还原出的 RGBA 顶部 `[59,105,182,56]` / 底部 `[131,172,214,37]` 与原渐变一致；nib 仅引用 `Splash` ×1、无 `TintBg`。浅层 ad-hoc 重签（CodeDirectory `flags=0x2`、`hashSize=32`、`hashType=2`，slot -1/-3 哈希匹配，CodeResources 104/102 项全部匹配，Mach-O 代码段逐字节不变）；产物 8,136,029 字节，SHA-256 `8b2901e57adaa55013aa02ab88ad9a0f8d4f74cf890b5911d2d40e333383c095`，需真机删除旧 App 重装后验证浅/深启动衔接。
 - v32-6 实测：以 393×852 浅色/深色首页逐行取色（并与用户真机 1024×2216 浅色截图核对一致），按 `a = 1 - mean(L-D)/255`、`C = D/a` 生成 `TintBg.png`；模拟在白底（浅色系统）合成误差 ≤14 色阶、黑底（深色系统）≤3 色阶，远低于原纯白/纯黑的 40–48 色阶跳变。安装包基于 `v32-5-signed`，恢复 3 个 `LaunchScreen.storyboardc` 文件、view nib 中 `Splash` → `TintBg` 等长替换、新增 `TintBg.png`、Info.plist 恢复 `UILaunchStoryboardName = LaunchScreen` 并移除 `UILaunchScreen`，浅层 ad-hoc 重签（`flags=0x2`，CodeDirectory 槽位与 CodeResources 105/103 项全部匹配，Mach-O 代码段逐字节不变）；8,161,226 字节，SHA-256 `7d2e8b10386dabc5bad710960eed52d3fee4dae31e8d7ddb335a6a83bc951fe4`，需真机删除旧 App 重装后验证启动屏衔接。
 - v32-5-signed 实测：在 v32-5 基础上移除 3 个旧启动屏 nib、浅层 ad-hoc 重签主 bundle（`App` 与 `_CodeSignature/CodeResources` 变化，`App` 仅 load commands 与签名区变化、代码段 `8192..__LINKEDIT` 逐字节不变，entitlements 保持 `group.com.leapmore.app`），CodeDirectory `flags=0x2(adhoc)` 与 v32 / v32-4 一致，slot -1（Info.plist）、slot -3（CodeResources）、slot -5（entitlements）哈希及 CodeResources 的 101 项 `files` / 99 项 `files2` 全部匹配；`CFBundleIdentifier=com.leapmore.app`、显示名 `LeapMore`、可执行文件 `App`、原生版本 `0.2.2 / 39` 均与旧包一致，故 iOS 视为同一 App，删除旧 App 后重装不会残留双图标或旧启动屏快照。产物 8,159,702 字节，SHA-256 `64ec139867304a669de089d1a60ece6cee017f89b0a41c1a905730e3131192de`；仍需真机删除旧 App 重装后确认浅色启动白底。
