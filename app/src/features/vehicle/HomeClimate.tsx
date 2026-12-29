@@ -7,16 +7,17 @@ import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
 
 const degrees = (n: number | null) => value(n, 1).replace(/\.0$/, '');
-// Outlined three-blade fan matching the power switch's line style; the blades
-// sit in a ring around the hub so the gear number never clips them.
-const fanRingBlade = 'M10.5 5.8C10.2 4 10.7 2.2 11.7 2C13.8 1.6 16.6 3.1 18.1 4.9C18.8 5.8 18.2 6.7 17 6.6C15.1 6.4 13.3 6.2 11.9 6.3C11.1 6.4 10.6 6.3 10.5 5.8Z';
+// Reuse the climate power switch's blade silhouette, spaced evenly around a
+// clean centre so the gear number stays legible without masking any stroke.
+const fanRingBlade = 'M11.4 10.3C10.65 9.95 9.9 9.1 9.35 8.35C8.25 6.85 7.85 5.05 8.9 3.8C10 2.5 12.8 2.6 14.7 3.5C15.5 3.9 15.7 4.8 14.9 5.4C13.7 6.3 12.6 7.2 12.45 8.55Q12.32 9.65 11.4 10.3Z';
+const fanRingPositions = [0, 120, 240];
 function FanLevelIcon({ level }: { level: number }) {
   return <span className="fan-level-icon">
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+    <svg aria-hidden="true" viewBox="-4 -4 32 32" fill="none" stroke="currentColor" strokeWidth="1.9"
       strokeLinecap="round" strokeLinejoin="round">
-      <path d={fanRingBlade} />
-      <path d={fanRingBlade} transform="rotate(120 12 12)" />
-      <path d={fanRingBlade} transform="rotate(240 12 12)" />
+      {fanRingPositions.map(angle => <g key={angle} transform={`rotate(${angle} 12 12)`}>
+        <g transform="translate(12 12) scale(1.18) translate(-12 -15.2)"><path d={fanRingBlade} /></g>
+      </g>)}
     </svg>
     <i className="fan-level-badge">{level}</i>
   </span>;

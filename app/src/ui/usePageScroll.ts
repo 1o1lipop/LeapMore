@@ -13,7 +13,11 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
     const viewport = ref.current;
     const content = viewport?.firstElementChild as HTMLElement | null;
     setHidden(hideNavigation && !!restoredHidden && !!restoredTop);
-    const refreshable = page === '/home' || page === '/energy' || page.split('?')[0] === '/records';
+    // Home is a fixed full-screen canvas: only the damped pull-to-refresh
+    // offset may move it. A long press plus a slight upward drag must never
+    // scroll the whole interface away from the top.
+    const pinned = page === '/home';
+    const refreshable = pinned || page === '/energy' || page.split('?')[0] === '/records';
     if (!viewport || !content || !hideNavigation && !rebound && !refreshable) return;
     // Restoring history must not count as a downward swipe and collapse the dock.
     let last = restoredTop ?? viewport.scrollTop, run = 0;
@@ -36,6 +40,9 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
       content!.classList.add('scroll-pulling');
       content!.style.setProperty('--page-pull', `0 ${pull}px`);
     }
+    function pinScroll() {
+      if (viewport!.scrollTop !== 0) viewport!.scrollTop = 0;
+    }
     function scroll() {
       const top = Math.max(0, viewport!.scrollTop);
       const delta = top - last;
@@ -55,6 +62,7 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
         document.querySelector('dialog[open]')) {
         resetPull(); return;
       }
+      if (pinned) pinScroll();
       // Never turn a scroll that merely reached the top into a refresh.
       refresh = refreshable && viewport!.scrollTop <= 1 ? beginRefreshPull(viewport!) : undefined;
       if (!refresh && (motion.matches || !rebound)) return;
@@ -67,13 +75,15 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
       const dy = point.clientY - touch.y;
       if (point.identifier !== touch.id || Math.abs(point.clientX - touch.x) > Math.max(8, Math.abs(dy))) { resetPull(); return; }
       if ((event.target as Element).closest('[data-dragging]') || event.defaultPrevented) { resetPull(); return; }
+      // Suppress the native UIScrollView pan on home; its damped refresh pull
+      // is driven entirely by --page-pull below.
+      if (pinned && event.cancelable) event.preventDefault();
       if (refresh) {
         if (dy < -6 || viewport!.scrollTop > 1) {
           refresh.finish(false);
           refresh = undefined;
           if (pull) follow(0);
         } else {
-          if (dy > 6 && event.cancelable) event.preventDefault();
           if (!motion.matches && (dy > 0 || pull)) follow(Math.max(0, dy));
           refresh.move(Math.max(0, dy));
           return;
@@ -94,6 +104,7 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
         !event.defaultPrevented && !document.hidden && viewport!.scrollTop <= 1 && !document.querySelector('dialog[open]'));
     }
     if (hideNavigation) viewport.addEventListener('scroll', scroll, { passive: true });
+    if (pinned) viewport.addEventListener('scroll', pinScroll, { passive: true });
     if (rebound || refreshable) {
       viewport.addEventListener('touchstart', start, { passive: true });
       viewport.addEventListener('touchmove', move, { passive: !refreshable });
@@ -105,6 +116,7 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
     return () => {
       resetPull();
       viewport.removeEventListener('scroll', scroll);
+      viewport.removeEventListener('scroll', pinScroll);
       viewport.removeEventListener('touchstart', start);
       viewport.removeEventListener('touchmove', move);
       viewport.removeEventListener('touchend', end);

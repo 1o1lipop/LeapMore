@@ -17,7 +17,7 @@
   display: flex; flex-direction: column; flex: 1;
   /* Fill the space above the navigation capsule on taller phones and let the
      lower cards absorb leftover height instead of leaving a dead band. */
-  min-height: calc(var(--app-height) - var(--nav-bottom) - var(--nav-bar-height) - 4px);
+  min-height: calc(var(--app-height) - var(--nav-bottom) - var(--nav-bar-height) - 12px);
 }
 html[data-theme="dark"] .home {
   --disc: #263544;
@@ -583,22 +583,24 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
 /* Three actions fit the climate tile in both labelled and icon-only appearances. */
 .preset-actions button > span { flex-direction: column; gap: 1px; font-size: 11px; }
-.fan-level-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
-.fan-level-icon svg { width: 24px; height: 24px; }
+.fan-level-icon { position: relative; display: grid; place-items: center; width: 28px; height: 28px; }
+.fan-level-icon svg { width: 28px; height: 28px; }
 /* Outlined fan blades form a clear ring around the gear number, with no hub mask. */
 .preset-actions .fan-level-badge {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  color: inherit; font: 700 9.5px/1 var(--numeric); font-style: normal; letter-spacing: -.3px;
+  color: inherit; font: 700 10px/1 var(--numeric); font-style: normal; letter-spacing: -.3px;
 }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 6px; justify-content: center; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 20px; height: 20px; }
-.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 24px; height: 24px; }
+.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon { width: 28px; height: 28px; }
+.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 28px; height: 28px; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions button > span { gap: 1px; }
 @media (max-width: 359px) {
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 4px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions button { min-width: 40px; width: 40px; height: 40px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 18px; height: 18px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 22px; height: 22px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon { width: 25px; height: 25px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 25px; height: 25px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { font-size: 9px; }
 }
 
