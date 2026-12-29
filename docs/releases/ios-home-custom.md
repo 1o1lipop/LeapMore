@@ -38,9 +38,10 @@
 | `v32-2` | 60 | **未同步** | 深色模式下温控页座舱背景与主背景 `#2c3743` 过渡生硬：`two-row-dark.webp` 四周由亮灰蓝平滑羽化至 `#2c3743`（左右 16%、上下 13% 距离带，中心座椅与方向盘细节不变），同时加深色专属 `.cabin-stage::before` 遮罩渐隐带（左右 20%、上下 14%）与 `opacity: .88`；浅色模式不变 | 用户截图反馈（含 v32-1 闪白修复） |
 | `v32-3` | 61 | **未同步** | 温控页目标温度下方新增「空调风量」滑块：`ClimateControls` 放开 `manualFan` 门槛，所有具备有效风量范围（`fan.min < fan.max`）的车型均显示 `FanSlider`，取值为车况上报的风量档位，调整后随空调设置指令 170 一并下发 `windlevel`；同步更新 `browser-features.mjs` 多车型/尺寸断言，矮屏允许滚动容纳新增行。逐页复核深色模式其他页面，无同类图片硬边（三排深色座舱图上游已自带暗角羽化） | 用户需求 + 深色页复核 |
 | `v32-4` | 62 | **未同步** | 浅色模式下首次打开 App 的闪黑缓解：`index.html` 初始 `color-scheme` 由 `light dark` 改为 `light`，内联脚本同步设置 `meta[name=color-scheme]` 为当前主题对应的 `light` / `dark`，内联样式加入 `color-scheme:only light`（深色 `dark`），避免 iOS 系统深色 + App 浅色时 WKWebView 在外部 CSS 加载前按系统深色绘制默认黑底 | 用户录屏复现 |
+| `v32-5` | 63 | **未同步** | 经逐帧核对录屏确认浅色启动黑帧来自原生 `LaunchScreen.storyboardc` 中铺满屏幕的 `Splash` 启动图（黑底绿色 L+ 标志），与前端主题无关；按用户授权对 `Payload/App.app/Info.plist` 做最小改动：移除 `UILaunchStoryboardName`，改用 iOS 14+ `UILaunchScreen = {}` 系统默认启动背景（浅色为白、深色为黑）。不重编原生二进制、不动 Mach-O 与 `Assets.car`，重签后安装生效 | 用户录屏复现 + 逐帧验证 |
 
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-4.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化与 v32-3 风量滑块）；`v31-1` 产物已由 v32 正式包取代。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-5.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定与 v32-5 启动屏白底修正）；`v31-1` 产物已由 v32 正式包取代。
 - 风量滑块是否最终改变车端档位取决于车端在自动空调模式下是否接受指令 170 的 `windlevel`；上游原按车型硬件权限（ability 6 / 权限 12）隐藏该控件，放开仅影响显示与指令下发，不改变空调模式判定。
 - 曾被测试后放弃的共享车哨兵放开改动（早期本地迭代，已回退并归档移出 `/workspace`），原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
@@ -171,12 +172,13 @@
 - Android 与鸿蒙端的界面与功能未同步上述改动。
 - 上游 0.2.3 / 0.2.4 的其余功能（驻车照片能力判定、行程长图、小组件自定义、HTTP 加密配对 IPv6/域名/端口映射、详情地图加载遮罩等）不在本分支内；关于页显示的 `0.2.4` 仅代表已移植的充电修复，不含上游依赖原生改动的配对能力。
 - 首次打开 App 的约 2 帧白闪来自原生 WKWebView 默认白底与黑色启动屏的衔接；本地 `v32-1` 通过 `index.html` 内联首屏底色把页面解析后的底色统一为当前主题，可消除 / 缩短页面侧白底。若白底出现在 HTML 解析之前（由原生 `UIWindow` / WKWebView 背景色决定），仅替换 `Payload/App.app/public` 无法彻底消除，需原生层设置 WebView 背景色或调整启动屏。
-- 浅色模式下首次打开约 70ms 的黑底过渡来自原生 `Base.lproj/LaunchScreen.storyboardc`，其 `UIBackgroundColor` 为 `systemBackgroundColor`（跟随 iOS 系统外观而非 App 内主题）；当系统为深色、App 内设为浅色时，启动屏黑底淡出后切到浅色首屏即出现「闪黑」。本地 `v32-4` 将首屏 `color-scheme` 锁为当前主题（`only light` / `dark`），可避免 WKWebView 在外部 CSS 生效前按系统深色绘制默认背景，但**无法修改原生启动屏背景**；彻底消除需修改原生启动屏 / `UIWindow` 或强制 `UIUserInterfaceStyle`，超出「仅替换 `public`」范围。
+- 浅色模式下首次打开约 0.1–0.3s 的黑底过渡来自原生 `Base.lproj/LaunchScreen.storyboardc` 上铺满屏幕的 `Splash` 启动图（黑底绿色 L+ 标志），并非 `systemBackgroundColor` 随系统深色变化；即使系统已是浅色，该图片仍为黑底，前端 `index.html` 在 WKWebView 加载后才执行，无法覆盖。本地 `v32-4` 将首屏 `color-scheme` 锁为当前主题，保证 WKWebView 首帧底色正确；`v32-5` 经用户授权把 `Info.plist` 的 `UILaunchStoryboardName` 替换为 `UILaunchScreen = {}`，使启动屏使用系统默认背景色（浅色白 / 深色黑），不再显示黑底 Splash 图。由于启动屏只能跟随系统外观、无法读取 App 内 `localStorage` 主题，若「系统浅色 + App 内手动深色」仍会有短暂浅色启动屏；刷新/修改原生 `Info.plist` 后需删除旧 App 重装并重新签名，以免 iOS 沿用缓存的旧启动屏快照。
 - **iOS 长时间后台挂起后的页面重载无法在前端彻底修复**：原生 `Info.plist` 虽含 `processing` / `bluetooth-central` / `location` 后台模式，App 进程可保留，但系统仍可能回收 WKWebView 的 WebContent 进程；回到前台时 WebKit 会重新加载页面，React 状态与查询缓存清空，于是 3D 车模 iframe 与首页数据都像冷启动一样重新加载。彻底解决需要原生层做状态恢复 / 后台保活，本改版只替换 `Payload/App.app/public`、不重编原生，因此不做该改动。前端持久化车况与车模缓存虽能缓解首屏空白，但会短暂显示旧车况，可能影响控车状态判断与行程 / 充电记录，风险高于收益，本版本未启用。
 
 ## 验证
 
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
+- v32-5 实测：基于 v32-4 安装包仅替换 `Payload/App.app/Info.plist`（移除 `UILaunchStoryboardName`、新增 `UILaunchScreen = {}`）与 `public/leapmore-build.json`（Build 63），其余 126 个 zip 条目与 v32-4 逐字节一致，37 个非 `public` 原生文件中仅 `Info.plist` 与 v32 正式包不同，原生版本仍为 `0.2.2` / `39`，Mach-O、`Assets.car`、签名资源与启动屏 nib 均未改动；需由用户侧重签 / 重装后真机验证浅色启动白底。
 - v32-4 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；阻断全部外部 CSS/JS 后实测「系统深色 + App 浅色」首屏为 `color-scheme: light only`、`body: rgb(255, 255, 255)`、`meta[name=color-scheme]: light`，「系统深色 + App 深色」为 `dark` / `rgb(19, 25, 31)` / `dark`，「系统浅色 + 跟随系统」为 `light only` / `rgb(255, 255, 255)`，`widget-control` 保持透明；安装包 `leapmore-build.json` 为 `0.2.4` / Build 62。
 - v32-3 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；`browser-features.mjs` 温控多车型/尺寸/主题断言（含两行滑块、风量调节、布局对齐）及控车、预设、地图、主题等其余断言通过（关于页两处既有断言除外）；393×852 深色 C10 实测风量滑块紧接目标温度下方，车况上报 2 档，点「提高风量」变为 3 档并出现「发送空调设置」；安装包 `leapmore-build.json` 为 `0.2.4` / Build 61。
 - v32-2 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；无头浏览器深色温控页截图对比确认座舱图四边已融入 `#2c3743`、座椅与按钮位置不变，浅色温控页效果未变；`browser-features.mjs` 关于页既有失败与本次无关；安装包 `leapmore-build.json` 为 `0.2.4` / Build 60。
