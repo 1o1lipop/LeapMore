@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
@@ -21,6 +21,31 @@ const air = <svg aria-hidden="true" className="air" viewBox="0 0 245 94" fill="n
 
 type Hold = { id: number; x: number; y: number; start: number; next: number; travel: number; timer: number };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Circular fan-speed dial: the arc grows with the current level so the button
+// reads as an adjustable setting at a glance, with the level number at centre.
+function FanDial({ value, min, max }: { value: number; min: number; max: number }) {
+  const r = 9.2;
+  const start = 145;
+  const sweep = 250;
+  const point = (deg: number) => {
+    const a = deg * Math.PI / 180;
+    return [12 + r * Math.cos(a), 12 + r * Math.sin(a)] as const;
+  };
+  const [x1, y1] = point(start);
+  const [x2, y2] = point(start + sweep);
+  const ratio = max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0;
+  const [fx, fy] = point(start + sweep * ratio);
+  const track = `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 1 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  const fill = ratio > .005
+    ? `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 ${sweep * ratio > 180 ? 1 : 0} 1 ${fx.toFixed(2)} ${fy.toFixed(2)}`
+    : '';
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round">
+    <path d={track} strokeWidth="1.7" opacity=".28" />
+    {fill && <path d={fill} strokeWidth="2.05" />}
+    <path d="M7.7 18.5h8.6M9.2 20.4h5.6M10.7 22.1h2.6" strokeWidth="1.45" opacity=".72" />
+  </svg>;
+}
 
 function sweepLight(button: HTMLElement) {
   const glass = button.querySelector('.fan-reflection');
@@ -52,6 +77,7 @@ export function HomeClimate({ active }: { active: boolean }) {
   const { min, max } = m.vehicle?.hvac?.temperature ?? { min: 16, max: 32 };
   const fanRange = m.vehicle?.hvac?.fan ?? { min: 1, max: 7 };
   const fanLevels = Array.from({ length: Math.max(0, fanRange.max - fanRange.min + 1) }, (_, i) => fanRange.min + i);
+  const fanPct = fanLevels.length > 1 ? (Math.max(0, fanLevels.indexOf(c.climate.fan)) + .5) / fanLevels.length * 100 : 50;
   const canAdjust = active && writable && !blocked && c.climateOn && max > min;
   const target = draft ?? c.targetTemp;
   const adjusting = draft != null;
@@ -151,21 +177,26 @@ export function HomeClimate({ active }: { active: boolean }) {
       {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked}
         onClick={e => setFanSheet(e.currentTarget)} aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
         data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}>
-        <span><span className="fan-level-icon"><Icon name="climateFan" size={22} /><i className="fan-level-badge">{c.climate.fan}</i></span></span></button>}
+        <span><span className="fan-level-icon"><FanDial value={c.climate.fan} min={fanRange.min} max={fanRange.max} /><i className="fan-level-badge">{c.climate.fan}</i></span></span></button>}
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}
         onClick={() => { setPreset(undefined); c.preset(p); }}><Icon name={p[1]} size={21} />{p[0]}</button>)}
     </Sheet>}
     {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble fan-bubble" decorated={false} close={() => setFanSheet(undefined)}>
-      <div className="fan-sheet-title">风量档位</div>
-      <div className="fan-level-grid" role="group" aria-label="风量档位">
-        {fanLevels.map(n => <button key={n} type="button" className="fan-level-opt" disabled={blocked}
-          aria-label={'风量 ' + n + ' 档'} aria-pressed={c.climate.fan === n}
-          onClick={() => { setFanSheet(undefined); c.ask(c.climateCommand({ fan: n }, '风量 ' + n + ' 档')); }}>
-          <Icon name="climateFan" size={20} /><span>{n}</span>
-        </button>)}
+      <div className="fan-sheet-head">
+        <span>风量档位</span>
+        <span className="fan-sheet-value"><b>{c.climate.fan}</b> 档</span>
       </div>
+      <div className="fan-progress" style={{ '--fan-steps': fanLevels.length, '--fan-pos': fanPct + '%' } as CSSProperties}>
+        <div className="fan-progress-track" aria-hidden="true"><div className="fan-progress-fill" /><div className="fan-progress-thumb" /></div>
+        <div className="fan-progress-scale" role="group" aria-label="风量档位">
+          {fanLevels.map(n => <button key={n} type="button" className="fan-progress-step" disabled={blocked}
+            aria-label={'风量 ' + n + ' 档'} aria-pressed={c.climate.fan === n}
+            onClick={() => { setFanSheet(undefined); c.ask(c.climateCommand({ fan: n }, '风量 ' + n + ' 档')); }}>{n}</button>)}
+        </div>
+      </div>
+      <div className="fan-sheet-ends"><span>低</span><span>高</span></div>
     </Sheet>}
   </section>
     {writable && <div className="temp-popover">
