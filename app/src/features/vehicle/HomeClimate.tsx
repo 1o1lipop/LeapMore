@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon, fanBladesPath } from '../../ui/Icon';
+import { Icon } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { useModelContext } from '../context';
@@ -19,9 +19,10 @@ const air = <svg aria-hidden="true" className="air" viewBox="0 0 245 94" fill="n
   })}
 </svg>;
 
-// Three-blade fan inside a level arc: the fan reads as airflow at a glance,
-// the arc marks it as adjustable (distinct from the plain power fan), and the
-// central hub carries the current gear number.
+// Three complete blades arranged around the central gear number: each blade
+// stays outside the number so nothing is clipped by a hub mask, and the outer
+// arc marks the dial as adjustable (distinct from the plain power fan).
+const fanRingBlade = 'M10.5 5.8C10.2 4 10.7 2.2 11.7 2C13.8 1.6 16.6 3.1 18.1 4.9C18.8 5.8 18.2 6.7 17 6.6C15.1 6.4 13.3 6.2 11.9 6.3C11.1 6.4 10.6 6.3 10.5 5.8Z';
 function FanDial({ value, min, max }: { value: number; min: number; max: number }) {
   const r = 11.3;
   const start = 145;
@@ -42,7 +43,11 @@ function FanDial({ value, min, max }: { value: number; min: number; max: number 
     strokeLinecap="round" strokeLinejoin="round">
     <path d={track} strokeWidth="1.1" opacity=".22" />
     {fill && <path d={fill} strokeWidth="1.85" />}
-    <path d={fanBladesPath} strokeWidth="2" transform="translate(12 12) scale(.78) translate(-12 -12)" />
+    <g strokeWidth="1.8">
+      <path d={fanRingBlade} />
+      <path d={fanRingBlade} transform="rotate(120 12 12)" />
+      <path d={fanRingBlade} transform="rotate(240 12 12)" />
+    </g>
   </svg>;
 }
 

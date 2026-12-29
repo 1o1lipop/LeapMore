@@ -111,7 +111,7 @@ function MileageStrip({ active }: { active: boolean }) {
       <span className="mileage-label">充电功率</span>
       {power !== null
         ? <span className="mileage-value"><b>{value(power, 1)}</b><i>kW</i></span>
-        : <span className="mileage-value mileage-idle"><b>{charging ? '—' : '未充电'}</b></span>}
+        : <span className="mileage-value"><b>—</b></span>}
     </div>
     <div className="mileage-cell">
       <span className="mileage-label">电池最低温</span>
