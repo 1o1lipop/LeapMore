@@ -184,9 +184,15 @@
 - Build 67（`Assets.car` Zip 渐变）与 Build 68（`bytesPerRow=5472` 16 字节对齐）真机录屏均为整屏均匀纯白 `[255,254,255]`，无淡蓝灰渐变，说明 iOS CoreUI 拒绝加载由 `Deepmap2`（MLEC version=3、compression=11）改写为 `Zip` 的 `Splash` 图像并回退 `systemBackgroundColor`。
 - 结论：不改系统编译资源，正式交付回退 `v32-5-signed`（Build 63），保留 v32-1～v32-5 全部前端改动与跟随系统主题的启动屏行为；Build 66/67/68 启动图实验包归档，不作为交付版本。
 
+### 18. v32-6 首页快捷按钮图标换新（Build 64）
+
+- 按用户提供的参考图重绘 `app/src/ui/Icon.tsx` 中 `doorUnlock`/`doorLock`/`lock`/`unlock`/`tailgate`/`tailgateOpen`/`sideWindow*`/`roofShade*` 的 SVG 路径：锁体更紧凑圆润并带中央短竖钥匙孔、后备箱改为简洁尾门+圆圈、车窗改为带窗台线的圆角梯形、遮阳帘改为带三道横纹与两侧小耳的卷帘；描边统一加粗至 `2.15`，尺寸与圆形底保持不变。
+- 浅/深同步：图标沿用 `currentColor`、圆形沿用 `var(--disc)`，在浅色 `rgba(251,253,255,.93)` / 深色 `rgb(38,53,68)` 下分别渲染为深墨 `rgb(25,38,50)` / 浅白 `rgb(237,243,248)`；无 3D 立体效果，未改动原生文件。
+
 ## 验证
 
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
+- v32-6-icons 实测：`npm run build`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过；393×852 浅/深首页截取 `.hero-actions` 确认五个图标（解锁/上锁/后备箱/车窗/遮阳帘）渲染完整、居中无错位，浅/深圆底与图标对比度正常；仅替换 `public`（69 个文件与 `dist` 逐字节一致）及浅层 ad-hoc 重签（`flags=0x2`、`hashSize=32`、`hashType=2`，CodeResources 101/99 项全匹配，Mach-O 代码段逐字节不变）；产物 8,159,749 字节，SHA-256 `45100f52c12407f3669dee1c2a4f2de4df8d344b1cc6d66553e6ec0f14aff18e`。
 - v32-5-signed 实测：在 v32-5 基础上移除 3 个旧启动屏 nib、浅层 ad-hoc 重签主 bundle（`App` 与 `_CodeSignature/CodeResources` 变化，`App` 仅 load commands 与签名区变化、代码段 `8192..__LINKEDIT` 逐字节不变，entitlements 保持 `group.com.leapmore.app`），CodeDirectory `flags=0x2(adhoc)` 与 v32 / v32-4 一致，slot -1（Info.plist）、slot -3（CodeResources）、slot -5（entitlements）哈希及 CodeResources 的 101 项 `files` / 99 项 `files2` 全部匹配；`CFBundleIdentifier=com.leapmore.app`、显示名 `LeapMore`、可执行文件 `App`、原生版本 `0.2.2 / 39` 均与旧包一致，故 iOS 视为同一 App，删除旧 App 后重装不会残留双图标或旧启动屏快照。产物 8,159,702 字节，SHA-256 `64ec139867304a669de089d1a60ece6cee017f89b0a41c1a905730e3131192de`；仍需真机删除旧 App 重装后确认浅色启动白底。
 - v32-4 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；阻断全部外部 CSS/JS 后实测「系统深色 + App 浅色」首屏为 `color-scheme: light only`、`body: rgb(255, 255, 255)`、`meta[name=color-scheme]: light`，「系统深色 + App 深色」为 `dark` / `rgb(19, 25, 31)` / `dark`，「系统浅色 + 跟随系统」为 `light only` / `rgb(255, 255, 255)`，`widget-control` 保持透明；安装包 `leapmore-build.json` 为 `0.2.4` / Build 62。
 - v32-3 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；`browser-features.mjs` 温控多车型/尺寸/主题断言（含两行滑块、风量调节、布局对齐）及控车、预设、地图、主题等其余断言通过（关于页两处既有断言除外）；393×852 深色 C10 实测风量滑块紧接目标温度下方，车况上报 2 档，点「提高风量」变为 3 档并出现「发送空调设置」；安装包 `leapmore-build.json` 为 `0.2.4` / Build 61。

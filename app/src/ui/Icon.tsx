@@ -1,9 +1,10 @@
 import { memo } from 'react';
 
-const tailgateRear = '<path d="M3.5 6.8h8.6c4 2.2 8.4 5.4 8.4 8.1q0 1.4-1.5 1.4h-4.4M3.5 16.3h5.9"/><path d="M9.4 16.3a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0 -5.2 0Z"/>';
-const sideWindowOutline = 'M4 13.7 8.8 6.5h9.7A1.5 1.5 0 0 1 20 8v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16Z';
-const sideWindowFrame = `<path d="${sideWindowOutline}"/>`;
-const roofShadeFrame = '<rect x="5.5" y="3.5" width="13" height="17" rx="3.5"/>';
+const bold = ' stroke-width="2.15"';
+const tailgateRear = `<path d="M4.5 7.5h5.3c1.2 0 1.9.6 2.4 1.7l1.8 4.1"${bold}/><circle cx="10.8" cy="16" r="2.3"${bold}/><path d="M13.1 16h2.4c1.6 0 2.5-1 1.9-2.5l-1.5-4c-.5-1.4.2-2.5 1.6-2.5h2"${bold}/>`;
+const sideWindowOutline = 'M5.5 14.8 9.2 7.5h8.3a1.5 1.5 0 0 1 1.5 1.5v6.3a1.2 1.2 0 0 1-1.2 1.2H6.2a.7.7 0 0 1-.7-.7Z';
+const sideWindowFrame = `<path d="${sideWindowOutline}"${bold}/><path d="M4 17.4h16"${bold}/>`;
+const roofShadeFrame = `<rect x="6.2" y="3.5" width="11.6" height="17" rx="3.2"${bold}/><path d="m3.5 9.2 2.7 1.3m14.3-1.3-2.7 1.3"${bold}/>`;
 const mirrorOutline = '<path d="M3 15V9.5c0-2.5 2-4 4.5-4h4.3c3.4 0 6 2.4 6 5.4v2.3c0 1.8-1.5 3.3-3.3 3.3H6c-1.7 0-3-1-3-1.5Z"/><path d="m17.5 14 3 2.1v2.4h-3L14 16.5"/>';
 const fanBlades = [
   '<path d="M11.4 10.3C10.65 9.95 9.9 9.1 9.35 8.35C8.25 6.85 7.85 5.05 8.9 3.8C10 2.5 12.8 2.6 14.7 3.5C15.5 3.9 15.7 4.8 14.9 5.4C13.7 6.3 12.6 7.2 12.45 8.55Q12.32 9.65 11.4 10.3Z"/>',
@@ -37,24 +38,24 @@ const icons = {
     eyeClosed: '<path d="M3 9.5c2.3 3.4 5.3 5 9 5s6.7-1.6 9-5M5.5 12.5l-2 2.7M12 14.7V18M18.5 12.5l2 2.7"/>',
     edit: '<path d="m14 6 4 4M4 20l4.5-.8L20 7.7 16.3 4 4.8 15.5 4 20Z"/>',
     power: '<path d="M12 3v9m-5.4-5.4a8 8 0 1 0 10.8 0"/>',
-    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-    unlock: '<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.4-2.2"/>',
-    doorLock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.8"/><path d="M7.5 10.5V8a4.5 4.5 0 1 1 9 0v2.5M12 14v3"/>',
-    doorUnlock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.8"/><path d="M7.5 10.5V8a4.5 4.5 0 0 1 8.6-1.8M12 14v3"/>',
+    lock: `<rect x="5.5" y="10.5" width="13" height="10" rx="2.8"${bold}/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"${bold}/><path d="M12 14.3v2.4"${bold}/>`,
+    unlock: `<rect x="5.5" y="10.5" width="13" height="10" rx="2.8"${bold}/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 6.7-1.4"${bold}/><path d="M12 14.3v2.4"${bold}/>`,
+    doorLock: `<rect x="5.5" y="10.5" width="13" height="10" rx="2.8"${bold}/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"${bold}/><path d="M12 14.3v2.4"${bold}/>`,
+    doorUnlock: `<rect x="5.5" y="10.5" width="13" height="10" rx="2.8"${bold}/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 6.7-1.4"${bold}/><path d="M12 14.3v2.4"${bold}/>`,
     tailgate: tailgateRear,
-    tailgateOpen: tailgateRear + '<path d="M12.1 6.8l3.1-3.6h5.3"/>',
+    tailgateOpen: tailgateRear + `<path d="M12 7.5l3-3.4h4.5"${bold}/>`,
     heatWaves: '<path d="M6.5 20c2.7-4.1-2.7-7-.2-11.5L7.5 5M11.5 20c2.7-4.1-2.7-7-.2-11.5L12.5 5M16.5 20c2.7-4.1-2.7-7-.2-11.5L17.5 5"/>',
     windshieldHeat: '<path d="M3 6.5Q12 2.5 21 6.5l-2.8 11Q12 15.5 5.8 17.5Z"/><path d="M8.7 20c2-3-1.7-4.3.1-7.5m3.1 7.5c2-3-1.7-4.3.1-7.5m3.2 7.5c2-3-1.7-4.3.1-7.5"/>',
     fridge: '<rect x="6" y="2.5" width="12" height="18.5" rx="2.6"/><path d="M6 9h12M8.8 5.3v1.3m0 5.1v2.4M8 21v1m8-1v1"/>',
     sideMirror: mirrorOutline,
     heatedMirror: mirrorOutline + '<path d="M7 13c1.5-2-1.2-3.1.3-5m3.8 5c1.5-2-1.2-3.1.3-5" />',
-    sideWindow: `<path d="${sideWindowOutline}" transform="translate(-0.5 0)"/><path d="m9.5 14 4-4"/>`,
-    sideWindowVent: sideWindowFrame + '<path d="M7 9.2h13"/>',
-    sideWindowHalf: sideWindowFrame + '<path d="M5.1 12h14.9"/>',
+    sideWindow: sideWindowFrame,
+    sideWindowVent: sideWindowFrame + `<path d="M7 10.2h12"${bold}/>`,
+    sideWindowHalf: sideWindowFrame + `<path d="M6 12.4h13"${bold}/>`,
     sideWindowFull: sideWindowFrame,
-    sideWindowOpen: sideWindowFrame + '<path d="M7.5 12h3m2.5 0h3"/>',
-    roofShade: roofShadeFrame + '<path d="M5.5 15h13M10 12h4"/>',
-    roofShadeOpen: roofShadeFrame + '<path d="M5.5 9h13M10 6h4"/>',
+    sideWindowOpen: sideWindowFrame + `<path d="M7.5 12.4h3m2.5 0h3"${bold}/>`,
+    roofShade: roofShadeFrame + `<path d="M9 9.3h6M9 12.5h6M9 15.7h6"${bold}/>`,
+    roofShadeOpen: roofShadeFrame + `<path d="M9 7.5h6M9 10.7h6M9 13.9h6"${bold}/>`,
     climateFan: fanBlades,
     fanOff: fanBlades + '<path d="m3 3 18 18" stroke="var(--tile-face)" stroke-width="4.5"/><path d="m3 3 18 18"/>',
     seatHeater: '<path d="m3.5 5 2.3 8.5a4 4 0 0 0 3.8 3h8.8a2 2 0 0 1 0 4H10"/><path class="seat-wave wave-one" d="M9.4 12c2.7-3.5-2.1-4.9.5-8.5"/><path class="seat-wave wave-two" d="M13.8 12c2.7-3.5-2.1-4.9.5-8.5"/><path class="seat-wave wave-three" d="M18.2 12c2.7-3.5-2.1-4.9.5-8.5"/>',
