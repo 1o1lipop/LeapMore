@@ -337,7 +337,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: -.5px; }
 .mileage-value i { font-style: normal; font-size: 11px; line-height: 1; font-weight: 500; color: var(--text2); }
-.mileage-idle b { font-size: clamp(14.5px, 4.1vw, 17.5px); letter-spacing: -.3px; }
+.mileage-idle b { font-size: clamp(17px, 4.8vw, 21px); letter-spacing: -.5px; }
 /* The wave centre is measured from the bottom of the entire tile. */
 .home-entries .uc-pool { z-index: -1; inset: 0; opacity: .19; }
 .home-entries .uc-wave { top: -5px; height: 10px; }
@@ -362,7 +362,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .mileage-cell { grid-template-rows: 13px 24px; }
   .mileage-label { height: 13px; font-size: 10px; line-height: 13px; }
   .mileage-value b { font-size: 17px; }
-  .mileage-idle b { font-size: 14px; }
+  .mileage-idle b { font-size: 17px; }
 }
 @media (max-width: 380px) {
   .home-entries .entry { height: clamp(72px, 10vh, 82px); }
@@ -385,7 +385,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .mileage-value { gap: 2px; height: 20px; }
   .mileage-value b { font-size: 15px; letter-spacing: -.6px; }
   .mileage-value i { font-size: 9.5px; }
-  .mileage-idle b { font-size: 12.5px; }
+  .mileage-idle b { font-size: 15px; letter-spacing: -.6px; }
 }
 .home-caption { font-size: 11px; line-height: 17px; padding: 0 0 4px; }
 .hero[data-basic-state] { height: auto; padding-bottom: 18px; }

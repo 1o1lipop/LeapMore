@@ -23,15 +23,25 @@ export function TemperatureSlider({ reading, value, range, step = .5, disabled, 
 export function FanSlider({ range, value, onChange, disabled }: {
   range: CabinRange; value: number; onChange: (value: number) => void; disabled?: boolean;
 }) {
+  const scale = Array.from({ length: 9 }, (_, i) => i + 1);
   return <div className="fan-control">
     <div className="fan-reading"><Icon name="climateFan" size={15} /><span>风量</span><strong>{value} <small>档</small></strong></div>
-    <div className="climate-slider fan-slider">
-      <button type="button" aria-label="降低风量" disabled={disabled || value <= range.min}
-        onClick={() => onChange(value - 1)}><Icon name="minus" size={18} /></button>
-      <input type="range" aria-label="风量" aria-valuetext={value + ' 档'} min={range.min} max={range.max}
-        step={1} value={value} disabled={disabled} onChange={event => onChange(event.currentTarget.valueAsNumber)} />
-      <button type="button" aria-label="提高风量" disabled={disabled || value >= range.max}
-        onClick={() => onChange(value + 1)}><Icon name="plus" size={18} /></button>
+    <div className="fan-slider-wrap">
+      <div className="climate-slider fan-slider">
+        <button type="button" aria-label="降低风量" disabled={disabled || value <= range.min}
+          onClick={() => onChange(value - 1)}><Icon name="minus" size={20} /></button>
+        <input type="range" aria-label="风量" aria-valuetext={value + ' 档'} min={range.min} max={range.max}
+          step={1} value={value} disabled={disabled} onChange={event => onChange(event.currentTarget.valueAsNumber)} />
+        <button type="button" aria-label="提高风量" disabled={disabled || value >= range.max}
+          onClick={() => onChange(value + 1)}><Icon name="plus" size={20} /></button>
+      </div>
+      <div className="fan-scale" role="group" aria-label="风量档位刻度">
+        {scale.map(n => <button key={n} type="button" className="fan-scale-num"
+          style={{ left: `calc(12.5px + ${(n - 1) / 8} * (100% - 25px))` }}
+          disabled={disabled || n < range.min || n > range.max}
+          aria-label={'风量 ' + n + ' 档'} aria-pressed={value === n}
+          onClick={() => onChange(n)}>{n}</button>)}
+      </div>
     </div>
   </div>;
 }
