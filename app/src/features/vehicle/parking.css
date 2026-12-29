@@ -33,14 +33,15 @@
 .location-map .apple-map-error { left: var(--map-side); right: auto; bottom: calc(var(--map-bottom) + 34px); }
 .location-page .amap-car {
   width: 44px; height: 44px; padding: 0; border: 0; color: white; background: none; box-shadow: none;
+  line-height: 0; font-size: 0;
 }
 .location-page .amap-car::before {
-  content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
-  width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid white;
+  content: ''; position: absolute; inset: 0; margin: auto; width: 28px; height: 28px;
+  border-radius: 50%; border: 1.5px solid white;
   background: linear-gradient(#398cf8, #1864ca);
   box-shadow: 0 3px 9px #17467952, 0 0 0 5px #2376ec25, 0 0 0 6px #2376ec2e;
 }
-.location-page .amap-car svg { position: relative; z-index: 1; }
+.location-page .amap-car svg { position: absolute; inset: 0; margin: auto; z-index: 1; display: block; }
 .location-map .amap-car:active { filter: brightness(.9); }
 /* Keep map tiles intact when the address editor changes the page height. */
 :root[data-platform=android] .location-map .amap-tiles { transform: translateZ(0); }

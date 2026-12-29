@@ -48,9 +48,10 @@
 | `v32-7` | 65 | **未同步** | 地图与定位标二次微调：① `widgetMapSnapshot` 画布升至 3 倍密度 `960×756`，两条地图源同时升 zoom 18（高德 `density=3/4` 绘制 `192px` 瓦片、Apple MapKit `zoom:18, 1152×768` 按 `options.scale=2` 以 `density=3/2` 绘制），保持 v32-6 各自的地理框与 `0.74/0.60` 锚点不变，源像素密度更高；烤入蓝点半径由 `34/20/14`（2x）缩至 `36/21/14`（3x，视觉约再小 30%），`widgetMapRevision` 5→6；② 首页 `.map-pin` 再缩至 `34px` + `22px`（≤380px 为 `30px` + `19px`），App 内组件预览 `.widget-map .map-pin` 缩至 `28px` + `20px`；③ 首页底部四列里程条 `.mileage-cell` 改为 `align-items:center; text-align:center` 并对后续列改用对称 `padding-inline:5px`（≤359px 为 `3px`），文字与数值在各自列内居中 | 用户截图反馈 |
 | `v32-8` | 66 | **未同步** | 「车辆位置」详情页地图中心蓝色车标缩小：`.location-page .amap-car` 保留 `44×44` 点击热区，改为透明按钮，可见圆标由 `::before` 绘制并缩至 `34×34`、白边 `2.5→2px`、蓝色光晕 `10/11→7/8px`；`AmapView.tsx` 中 `mapWindow` 车标图标由 `24→18px`，中心对齐不变 | 用户截图反馈 |
 | `v32-9` | 67 | **未同步** | 「车辆位置」页蓝色车标再缩一档：可见圆标 `34→28×28px`、白边 `2→1.5px`、光晕 `7/8→5/6px`，车标 SVG `18→15px`；`44×44` 点击热区与居中不变 | 用户反馈仍偏大 |
+| `v32-10` | 68 | **未同步** | 修正「车辆位置」页车标在 iOS WebKit 中与圆标不同心：可见圆标与 SVG 同用 `position:absolute; inset:0; margin:auto` 在 `44×44` 按钮内居中（取消 `translate(-50%,-50%)` 与按钮网格内容盒的差异），并对按钮设 `line-height:0; font-size:0`、对 SVG 设 `display:block`；尺寸与 v32-9 一致 | 用户反馈图标不在圆圈正中间 |
 
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-9-mapui-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 启动屏白底修正 + 重签与 v32-6 / v32-7 / v32-8 / v32-9 首页、车辆位置页与大号组件的定位标和地图清晰度优化）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-10-mapui-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 启动屏白底修正 + 重签与 v32-6～v32-10 首页、车辆位置页与大号组件的定位标、同心对齐和地图清晰度优化）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
 - 风量滑块是否最终改变车端档位取决于车端在自动空调模式下是否接受指令 170 的 `windlevel`；上游原按车型硬件权限（ability 6 / 权限 12）隐藏该控件，放开仅影响显示与指令下发，不改变空调模式判定。
 - 曾被测试后放弃的共享车哨兵放开改动（早期本地迭代，已回退并归档移出 `/workspace`），原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
@@ -191,6 +192,7 @@
 
 ## 验证
 
+- v32-10-mapui 实测：`npm run build`（Build 68）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过，`browser-features.mjs` 车辆位置页定位标断言通过（第 949 行关于页既有失败除外）；393×852 浅/深双主题实测 `.location-page .amap-car` 点击热区 `44×44`、圆标与 SVG 均为 `position:absolute; inset:0; margin:auto` 同心居中、可见圆标 `28×28`、SVG `15×15`，中心偏差 0px；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-9-mapui 实测：`npm run build`（Build 67）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过，`browser-features.mjs` 车辆位置页定位标断言通过（第 949 行关于页既有失败除外）；393×852 浅/深双主题实测 `.location-page .amap-car` 点击热区 `44×44`、可见圆标 `28×28` + `1.5px` 白边、光晕 `5/6px`、车标 SVG `15×15`，中心偏差 0px；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-8-mapui 实测：`npm run build`（Build 66）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过，`browser-features.mjs` 车辆位置页定位标居中与点击尺寸断言（第 487–488 行）通过（第 949 行关于页「无公开安装包时不拼接虚假下载地址」为 v24 移除更新按钮后的既有失败）；393×852 浅/深双主题实测 `.location-page .amap-car` 点击热区 `44×44`、可见圆标 `34×34` + `2px` 白边、光晕 `7/8px`、车标 SVG `18×18`，中心偏差 0px；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
 - v32-7-mapui 实测：`npm run build`（Build 65）、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 全部通过；393×852 浅/深双主题 CDP 实测图标模式 `.tile-actions` 末按钮距右 12px / 距底 10px、首页 `.map-pin` 为 `34×34`、底部 `.mileage-cell` 四列 `align-items:center; text-align:center` 且标签与数值中心偏差 ≤0.01px；`widgetMapSnapshot` 3x 画布 `960×756`、`widgetMapRevision=6`，Apple 与高德各自的地理框与 v32-6 等价，仅源像素密度与蓝点尺寸变化；安装包仅 `public` 与 ad-hoc 重签变化，`Info.plist`、`Assets.car`、Mach-O 代码段逐字节未变。
