@@ -8,11 +8,11 @@
     calc(var(--app-height) - 76px - var(--nav-bottom) - 104px - 180px - (var(--sw) - 48px) / 2)
   );
   --home-side: 18px;
-  --disc: linear-gradient(180deg, #ffffff, #f0f6fb);
+  --disc: #fbfdffed;
   --float: #fffffff0;
   --float-rim: #ffffffeb;
   --tile-ink: #24384a;
-  --disc-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 #1e3a5a1f, 0 1px 2px #1f374c14, 0 5px 12px -3px #223a5226, 0 12px 22px -10px #223a522e;
+  --disc-shadow: 0 1px 3px #1f374c12, 0 3px 10px #223a520f;
   --trim: clamp(0px, (var(--stage-height) + var(--sw) * .5 + 277px + var(--nav-bottom) - var(--app-height)) * .55, 18px);
   display: flex; flex-direction: column;
   /* Anchor the whole lower block right above the navigation capsule, so spare
@@ -21,11 +21,11 @@
   min-height: calc(var(--app-height) - var(--nav-bottom) - var(--nav-bar-height) - 4px);
 }
 html[data-theme="dark"] .home {
-  --disc: linear-gradient(180deg, #324252, #222e3a);
+  --disc: #263544;
   --float: #19232de8;
   --float-rim: #a5bbd238;
   --tile-ink: #edf3f8;
-  --disc-shadow: inset 0 1px 0 #d6e9fb29, inset 0 -1px 0 #00000073, 0 1px 2px #00000080, 0 5px 12px -3px #00000073, 0 14px 26px -12px #00000099;
+  --disc-shadow: 0 2px 8px #0308102b, inset 0 1px 0 #a5bbd214;
 }
 .home button { cursor: pointer; }
 .home button:disabled { cursor: default; opacity: .46; }
@@ -204,7 +204,7 @@ html[data-accent]:not([data-accent=blue]) .hero-actions .act:not([data-open]) .c
 .home-cards .grid2 { gap: var(--tile-gap); }
 /* Keep map and climate content in their own layer when Android resizes the 3D view. */
 html[data-platform=android] .home-cards .grid2 { transform: translateZ(0); }
-.home-cards .grid2 > .card { min-width: 0; aspect-ratio: 1.08; border-radius: var(--tile-radius); box-shadow: var(--tile-raise); }
+.home-cards .grid2 > .card { min-width: 0; aspect-ratio: 1.08; border-radius: var(--tile-radius); box-shadow: none; }
 /* Explicitly clip composited map tiles during iOS scrolling and view transitions. */
 .home-cards .grid2 > .map-card { overflow: hidden; clip-path: inset(0 round var(--tile-radius)); }
 .home-cards .grid2 > :is(.climate,.map-card) { padding: 0; isolation: isolate; }
@@ -258,12 +258,8 @@ html[data-theme=dark] .temp-grip { background: #f4f8fc; border-color: #8ca5bb; }
 .tile-actions button { min-width: 44px; width: auto; flex: 1; height: 44px; border: 0; padding: 0; pointer-events: auto;
   font: inherit; font-weight: 500; font-size: 13px; background: none; color: var(--tile-ink); border-radius: 24px; display: grid; align-items: center; justify-items: stretch; }
 .tile-actions button > span { display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: inherit; height: 38px;
-  background: var(--float); border: 1px solid var(--float-rim);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(24, 46, 72, 0.1), 0 2px 7px #243c581a, 0 1px 2px #243c580f; }
-html[data-theme="dark"] .tile-actions button > span {
-  box-shadow: inset 0 1px 0 #d9ecff29, inset 0 -1px 0 #00000059, 0 2px 7px #00000059, 0 1px 2px #00000073; }
-.climate .fan-face, .climate .preset-actions button > span {
-  box-shadow: inset 0 1px 0 #ffffffd9, inset 0 -1px 0 #1c344e1c, 0 1px 3px #19263317, 0 4px 9px -3px #19263324; }
+  background: var(--float); border: 1px solid var(--float-rim); box-shadow: 0 2px 7px #243c5813,0 1px 2px #243c580a; }
+.climate .fan-face, .climate .preset-actions button > span { box-shadow: 0 1px 3px #1926330e; }
 .tile-actions button[data-on] span { background: #e2efff; color: #145ea6; }
 .tile-actions button[data-warm] span { background: #ffefe6; color: #a34b28; }
 html[data-theme=dark] .tile-actions button[data-on] span { color: #b8dbff; background: #294860; border-color: #5480a6; }
@@ -327,8 +323,7 @@ html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
 .home-entries .home-mileage {
   grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px;
   min-height: 62px; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
-  position: relative; isolation: isolate;
-  background: var(--tab-glass); box-shadow: var(--tile-raise);
+  background: var(--tab-glass); box-shadow: var(--tab-shadow);
   -webkit-backdrop-filter: var(--tab-filter); backdrop-filter: var(--tab-filter);
 }
 .mileage-cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
