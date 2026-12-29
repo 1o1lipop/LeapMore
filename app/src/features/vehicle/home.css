@@ -328,11 +328,12 @@ html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
   min-height: 62px; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
   background: var(--tile-surface); box-shadow: none;
 }
-.mileage-cell { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.mileage-cell { min-width: 0; display: grid; grid-template-rows: 14px 24px; align-content: center; row-gap: 2px; }
 .mileage-cell + .mileage-cell { padding-left: 10px; box-shadow: inset 1px 0 0 rgba(120, 145, 170, .18); }
 html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 rgba(190, 214, 238, .14); }
-.mileage-label { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
-.mileage-value { display: flex; align-items: baseline; gap: 3px;
+.mileage-label { display: flex; align-items: center; height: 14px;
+  font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
+.mileage-value { display: flex; align-items: baseline; gap: 3px; height: 24px;
   font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: -.5px; }
 .mileage-value i { font-style: normal; font-size: 11px; line-height: 1; font-weight: 500; color: var(--text2); }
@@ -358,7 +359,8 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .tire-corner b { font-size: 13.5px; }
   .tire-car-icon { width: 23px; height: 50px; }
   .home-entries .home-mileage { min-height: 50px; padding: 5px 11px 6px; }
-  .mileage-label { font-size: 10px; line-height: 13px; }
+  .mileage-cell { grid-template-rows: 13px 24px; }
+  .mileage-label { height: 13px; font-size: 10px; line-height: 13px; }
   .mileage-value b { font-size: 17px; }
   .mileage-idle b { font-size: 14px; }
 }
@@ -377,9 +379,10 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .tire-corner small { font-size: 8.5px; margin-top: 1px; }
   .tire-car-icon { width: 21px; height: 48px; }
   .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; column-gap: 4px; }
+  .mileage-cell { grid-template-rows: 14px 20px; }
   .mileage-cell + .mileage-cell { padding-left: 5px; }
   .mileage-label { font-size: 9.5px; letter-spacing: -.3px; }
-  .mileage-value { gap: 2px; }
+  .mileage-value { gap: 2px; height: 20px; }
   .mileage-value b { font-size: 15px; letter-spacing: -.6px; }
   .mileage-value i { font-size: 9.5px; }
   .mileage-idle b { font-size: 12.5px; }
@@ -604,12 +607,14 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .anchored-dialog.app-dialog .sheet.fan-bubble {
   display: block; width: 292px; max-width: calc(100% - 24px); padding: 15px 16px 12px; border-radius: 21px;
 }
-.fan-sheet-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 14px; }
+.fan-sheet-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 4px; }
 .fan-sheet-head > span:first-child { font-size: 13.5px; font-weight: 600; color: var(--text); }
 .fan-sheet-value { font-size: 11px; font-weight: 500; color: var(--text2); }
 .fan-sheet-value b { font: 700 19px/1 var(--numeric); color: var(--accent); margin-right: 2px; }
+.fan-progress-rail { position: relative; height: 30px; display: flex; align-items: center; }
+.fan-progress-hit { position: absolute; inset: 0; z-index: 2; touch-action: none; cursor: pointer; border-radius: 12px; }
 .fan-progress-track {
-  position: relative; height: 8px; margin: 0 0 3px; border-radius: 999px;
+  position: relative; flex: 1; min-width: 0; height: 8px; margin: 0; border-radius: 999px;
   background: var(--card-2); box-shadow: inset 0 1px 2px rgba(10, 30, 50, .07);
 }
 .fan-progress-fill {
@@ -621,7 +626,10 @@ html[data-theme="dark"] .handset-player { background: #233343; }
   transform: translate(-50%, -50%); border-radius: 50%;
   background: var(--card); border: 2.5px solid var(--accent);
   box-shadow: 0 2px 7px rgba(15, 35, 55, .18);
+  transition: transform .12s ease-out;
 }
+.fan-progress-rail:active .fan-progress-thumb { transform: translate(-50%, -50%) scale(1.12); }
+.fan-progress-rail:focus-within .fan-progress-thumb { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .26), 0 2px 7px rgba(15, 35, 55, .18); }
 .fan-progress-scale { display: grid; grid-template-columns: repeat(var(--fan-steps), minmax(0, 1fr)); }
 .anchored-dialog .sheet .fan-progress-step {
   width: 100%; height: 28px; min-height: 28px; padding: 0; border-radius: 8px; background: none;
