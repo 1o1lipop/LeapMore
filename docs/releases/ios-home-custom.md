@@ -44,8 +44,10 @@
 | `v32-4` | 62 | **未同步** | 浅色模式下首次打开 App 的闪黑缓解：`index.html` 初始 `color-scheme` 由 `light dark` 改为 `light`，内联脚本同步设置 `meta[name=color-scheme]` 为当前主题对应的 `light` / `dark`，内联样式加入 `color-scheme:only light`（深色 `dark`），避免 iOS 系统深色 + App 浅色时 WKWebView 在外部 CSS 加载前按系统深色绘制默认黑底 | 用户录屏复现 |
 | `v32-5` | 63 | **未同步** | 经逐帧核对录屏确认浅色启动黑帧来自原生 `LaunchScreen.storyboardc` 中铺满屏幕的 `Splash` 启动图（黑底绿色 L+ 标志），与前端主题无关；按用户授权对 `Payload/App.app/Info.plist` 做最小改动：移除 `UILaunchStoryboardName`，改用 iOS 14+ `UILaunchScreen = {}` 系统默认启动背景（浅色为白、深色为黑），并移除已无引用的 `Base.lproj/LaunchScreen.storyboardc/` 三个 nib 文件。随后用 `ldid -w -S<原 entitlements>` 对主 bundle 做浅层 ad-hoc 重签（`flags=0x2`，与原包一致），重建 `_CodeSignature/CodeResources` 并核对 CodeDirectory 的 Info.plist / CodeResources / entitlements 槽位哈希全部匹配。不重编原生代码，Mach-O 代码段与子 bundle（Frameworks / LeapWidget）逐字节未变 | 用户录屏复现 + 逐帧验证 + 用户授权重签 |
 
+| `v32-6` | 64 | **未同步** | 首页与大号组件的地图细节优化：① 图标模式（`.vehicle-surfaces[data-icons]`）下 `.tile-actions` 由 `justify-content:center` 改为 `flex-end`，「鸣笛寻车 / 驻车照片」圆按钮靠右下角对齐，不再压在地图中央；② 首页 `.map-pin` 定位圆标由 `54px` + `35px` 图标缩至 `42px` + `27px`（小屏 `46/32` → `36/24`）；③ `widgetMapSnapshot` 改用 2 倍像素密度画布 `640×504`（保持锚点比例 `0.74/0.60` 与原生裁剪公式一致），高德瓦片升 zoom 17、Apple MapKit 请求 `zoom:17, 1024×672` 并按 `options.scale=2` 原分辨率绘制，结束烤入的蓝点半径按 2x 画布缩至 `34/20/14`（视觉约缩小 30%），JPEG 质量 `.92`，`widgetMapRevision` 4→5 以刷新旧缓存 | 用户截图反馈 |
+
 - 未同步上游 0.2.4 的其余改动：HTTP 加密配对的 IPv6 / 域名 / 端口映射依赖原生 `BackendTransport.swift` 等放宽 `isLANBase` 校验，而本 IPA 仅替换 `public`、原生仍是官方 0.2.2，单独改前端会造成「表单放行、原生拒绝」；详情地图加载遮罩依赖上游 0.2.3 对 `AmapView.tsx` 的 232 行改动与新增 `TripMapReveal.tsx`，与当前 v18 界面分支分叉过大，未整搬。
-- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-5-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定与 v32-5 启动屏白底修正 + 重签）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
+- 当前本地产物：`LeapMore-v0.2.4-ios-home-v32-6-mapui-signed.ipa` / `.zip`（仅 `/workspace/`，无 GitHub Release；已累积包含 v32-1 闪白修复、v32-2 座舱边缘羽化、v32-3 风量滑块、v32-4 首屏 `color-scheme` 锁定、v32-5 启动屏白底修正 + 重签与 v32-6 首页地图按钮/定位标与大号组件地图清晰度优化）；`v31-1` 产物已由 v32 正式包取代，`v32-5` 未重签版本已由 `v32-5-signed` 取代。
 - 风量滑块是否最终改变车端档位取决于车端在自动空调模式下是否接受指令 170 的 `windlevel`；上游原按车型硬件权限（ability 6 / 权限 12）隐藏该控件，放开仅影响显示与指令下发，不改变空调模式判定。
 - 曾被测试后放弃的共享车哨兵放开改动（早期本地迭代，已回退并归档移出 `/workspace`），原因是零跑云端拒绝向共享账号下发哨兵指令 400，前端无法绕过云端授权。
 
@@ -186,6 +188,7 @@
 
 ## 验证
 
+- v32-6-mapui 实测：`npm run build`、`pnpm typecheck`、`npm test` 404 项、`browser-home`、`browser-comfort` 通过；393×852 浅/深双主题在图标模式下实测地图卡片 `.tile-actions` 按钮靠右下对齐（距右边 12px、距底 10px），`.map-pin` 为 `42×42` 居中于锚点，无错位；`widgetMapSnapshot` 2 倍画布与原生 `LeapWidget.swift` 锚点比例、覆盖范围等价，仅像素密度翻倍；安装包 8,159,725 字节，SHA-256 `23f33dd6b09125bb5faee4e38d2887824c918c75f331828919a98e78c72e8e7d`，浅层 ad-hoc `flags=0x2`、CodeResources 101/99 项全匹配、Mach-O 代码段未变。
 - `pnpm typecheck` 通过；`npm test` 404 项通过（含地图暗色调、小组件地图色调、胎压测试）。
 - v32-5-signed 实测：在 v32-5 基础上移除 3 个旧启动屏 nib、浅层 ad-hoc 重签主 bundle（`App` 与 `_CodeSignature/CodeResources` 变化，`App` 仅 load commands 与签名区变化、代码段 `8192..__LINKEDIT` 逐字节不变，entitlements 保持 `group.com.leapmore.app`），CodeDirectory `flags=0x2(adhoc)` 与 v32 / v32-4 一致，slot -1（Info.plist）、slot -3（CodeResources）、slot -5（entitlements）哈希及 CodeResources 的 101 项 `files` / 99 项 `files2` 全部匹配；`CFBundleIdentifier=com.leapmore.app`、显示名 `LeapMore`、可执行文件 `App`、原生版本 `0.2.2 / 39` 均与旧包一致，故 iOS 视为同一 App，删除旧 App 后重装不会残留双图标或旧启动屏快照。产物 8,159,702 字节，SHA-256 `64ec139867304a669de089d1a60ece6cee017f89b0a41c1a905730e3131192de`；仍需真机删除旧 App 重装后确认浅色启动白底。
 - v32-4 实测：`npm run build`、`npm test` 404 项通过；`browser-home`、`browser-comfort` 通过；阻断全部外部 CSS/JS 后实测「系统深色 + App 浅色」首屏为 `color-scheme: light only`、`body: rgb(255, 255, 255)`、`meta[name=color-scheme]: light`，「系统深色 + App 深色」为 `dark` / `rgb(19, 25, 31)` / `dark`，「系统浅色 + 跟随系统」为 `light only` / `rgb(255, 255, 255)`，`widget-control` 保持透明；安装包 `leapmore-build.json` 为 `0.2.4` / Build 62。

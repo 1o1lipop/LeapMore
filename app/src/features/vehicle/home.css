@@ -273,9 +273,9 @@ html[data-theme=dark] .tile-actions button[data-warm] span { color: #ffc3a2; bac
 .home-map-title + .map-missing { margin-top: 4px; }
 .demo-roads { position: absolute; z-index: -1; top: -9px; right: -30px; }
 .map-missing { position: relative; color: var(--text2); font-size: 13px; }
-.map-pin { position: absolute; transform: translate(-50%,-50%); display: grid; place-items: center; width: 54px; height: 54px;
+.map-pin { position: absolute; transform: translate(-50%,-50%); display: grid; place-items: center; width: 42px; height: 42px;
   z-index: 1; border-radius: 50%; background: rgba(var(--accent-rgb),.16); }
-.map-pin svg { width: 35px; height: 35px; border: 2px solid white; padding: 6px; color: var(--on-accent); background: var(--accent);
+.map-pin svg { width: 27px; height: 27px; border: 2px solid white; padding: 5px; color: var(--on-accent); background: var(--accent);
   border-radius: 50%; box-shadow: 0 2px 6px #1d4f9433; }
 html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 .widget[data-widget-theme=dark] .demo-roads {
@@ -418,8 +418,8 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .climate-link { padding: 9px 13px; }
   .home-cards .grid2 { --fan-top: 9px; --fan-right: 10px; }
   .home-map-link { padding: 13px; }
-  .map-pin { width: 46px; height: 46px; }
-  .map-pin svg { width: 32px; height: 32px; }
+  .map-pin { width: 36px; height: 36px; }
+  .map-pin svg { width: 24px; height: 24px; }
 }
 @media (max-width: 359px) {
   .home { --home-side: 12px; --stage-height: calc(285px + var(--page-top)); }
@@ -572,7 +572,7 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 }
 .handset-sheet .cabin-remote-page > .seg { border: none; margin-bottom: 14px; }
 
-.vehicle-surfaces[data-icons] .tile-actions { gap: 12px; justify-content: center; }
+.vehicle-surfaces[data-icons] .tile-actions { gap: 12px; justify-content: flex-end; }
 .vehicle-surfaces[data-icons] .tile-actions button { flex: none; width: var(--tap-size); height: var(--tap-size); border-radius: 50%; }
 .vehicle-surfaces[data-icons] .tile-actions button > span { width: 100%; height: 100%; font-size: 0; gap: 0; border: none; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
