@@ -328,11 +328,14 @@ html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
   min-height: 62px; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
   background: var(--tile-surface); box-shadow: none;
 }
-.mileage-cell { min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center; gap: 2px; padding-inline: 5px; }
+.mileage-cell { min-width: 0; display: grid; grid-template-rows: 14px 24px; align-items: center; justify-items: center;
+  text-align: center; align-content: center; row-gap: 2px; padding-inline: 5px; }
 .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 rgba(120, 145, 170, .18); }
 html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 rgba(190, 214, 238, .14); }
-.mileage-label { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
-.mileage-value { display: flex; align-items: baseline; justify-content: center; gap: 3px; min-height: 24px; font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mileage-label { display: flex; align-items: center; justify-content: center; height: 14px; font-size: 11px; line-height: 14px;
+  font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
+.mileage-value { display: flex; align-items: baseline; justify-content: center; gap: 3px; height: 24px;
+  font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: -.5px; }
 .mileage-value i { font-style: normal; font-size: 11px; line-height: 1; font-weight: 500; color: var(--text2); }
 .mileage-idle b { font-size: clamp(17px, 4.8vw, 21px); letter-spacing: -.5px; }
@@ -357,7 +360,8 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .tire-corner b { font-size: 13.5px; }
   .tire-car-icon { width: 23px; height: 50px; }
   .home-entries .home-mileage { min-height: 50px; padding: 5px 11px 6px; }
-  .mileage-label { font-size: 10px; line-height: 13px; }
+  .mileage-cell { grid-template-rows: 13px 24px; }
+  .mileage-label { height: 13px; font-size: 10px; line-height: 13px; }
   .mileage-value b { font-size: 17px; }
   .mileage-idle b { font-size: 17px; }
 }
@@ -376,9 +380,9 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .tire-corner small { font-size: 8.5px; margin-top: 1px; }
   .tire-car-icon { width: 21px; height: 48px; }
   .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; column-gap: 4px; }
-  .mileage-cell { padding-inline: 3px; }
+  .mileage-cell { grid-template-rows: 14px 20px; padding-inline: 3px; }
   .mileage-label { font-size: 9.5px; letter-spacing: -.3px; }
-  .mileage-value { gap: 2px; min-height: 20px; }
+  .mileage-value { gap: 2px; height: 20px; }
   .mileage-value b { font-size: 15px; letter-spacing: -.6px; }
   .mileage-value i { font-size: 9.5px; }
   .mileage-idle b { font-size: 15px; letter-spacing: -.6px; }
@@ -581,16 +585,42 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
 /* Three actions fit the climate tile in both labelled and icon-only appearances. */
 .preset-actions button > span { flex-direction: column; gap: 1px; font-size: 11px; }
-.preset-actions .fan-level-badge { font: 600 10px/1.1 var(--numeric); font-style: normal; color: inherit; letter-spacing: -.2px; }
+.fan-level-icon { position: relative; display: grid; place-items: center; width: 22px; height: 22px; }
+.fan-level-icon svg { width: 22px; height: 22px; }
+.preset-actions .fan-level-badge {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--fan-pill-solid, #fff); color: inherit; font: 700 9px/1 var(--numeric);
+  font-style: normal; letter-spacing: -.2px;
+}
+.fan-level-btn > span { --fan-pill-solid: #fff; }
+.fan-level-btn[data-on] > span { --fan-pill-solid: #e2efff; }
+html[data-theme=dark] .fan-level-btn > span { --fan-pill-solid: #19232d; }
+html[data-theme=dark] .fan-level-btn[data-on] > span { --fan-pill-solid: #294860; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 6px; justify-content: center; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 20px; height: 20px; }
+.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 22px; height: 22px; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions button > span { gap: 1px; }
-.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { font-size: 9.5px; }
 @media (max-width: 359px) {
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 4px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions button { min-width: 40px; width: 40px; height: 40px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 18px; height: 18px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 20px; height: 20px; }
 }
+
+/* Fan level picker: compact 4x2 grid, fan icon above the level number. */
+.anchored-dialog.app-dialog .sheet.fan-bubble {
+  display: block; width: 272px; max-width: calc(100% - 24px); padding: 10px 10px 11px; border-radius: 20px;
+}
+.fan-bubble .fan-sheet-title { text-align: center; font-size: 11px; font-weight: 600; color: var(--text2); margin: 0 0 8px; letter-spacing: .2px; }
+.fan-level-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.anchored-dialog .sheet .fan-level-opt {
+  flex: 0 0 calc((100% - 18px) / 4); width: auto; min-height: 56px; gap: 3px; border-radius: 13px; padding: 6px 0;
+  background: var(--card-2); color: var(--text2); font: 600 14px/1.1 var(--numeric);
+}
+.anchored-dialog .sheet .fan-level-opt svg { width: 19px; height: 19px; flex: none; }
+.anchored-dialog .sheet .fan-level-opt span { font-size: 14px; line-height: 16px; }
+.anchored-dialog .sheet .fan-level-opt[aria-pressed=true] { background: rgba(var(--accent-rgb), .14); color: var(--accent); }
 
 /* Keep the pin and the action pills on their own composited layers while the
    tab swipe translates the page: WebKit otherwise drops them under the baked

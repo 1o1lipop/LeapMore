@@ -74,7 +74,7 @@ try{
  assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.home-entries > .entry'), entry => entry.textContent.trim())`),
    ['充电管理', '240kPa240kPa230kPa230kPa', '车辆控制']);
  assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.home-mileage .mileage-label'), label => label.textContent)`),
-   ['总里程', '充电功率', '电池温度', '充电后行驶']);
+   ['总里程', '充电功率', '电池最低温', '充电后行驶']);
  assert.equal(await b.run(`document.querySelector('.home-mileage').innerText.includes('未充电')`), true);
  const tiles = await cardSurfaces('.home-cards .grid2 > .card, .home-entries > .entry');
  assert.equal(tiles.length, 5);

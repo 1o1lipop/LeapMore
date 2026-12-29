@@ -2018,7 +2018,7 @@ sessionTests: try {
   await until(tab, '!!document.querySelector(\'.location-map .amap-view[data-map-style="vector"]\')');
   await tab.run('location.hash="/charging"');
   await text(tab, /80%/);
-  await text(tab, /电池温度\s*0\.0\s*°C/);
+  await text(tab, /电池最低温\s*0\.0\s*°C/);
   // Build 36 removed the temperature-source caption. Keep checking the heating bit independently of the card.
   assert.equal(await tab.run(`import('/src/data/cloud/LiveClient.ts').then(({mapState}) =>
     mapState('fixture-car', '${vehicle.vin}', {data:{signalMap:{sts:Date.now(),1182:0,1186:1}}}, false).batteryHeating)`), true);
@@ -2424,7 +2424,7 @@ sessionTests: try {
   await text(tab, /估算充入电量/);
   await text(tab, /平均采样功率/);
   await text(tab, /估算取电\s*0\.8\s*kWh/);
-  await text(tab, /电池温度\s*-2\.5\s*°C/);
+  await text(tab, /电池最低温\s*-2\.5\s*°C/);
   await until(tab, `document.querySelector('.charge-place-value')?.textContent === ${JSON.stringify(amapAddress)}`);
   await tab.run(`location.hash="/charges/official-${started}-${ended}"`);
   await until(tab, 'document.querySelector(".charge-info")?.textContent.includes("官方充入电量")');

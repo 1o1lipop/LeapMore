@@ -230,7 +230,7 @@ try {
   }
   async function checkIdle() {
     assert.deepEqual(await batteryLayout(), chargingLayout, '缺少充电数据时，电池卡和保留读数的位置与尺寸不变');
-    assert.deepEqual(await b.run('Array.from(document.querySelectorAll(".uc-metrics dt"), item => item.textContent)'), ['电池温度']);
+    assert.deepEqual(await b.run('Array.from(document.querySelectorAll(".uc-metrics dt"), item => item.textContent)'), ['电池最低温']);
     assert.doesNotMatch(await b.run('document.querySelector(".charging-status").innerText'), /上次充电|本次充入|充电时长|更新/);
   }
   await plug('充电中');

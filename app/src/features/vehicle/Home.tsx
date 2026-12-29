@@ -114,7 +114,7 @@ function MileageStrip({ active }: { active: boolean }) {
         : <span className="mileage-value mileage-idle"><b>{charging ? '—' : '未充电'}</b></span>}
     </div>
     <div className="mileage-cell">
-      <span className="mileage-label">电池温度</span>
+      <span className="mileage-label">电池最低温</span>
       <span className="mileage-value"><b>{temp === null ? '—' : value(temp, 1)}</b><i>°C</i></span>
     </div>
     <div className="mileage-cell">

@@ -165,7 +165,7 @@ export function Timeline({ title, unit, samples, primarySamples = samples, tempe
         field: 'value', low: 0, high: axisStep(Math.max(1, peak)) * divisions, available: Number.isFinite(peak) },
       { key: 'soc', label: '电量', unit: '%', color: 'var(--accent)', points: samples,
         field: 'soc', low: socBottom, high: detailSoc ? socBottom + 20 : 100, available: Number.isFinite(minSoc) },
-      { key: 'temp', label: '电池温度', unit: '°C', color: 'var(--sample-temp)', points: temperature, field: 'value',
+      { key: 'temp', label: unit === 'kW' ? '电池最低温' : '电池温度', unit: '°C', color: 'var(--sample-temp)', points: temperature, field: 'value',
         low: tempBottom, high: Math.max(tempBottom + 2 * tempStep, Math.ceil((maxTemp + .25) / tempStep) * tempStep), available: Number.isFinite(minTemp) },
     ];
   }, [samples, primarySamples, temperature, unit]);

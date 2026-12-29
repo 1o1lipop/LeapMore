@@ -151,16 +151,21 @@ export function HomeClimate({ active }: { active: boolean }) {
       {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked}
         onClick={e => setFanSheet(e.currentTarget)} aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
         data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}>
-        <span><Icon name="climateFan" size={18} /><i className="fan-level-badge">{c.climate.fan}档</i></span></button>}
+        <span><span className="fan-level-icon"><Icon name="climateFan" size={22} /><i className="fan-level-badge">{c.climate.fan}</i></span></span></button>}
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}
         onClick={() => { setPreset(undefined); c.preset(p); }}><Icon name={p[1]} size={21} />{p[0]}</button>)}
     </Sheet>}
-    {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble" decorated={false} close={() => setFanSheet(undefined)}>
-      {fanLevels.map(n => <button key={n} className="preset-opt" disabled={blocked} aria-pressed={c.climate.fan === n}
-        onClick={() => { setFanSheet(undefined); c.ask(c.climateCommand({ fan: n }, '风量 ' + n + ' 档')); }}>
-        <Icon name="climateFan" size={19} />{n} 档</button>)}
+    {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble fan-bubble" decorated={false} close={() => setFanSheet(undefined)}>
+      <div className="fan-sheet-title">风量档位</div>
+      <div className="fan-level-grid" role="group" aria-label="风量档位">
+        {fanLevels.map(n => <button key={n} type="button" className="fan-level-opt" disabled={blocked}
+          aria-label={'风量 ' + n + ' 档'} aria-pressed={c.climate.fan === n}
+          onClick={() => { setFanSheet(undefined); c.ask(c.climateCommand({ fan: n }, '风量 ' + n + ' 档')); }}>
+          <Icon name="climateFan" size={20} /><span>{n}</span>
+        </button>)}
+      </div>
     </Sheet>}
   </section>
     {writable && <div className="temp-popover">
