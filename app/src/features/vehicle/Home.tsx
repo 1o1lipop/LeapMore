@@ -76,12 +76,12 @@ function TireTile({ tires, range }: {
       <span className="tire-quad" aria-hidden="true">
         {corner(rows[0][0], 'tl')}
         {corner(rows[0][1], 'tr')}
-        <svg className="tire-car-icon" viewBox="0 0 56 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect className="tire-car-wheel" x="0" y="16" width="6.5" height="16" rx="3.2" />
-          <rect className="tire-car-wheel" x="49.5" y="16" width="6.5" height="16" rx="3.2" />
-          <rect className="tire-car-wheel" x="0" y="68" width="6.5" height="16" rx="3.2" />
-          <rect className="tire-car-wheel" x="49.5" y="68" width="6.5" height="16" rx="3.2" />
-          <path className="tire-car-body" d="M28 5C38 5 43.5 11 44.8 22L45.5 77C45.8 88 39 95 28 95S10.2 88 10.5 77L11.2 22C12.5 11 18 5 28 5Z" />
+        <svg className="tire-car-icon" viewBox="0 0 56 100" aria-hidden="true">
+          <rect className="tire-car-wheel" x="4" y="18" width="6.5" height="17" rx="3.2" />
+          <rect className="tire-car-wheel" x="45.5" y="18" width="6.5" height="17" rx="3.2" />
+          <rect className="tire-car-wheel" x="4" y="65" width="6.5" height="17" rx="3.2" />
+          <rect className="tire-car-wheel" x="45.5" y="65" width="6.5" height="17" rx="3.2" />
+          <path className="tire-car-body" d="M28 5C39 5 45 11 46.5 22L47.5 77C47.8 88 41 95 28 95S8.2 88 8.5 77L9.5 22C11 11 17 5 28 5Z" />
           <path className="tire-car-glass" d="M15.5 25Q28 18.5 40.5 25L38 40Q28 37 18 40Z" />
           <rect className="tire-car-glass" x="18" y="44" width="20" height="27" rx="6" />
           <path className="tire-car-line" d="M16 80H40M11 30V70M45 30V70" />
