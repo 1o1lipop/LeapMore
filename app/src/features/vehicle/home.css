@@ -583,25 +583,25 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
 /* Three actions fit the climate tile in both labelled and icon-only appearances. */
 .preset-actions button > span { flex-direction: column; gap: 1px; font-size: 11px; }
-.fan-level-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; }
-.fan-level-icon svg { width: 24px; height: 24px; }
-/* Solid fan hub carries the gear number; the blades stay complete around it. */
+.fan-level-icon { position: relative; display: grid; place-items: center; width: 26px; height: 26px; }
+.fan-level-icon svg { width: 26px; height: 26px; }
+/* Solid fan hub carries the gear number; the blades stay full and complete around it. */
 .preset-actions .fan-level-badge {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 12.5px; height: 12.5px; border-radius: 50%; background: var(--fan-hub);
+  width: 11px; height: 11px; border-radius: 50%; background: var(--fan-hub);
   display: grid; place-items: center;
   color: inherit; font: 700 9.5px/1 var(--numeric); font-style: normal; letter-spacing: -.3px;
 }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 6px; justify-content: center; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 20px; height: 20px; }
-.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 24px; height: 24px; }
+.vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 26px; height: 26px; }
 .vehicle-surfaces[data-icons] .preset-actions.tile-actions button > span { gap: 1px; }
 @media (max-width: 359px) {
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions { gap: 4px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions button { min-width: 40px; width: 40px; height: 40px; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions svg { width: 18px; height: 18px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 22px; height: 22px; }
-  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { width: 10px; height: 10px; font-size: 9px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-icon svg { width: 24px; height: 24px; }
+  .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { width: 9.5px; height: 9.5px; font-size: 9px; }
 }
 
 /* Fan level picker: horizontal progress bar with tappable level ticks. */

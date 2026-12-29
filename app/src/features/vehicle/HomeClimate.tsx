@@ -11,7 +11,8 @@ const degrees = (n: number | null) => value(n, 1).replace(/\.0$/, '');
 // no progress arc or outline clutter, still distinct from the plain power fan.
 function FanLevelIcon({ level }: { level: number }) {
   return <span className="fan-level-icon">
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" dangerouslySetInnerHTML={{ __html: fanBlades }} />
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"
+      dangerouslySetInnerHTML={{ __html: fanBlades }} />
     <i className="fan-level-badge">{level}</i>
   </span>;
 }
