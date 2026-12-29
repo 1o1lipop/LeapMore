@@ -41,7 +41,10 @@
   background: linear-gradient(#398cf8, #1864ca);
   box-shadow: 0 3px 9px #17467952, 0 0 0 5px #2376ec25, 0 0 0 6px #2376ec2e;
 }
-.location-page .amap-car svg { position: absolute; inset: 0; margin: auto; z-index: 1; display: block; }
+/* carFill's white mass sits slightly below and left of its viewBox center:
+   a sub-point optical nudge centres the glyph inside the circular badge. */
+.location-page .amap-car svg { position: absolute; inset: 0; margin: auto; z-index: 1; display: block;
+  transform: translate(.5px, -1px); }
 .location-map .amap-car:active { filter: brightness(.9); }
 /* Keep map tiles intact when the address editor changes the page height. */
 :root[data-platform=android] .location-map .amap-tiles { transform: translateZ(0); }

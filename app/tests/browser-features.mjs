@@ -485,7 +485,8 @@ try {
     return { width: pin.width, pin: center(pin), map: center(map), icon: center(icon) };
   })()`);
   assert.ok(marker.width >= 44);
-  assert.ok(marker.pin.every((value, i)=>Math.abs(value-marker.map[i])<1 && Math.abs(value-marker.icon[i])<1));
+  // The car glyph has a ~1px optical-centering nudge to balance its lower-heavy shape.
+  assert.ok(marker.pin.every((value, i)=>Math.abs(value-marker.map[i])<1 && Math.abs(value-marker.icon[i])<2));
   assert.equal(await b.run(`document.querySelector('.location-page .hint').classList.contains('warn')`),false);
   await b.click('.location-page details summary');
   await click('去配置');
