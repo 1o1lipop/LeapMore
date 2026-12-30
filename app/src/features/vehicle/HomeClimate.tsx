@@ -115,7 +115,8 @@ export function HomeClimate({ active }: { active: boolean }) {
     const raw = (clientX - box.left) / box.width * 100;
     const t = Math.max(0, Math.min(1, (raw - fanEdge) / (100 - fanEdge)));
     const level = fanLevels[Math.round(t * (fanSteps - 1))];
-    return { pct: fanPctOf(level), level };
+    // The bar tracks the finger continuously; only the committed gear is an integer.
+    return { pct: fanEdge + t * (100 - fanEdge), level };
   }
   function fanCommit(level: number) {
     setFanSheet(undefined);
