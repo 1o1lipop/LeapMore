@@ -10,21 +10,12 @@ const roofShadeWings = '<path d="M6.5 8.2 3.7 11.5M17.5 8.2l2.8 3.3"/>';
 const padlockBody = '<rect x="5.6" y="9.5" width="13.1" height="9.5" rx="1.7"/><rect x="11.5" y="13.3" width="1.2" height="1.9" rx="0.6" fill="currentColor" stroke="none"/>';
 const padlockClosed = '<path d="M9.3 9.5V6.35a2.85 2.85 0 0 1 5.7 0V9.5"/>';
 const padlockOpen = '<path d="M14.4 9.5V6.2a3.1 3.1 0 0 1 6 0.8"/>';
-const mirrorOutline = '<path d="M4 12.2V8.3a3.6 3.6 0 0 1 3.6-3.6h4a3.6 3.6 0 0 1 3.6 3.6v2a1.9 1.9 0 0 1-1.9 1.9H5.9A1.9 1.9 0 0 1 4 10.3Z"/>';
-// Leapmotor official cabin controls: three rising heat waves for mirror, wheel and seat heaters.
-const mirrorHeatWaves = '<path d="M11.8 19c1.9-2.7-1.3-4 .5-6.8M15 19c1.9-2.7-1.3-4 .5-6.8M18.2 19c1.9-2.7-1.3-4 .5-6.8"/>';
-const wheelHeatWaves = '<path d="M14.6 9.2c1.9-2.7-1.3-4 .5-6.8M17.8 9.2c1.9-2.7-1.3-4 .5-6.8M21 9.2c1.9-2.7-1.3-4 .5-6.8"/>';
-const seatHeatWaves = '<g stroke-width="1.8">' + [
-  '<path class="seat-wave wave-one" d="M7 17.6c2.7-4.3-2.1-6 .5-10.6"/>',
-  '<path class="seat-wave wave-two" d="M11.1 17.6c2.7-4.3-2.1-6 .5-10.6"/>',
-  '<path class="seat-wave wave-three" d="M15.2 17.6c2.7-4.3-2.1-6 .5-10.6"/>',
-].join('') + '</g>';
+const mirrorOutline = '<path d="M3 15V9.5c0-2.5 2-4 4.5-4h4.3c3.4 0 6 2.4 6 5.4v2.3c0 1.8-1.5 3.3-3.3 3.3H6c-1.7 0-3-1-3-1.5Z"/><path d="m17.5 14 3 2.1v2.4h-3L14 16.5"/>';
 const fanBlades = [
   '<path d="M11.4 10.3C10.65 9.95 9.9 9.1 9.35 8.35C8.25 6.85 7.85 5.05 8.9 3.8C10 2.5 12.8 2.6 14.7 3.5C15.5 3.9 15.7 4.8 14.9 5.4C13.7 6.3 12.6 7.2 12.45 8.55Q12.32 9.65 11.4 10.3Z"/>',
   '<path d="M13.77 12.33C14.45 11.86 15.56 11.63 16.49 11.53C18.34 11.33 20.09 11.88 20.65 13.42C21.23 15.02 19.74 17.39 18.01 18.59C17.26 19.08 16.39 18.8 16.27 17.81C16.09 16.32 15.86 14.92 14.76 14.11Q13.88 13.45 13.77 12.33Z"/>',
   '<path d="M10.83 13.37C10.9 14.19 10.54 15.27 10.16 16.12C9.41 17.82 8.06 19.07 6.45 18.78C4.77 18.48 3.46 16.01 3.29 13.91C3.24 13.02 3.91 12.4 4.83 12.79C6.21 13.38 7.54 13.88 8.79 13.34Q9.8 12.9 10.83 13.37Z"/>',
 ].join('');
-const seatVentBlades = `<g fill="currentColor" stroke="none">${fanBlades}</g>`;
 const wheelSpokes = '<path d="M3.7 11.3c2.6-.9 5.4-1.4 8.3-1.4s5.7.5 8.3 1.4M5 13.2l3.6 1.5c1.2.5 1.9 1.4 2.1 2.7l.4 2.8m7.9-7-3.6 1.5c-1.2.5-1.9 1.4-2.1 2.7l-.4 2.8"/>';
 // Six-arm snowflake with symmetric V branches at all six tips, matching the Leapmotor site.
 const snowBranches = [0, 60, 120, 180, 240, 300]
@@ -65,7 +56,7 @@ const icons = {
     windshieldHeat: '<path d="M3.4 6.3Q12 3.7 20.6 6.3L18.2 17.4M5.8 17.4 3.4 6.3"/><path d="M8.4 19.5c1.6-2.4-1.4-3.6.2-6.2m3.4 6.2c1.6-2.4-1.4-3.6.2-6.2m3.4 6.2c1.6-2.4-1.4-3.6.2-6.2"/>',
     fridge: '<rect x="6" y="2.5" width="12" height="18.5" rx="2.6"/><path d="M6 9h12M8.8 5.3v1.3m0 5.1v2.4M8 21v1m8-1v1"/>',
     sideMirror: mirrorOutline,
-    heatedMirror: mirrorOutline + mirrorHeatWaves,
+    heatedMirror: mirrorOutline + '<path d="M7 13c1.5-2-1.2-3.1.3-5m3.8 5c1.5-2-1.2-3.1.3-5" />',
     sideWindow: sideWindowFrame,
     sideWindowVent: sideWindowFrame + '<path d="M7.2 11.2h6.5"/>',
     sideWindowHalf: sideWindowFrame + '<path d="M8.6 9.4h8"/>',
@@ -75,9 +66,7 @@ const icons = {
     roofShadeOpen: `<g stroke-width="1.55">${roofShadeFrame}<path stroke-width="1.4" d="M9.55 7.1h4.9m-4.9 3h4.9"/>${roofShadeWings}</g>`,
     climateFan: fanBlades,
     fanOff: fanBlades + '<path d="m3 3 18 18" stroke="var(--tile-face)" stroke-width="4.5"/><path d="m3 3 18 18"/>',
-    seatVent: seatVentBlades,
-    seatVentOff: seatVentBlades + '<path d="m3 3 18 18" stroke="var(--tile-face)" stroke-width="4.5"/><path d="m3 3 18 18"/>',
-    seatHeater: seatHeatWaves,
+    seatHeater: '<path d="m3.5 5 2.3 8.5a4 4 0 0 0 3.8 3h8.8a2 2 0 0 1 0 4H10"/><path class="seat-wave wave-one" d="M9.4 12c2.7-3.5-2.1-4.9.5-8.5"/><path class="seat-wave wave-two" d="M13.8 12c2.7-3.5-2.1-4.9.5-8.5"/><path class="seat-wave wave-three" d="M18.2 12c2.7-3.5-2.1-4.9.5-8.5"/>',
     climatePresets: '<path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h3m4 0h9M10 4v4m4 2v4M7 16v4"/>',
     seatComfort: '<path d="m5 5 2 8.5a3 3 0 0 0 3 2.3h7a2 2 0 0 1 0 4h-6m.5-15c-2 2 2 3 0 5m4-5c-2 2 2 3 0 5"/>',
     carHorn: '<path d="M12 2v2.2M4.1 4l1.6 1.8M19.9 4l-1.6 1.8M3 15.3c0-1 .4-1.8 1.3-2.6l1.6-4a2.2 2.2 0 0 1 2-1.3h8.2a2.2 2.2 0 0 1 2 1.3l1.6 4c.9.8 1.3 1.6 1.3 2.6V20a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1H6.5v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM4.3 12.7h15.4M6.4 16h1.7m7.8 0h1.7"/>',
@@ -108,7 +97,7 @@ const icons = {
     defrost: '<path d="M12 3v8M8 7l4-4 4 4M7 21c-2 0-3-2-3-4s1-3 3-3M12 21c-2 0-3-2-3-4s1-3 3-3M17 21c-2 0-3-2-3-4s1-3 3-3"/>',
     seat: '<path d="M8 4v9l-1.5 7h11L16 13V4"/><path d="M8 13h8M11 4v5"/>',
     steering: '<circle cx="12" cy="12" r="8.6"/>' + wheelSpokes,
-    heatedSteering: '<g transform="translate(.6 1.8) scale(.9)"><circle cx="12" cy="12" r="8.6"/>' + wheelSpokes + '</g>' + wheelHeatWaves,
+    heatedSteering: '<path d="M12.7 3.4a8.6 8.6 0 1 0 7.8 7.7"/>' + wheelSpokes + '<path d="M16 8c2.2-2.3-1.3-3.4.5-5.6M20 8c2.2-2.3-1.3-3.4.5-5.6"/>',
     spark: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
