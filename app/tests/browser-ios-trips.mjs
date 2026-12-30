@@ -286,6 +286,13 @@ try {
   await route('/home'); await readyHome();
   assert.equal(await b.run('!!document.querySelector("[data-gesture-diagnostics]")'), false, 'The temporary gesture overlay is no longer installed');
   await until('!document.querySelector(".tabbar") && window.glassNavigationUpdates.at(-1)?.visible === true');
+  const tabUpdatesBeforeBg = await b.run('window.glassNavigationUpdates.length');
+  await b.run(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`);
+  await wait(120);
+  assert.ok(await b.run(`window.glassNavigationUpdates.slice(${tabUpdatesBeforeBg}).every(update => update.visible === true)`),
+    'Backgrounding must keep the native tab bar for the app switcher snapshot');
+  await b.run(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange'))`);
+  await wait(80);
   await checkHomeTools();
   const nativeIcons = await b.run('window.glassNavigationUpdates.find(update => update.visible && update.systemTabBar)?.iconMasks');
   assert.equal(new Set(nativeIcons).size, 4, 'The system tab bar receives a distinct original icon for each tab');

@@ -94,7 +94,10 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
       if (!active || !listener || !masks) return;
       const { selected, dark, concealed } = current.current;
       const blocked = !!document.querySelector('dialog.anchored-dialog[open]');
-      if (concealed || pageHidden || document.hidden || document.querySelector('dialog[open]:not(.anchored-dialog)') ||
+      // Keep the system tab bar visible while the app is merely backgrounded:
+      // iOS snapshots the app switcher card at that moment, and hiding the bar
+      // would make the card lose its bottom navigation.
+      if (concealed || pageHidden || document.querySelector('dialog[open]:not(.anchored-dialog)') ||
         (!blocked && document.querySelector('._dialog_overlay'))) {
         hide();
         return;
