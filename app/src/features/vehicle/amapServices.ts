@@ -118,7 +118,10 @@ export function useAmapWeather(point: Point | null, scope: string, parked: boole
   const locate = eligible && active && parked && !nearby;
   useAddressAt(locate ? point : null, locate, { ...config, appleMaps: false }, scope);
   const adcode = nearby?.adcode;
-  const queryKey = ['amap', 'weather', config.revision, active ? adcode : undefined] as const;
+  // Keep the cache key stable across foreground/background transitions. Tying
+  // it to `active` swaps the key when the app enters the app switcher, so the
+  // cached reading disappears and iOS snapshots the climate bar without weather.
+  const queryKey = ['amap', 'weather', config.revision, adcode] as const;
   const { data } = useQuery<WeatherResult>({
     queryKey, enabled: active && !!adcode, staleTime: weatherInterval, gcTime: weatherLifetime,
     retry: false, refetchInterval: active && adcode ? weatherInterval : false,

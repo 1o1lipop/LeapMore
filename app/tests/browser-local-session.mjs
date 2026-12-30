@@ -1327,6 +1327,16 @@ sessionTests: try {
     await tab.run('location.hash="/climate"');
     await until(tab, '!!document.querySelector(".climate-weather")');
     assert.equal(weatherRequests.length, 1);
+    // Entering the app switcher / background must not evict the cached outdoor
+    // weather from the climate header (iOS snapshots the card at this moment).
+    await tab.run(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`);
+    await wait(80);
+    assert.equal(await tab.run('document.querySelector(".climate-weather")?.getAttribute("aria-label")'), '室外 18℃ 多云');
+    assert.equal(weatherRequests.length, 1);
+    await tab.run(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange'))`);
+    await wait(80);
+    assert.equal(await tab.run('document.querySelector(".climate-weather")?.getAttribute("aria-label")'), '室外 18℃ 多云');
+    assert.equal(weatherRequests.length, 1);
     weatherFailure = true;
     await tab.run('location.hash="/mine"');
     await text(tab, /地图服务/);
