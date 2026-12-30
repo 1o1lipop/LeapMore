@@ -103,7 +103,7 @@ html[data-theme=dark] .home-battery { background: rgba(190, 210, 230, .28); }
 }
 .hero-status-row .sub > span + span { display: inline-flex; align-items: center; }
 .hero-status-row .sub > span + span::before {
-  content: ''; flex: none; height: 11px; width: 1px; background: currentColor; opacity: .48; margin-inline: 10px;
+  content: ''; flex: none; height: 11px; width: 1px; background: currentColor; opacity: .48; margin-inline: 6px;
 }
 .hero-state { color: #192632; }
 [data-night-sky] .hero-state { color: #edf3f8; }
@@ -435,7 +435,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .energy-val i { font-size: 19px; margin-left: 4px; }
   .soc-line, .fuel-line { gap: 3px; }
   .hero-status-row .sub { font-size: 11px; }
-  .hero-status-row .sub > span + span::before { margin-inline: 6px; }
+  .hero-status-row .sub > span + span::before { margin-inline: 4px; }
   .temp-main { font-size: 28px; }
   .temp-main i { font-size: 14px; }
   .temp-target { font-size: 12px; line-height: 16px; }
