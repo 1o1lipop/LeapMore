@@ -1,7 +1,8 @@
-// iOS WKWebView has no Vibration API and the bundled native binary exposes no
-// haptics plugin. Where navigator.vibrate exists (Android / supporting browsers)
-// long-press and gear changes emit a short pulse; on iOS the same moments play a
-// restrained tactile-style visual pulse so the trigger stays unmistakable.
+// Android / supporting browsers use the Vibration API. On iOS WKWebView we call
+// the bundled native Taptic bridge (UIImpactFeedbackGenerator) via an existing
+// LeapSettings plugin entry, plus a restrained visual pulse on the same moments.
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
 export type HapticKind = 'press' | 'tick' | 'commit';
 
 const patterns: Record<HapticKind, number | number[]> = {
@@ -10,14 +11,23 @@ const patterns: Record<HapticKind, number | number[]> = {
   commit: [10, 24, 12],
 };
 
+const iosBridge = registerPlugin<{ checkBluetooth(options: { __haptic: string }): Promise<unknown> }>('LeapSettings');
+let lastNative = 0;
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function hapticVibrate(kind: HapticKind) {
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(patterns[kind]);
-    }
-  } catch { /* unsupported platform */ }
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try { navigator.vibrate(patterns[kind]); } catch { /* unsupported platform */ }
+    return;
+  }
+  if (Capacitor.getPlatform() === 'ios') {
+    const now = Date.now();
+    if (kind === 'tick' && now - lastNative < 24) return;
+    lastNative = now;
+    // The patched native entry recognises __haptic, fires one light Taptic impact
+    // and resolves immediately without touching Bluetooth or permissions.
+    void iosBridge.checkBluetooth({ __haptic: kind }).catch(() => {});
+  }
 }
 
 export function hapticPulse(el: HTMLElement | null | undefined, kind: HapticKind = 'press') {
