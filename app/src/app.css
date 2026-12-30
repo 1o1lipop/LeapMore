@@ -959,23 +959,6 @@ html[data-theme="dark"] .cabin-stage::before {
 .seat-level-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
 .seat-level-choices .btn { min-width: 0; min-height: 44px; padding: 0; }
 .seat-level-choices [aria-pressed=true] { color: var(--on-accent); background: var(--accent); }
-.anchor-menu {
-  position: fixed; z-index: 2000; box-sizing: border-box; padding: 10px 10px 12px;
-  border-radius: 14px; background: var(--card-2); color: var(--text);
-  border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
-}
-.anchor-menu-title { display: block; margin: 0 2px 8px; font-size: 12px; font-weight: 600; color: var(--text2); }
-.anchor-menu-options { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-.anchor-menu-option {
-  min-width: 0; min-height: 40px; padding: 0 4px; border: 0; border-radius: 10px;
-  background: var(--tile-face, var(--bg)); color: var(--text);
-  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-}
-.anchor-menu-option[aria-pressed=true] { color: var(--bg); background: var(--text); }
-.anchor-menu-option:disabled { opacity: .45; cursor: default; }
-.anchor-menu-arrow { position: absolute; width: 0; height: 0; border: 7px solid transparent; transform: translateX(-50%); }
-.anchor-menu[data-side=below] .anchor-menu-arrow { top: -13px; border-bottom-color: var(--card-2); }
-.anchor-menu[data-side=above] .anchor-menu-arrow { bottom: -13px; border-top-color: var(--card-2); }
 .cabin-switch .heater-level {
   position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 10px;
   font-weight: 700; line-height: 1; color: var(--heat-ink);

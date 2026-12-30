@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { Link } from 'react-router-dom';
 import { Icon } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
+import { LevelBubble } from '../../ui/LevelBubble';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
@@ -57,9 +58,9 @@ export function HomeClimate({ active }: { active: boolean }) {
   const c = useVehicleControls();
   const [preset, setPreset] = useState<HTMLButtonElement>();
   const [fanSheet, setFanSheet] = useState<HTMLButtonElement>();
-  const [fanDraft, setFanDraft] = useState<{ pct: number; level: number }>();
-  const fanPointer = useRef<number>();
-  const fanTrack = useRef<HTMLDivElement>(null);
+  const fanHold = useRef<ReturnType<typeof setTimeout>>();
+  const fanSkipTap = useRef(false);
+  const fanOrigin = useRef({ x: 0, y: 0 });
   const [draft, setDraft] = useState<number>();
   const hold = useRef<Hold>();
   const suppress = useRef(false);
@@ -75,13 +76,7 @@ export function HomeClimate({ active }: { active: boolean }) {
   const fanRange = m.vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   const fanLevels = Array.from({ length: Math.max(0, fanRange.max - fanRange.min + 1) }, (_, i) => fanRange.min + i);
   const fanSteps = fanLevels.length;
-  const fanEdge = fanSteps > 1 ? .5 / fanSteps * 100 : 50;
-  const fanPctOf = (level: number) => fanSteps > 1
-    ? fanEdge + Math.max(0, fanLevels.indexOf(level)) / (fanSteps - 1) * (100 - fanEdge)
-    : 50;
-  const fanPct = fanPctOf(c.climate.fan);
-  const shownFanPct = fanDraft?.pct ?? fanPct;
-  const shownFanLevel = fanDraft?.level ?? c.climate.fan;
+  const fanCanAdjust = active && writable && !blocked && fanSteps > 1;
   const canAdjust = active && writable && !blocked && c.climateOn && max > min;
   const target = draft ?? c.targetTemp;
   const adjusting = draft != null;
@@ -107,27 +102,18 @@ export function HomeClimate({ active }: { active: boolean }) {
     cancel();
     if (canAdjust && next !== start) c.adjustTemperature(next);
   }
-  // The car only accepts integer windlevel gears, so dragging moves the thumb
-  // continuously and commits the nearest gear on release.
-  function fanPosition(clientX: number) {
-    const box = fanTrack.current?.getBoundingClientRect();
-    if (!box || box.width <= 0 || fanSteps < 2) return { pct: fanPct, level: c.climate.fan };
-    const raw = (clientX - box.left) / box.width * 100;
-    const t = Math.max(0, Math.min(1, (raw - fanEdge) / (100 - fanEdge)));
-    const level = fanLevels[Math.round(t * (fanSteps - 1))];
-    // The bar tracks the finger continuously; only the committed gear is an integer.
-    return { pct: fanEdge + t * (100 - fanEdge), level };
-  }
-  function fanCommit(level: number) {
-    setFanSheet(undefined);
-    setFanDraft(undefined);
-    fanPointer.current = undefined;
-    if (level !== c.climate.fan) c.ask(c.climateCommand({ fan: level }, '风量 ' + level + ' 档'));
+  function cancelFanHold() { window.clearTimeout(fanHold.current); fanHold.current = undefined; }
+  function cancelFanTap() { cancelFanHold(); fanSkipTap.current = true; }
+  function openFanLevels(btn: HTMLButtonElement) { if (fanCanAdjust) { cancelFanTap(); setFanSheet(btn); } }
+  function setFanLevel(level: number) {
+    if (level >= fanRange.min && level <= fanRange.max && level !== c.climate.fan) {
+      c.ask(c.climateCommand({ fan: level }, '风量 ' + level + ' 档'));
+    }
   }
   useEffect(() => {
-    if (!active || blocked || !writable) { setPreset(undefined); setFanSheet(undefined); setFanDraft(undefined); fanPointer.current = undefined; }
+    if (!active || blocked || !writable) { setPreset(undefined); setFanSheet(undefined); cancelFanHold(); }
     if (!canAdjust) cancel();
-    return () => window.clearTimeout(hold.current?.timer);
+    return () => { window.clearTimeout(hold.current?.timer); window.clearTimeout(fanHold.current); };
   }, [active, canAdjust, blocked, writable]);
   useEffect(() => {
     const blur = () => { cancel(); setPreset(undefined); };
@@ -196,55 +182,39 @@ export function HomeClimate({ active }: { active: boolean }) {
         data-on={c.climate.seat > 0 || c.climate.vent > 0 || undefined} data-warm={c.climate.seat > 0 || undefined}>
         <span><Icon name="seatComfort" size={18} />座椅</span></button>}
       {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked}
-        onClick={e => setFanSheet(e.currentTarget)} aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
-        data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}>
+        aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
+        aria-keyshortcuts={fanCanAdjust ? 'ArrowDown' : undefined}
+        aria-description={fanCanAdjust ? '点按切档，长按选择档位' : undefined}
+        data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}
+        onPointerDown={e => {
+          if (!fanCanAdjust || !e.isPrimary || e.button !== 0) return;
+          cancelFanHold(); fanSkipTap.current = false;
+          fanOrigin.current = { x: e.clientX, y: e.clientY };
+          const btn = e.currentTarget;
+          fanHold.current = setTimeout(() => openFanLevels(btn), 450);
+        }}
+        onPointerMove={e => {
+          if (fanHold.current !== undefined && Math.hypot(e.clientX - fanOrigin.current.x, e.clientY - fanOrigin.current.y) > 8) cancelFanTap();
+        }}
+        onPointerUp={cancelFanHold} onPointerLeave={cancelFanHold} onPointerCancel={cancelFanTap}
+        onContextMenu={e => { e.preventDefault(); if (!fanSkipTap.current) openFanLevels(e.currentTarget); }}
+        onKeyDown={e => { if (e.key === 'ArrowDown' && fanCanAdjust) { e.preventDefault(); openFanLevels(e.currentTarget); } }}
+        onClick={e => {
+          if (!fanSkipTap.current || e.detail === 0) {
+            const cur = Math.max(fanRange.min, Math.min(fanRange.max, c.climate.fan));
+            setFanLevel(cur >= fanRange.max ? fanRange.min : cur + 1);
+          }
+          fanSkipTap.current = false;
+        }}>
         <span><FanLevelIcon level={c.climate.fan} min={fanRange.min} max={fanRange.max} /></span></button>}
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}
         onClick={() => { setPreset(undefined); c.preset(p); }}><Icon name={climatePresetIcon(p)} size={21} />{p[0]}</button>)}
     </Sheet>}
-    {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble fan-bubble" decorated={false} close={() => setFanSheet(undefined)}>
-      <div className="fan-sheet-head">
-        <span>风量档位</span>
-        <span className="fan-sheet-value"><span>当前</span><b>{shownFanLevel}</b><span>档</span></span>
-      </div>
-      <div className="fan-progress" style={{ '--fan-pos': shownFanPct + '%' } as CSSProperties}>
-        <button type="button" className="fan-sheet-end" disabled={blocked}
-          aria-label={'风量 ' + fanRange.min + ' 档'} aria-pressed={shownFanLevel === fanRange.min}
-          onClick={() => fanCommit(fanRange.min)}>{fanRange.min}</button>
-        <div className="fan-progress-rail">
-          <div className="fan-progress-track" ref={fanTrack} aria-hidden="true"><div className="fan-progress-fill" /></div>
-          <div className="fan-progress-hit" role="slider" tabIndex={blocked ? -1 : 0} aria-label="拖动调节风量档位"
-            aria-valuemin={fanRange.min} aria-valuemax={fanRange.max} aria-valuenow={shownFanLevel} aria-valuetext={shownFanLevel + ' 档'}
-            onPointerDown={e => {
-              if (blocked || !e.isPrimary || e.button !== 0) return;
-              fanPointer.current = e.pointerId;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setFanDraft(fanPosition(e.clientX));
-            }}
-            onPointerMove={e => {
-              if (e.pointerId !== fanPointer.current) return;
-              setFanDraft(fanPosition(e.clientX));
-            }}
-            onPointerUp={e => {
-              if (e.pointerId !== fanPointer.current) return;
-              fanCommit(fanPosition(e.clientX).level);
-            }}
-            onPointerCancel={() => { fanPointer.current = undefined; setFanDraft(undefined); }}
-            onKeyDown={e => {
-              const step = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0;
-              const next = e.key === 'Home' ? fanRange.min : e.key === 'End' ? fanRange.max : step ? shownFanLevel + step : null;
-              if (next == null) return;
-              e.preventDefault();
-              fanCommit(Math.max(fanRange.min, Math.min(fanRange.max, next)));
-            }} />
-        </div>
-        <button type="button" className="fan-sheet-end" disabled={blocked}
-          aria-label={'风量 ' + fanRange.max + ' 档'} aria-pressed={shownFanLevel === fanRange.max}
-          onClick={() => fanCommit(fanRange.max)}>{fanRange.max}</button>
-      </div>
-    </Sheet>}
+    {active && fanSheet && <LevelBubble anchor={fanSheet} title="风量档位"
+      min={fanRange.min} max={fanRange.max} value={c.climate.fan} disabled={blocked}
+      onCommit={setFanLevel} onClose={() => setFanSheet(undefined)} />}
   </section>
     {writable && <div className="temp-popover">
       <div className="temp-travel" ref={travel}>

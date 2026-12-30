@@ -442,10 +442,14 @@ try {
   })()`);
   assert.ok(await b.run(`document.elementFromPoint(${contact.x},${contact.y})?.closest("button") === document.querySelector('${vent}')`));
   await b.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [contact] });
-  for (let attempt = 0; attempt < 30 && !await b.run('!!document.querySelector(".seat-level-choices")'); attempt++) await wait(80);
+  for (let attempt = 0; attempt < 30 && !await b.run('!!document.querySelector(".fan-bubble .fan-progress-hit")'); attempt++) await wait(80);
   await b.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  assert.ok(await b.run('!!document.querySelector(".seat-level-choices")'), '长按松手后应保留档位选择器');
-  await click('3 档', '.seat-level-choices button');
+  assert.ok(await b.run('!!document.querySelector(".fan-bubble .fan-progress-hit")'), '长按松手后应保留档位选择器');
+  await b.run(`(() => {
+    const button = [...document.querySelectorAll('.fan-bubble .fan-sheet-end')].find(el => el.getAttribute('aria-label') === '3 档');
+    if (!button) throw Error('3 档 button missing');
+    button.click();
+  })()`);
   await click('发送座舱设置');
   await match(/确认主驾座椅通风/);
   assert.equal(await b.run('document.querySelector(".confirm-desc").textContent'), '3 档');

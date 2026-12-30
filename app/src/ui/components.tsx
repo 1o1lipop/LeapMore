@@ -128,9 +128,9 @@ export function useAndroidBack(rootTab: boolean) {
   }, []);
 }
 
-export function Sheet({ title, titleBadge, sub, children, close, back, showClose, className = '', decorated = true, dismissOnBackdrop = true, swipeToClose = true, state, anchor }: {
+export function Sheet({ title, titleBadge, sub, children, close, back, showClose, className = '', decorated = true, dismissOnBackdrop = true, swipeToClose = true, state, anchor, preferBelow }: {
   title: string; titleBadge?: string; sub?: string; children: ReactNode; close?: () => void; back?: () => void; showClose?: boolean; className?: string;
-  decorated?: boolean; dismissOnBackdrop?: boolean; swipeToClose?: boolean; state?: string; anchor?: HTMLElement;
+  decorated?: boolean; dismissOnBackdrop?: boolean; swipeToClose?: boolean; state?: string; anchor?: HTMLElement; preferBelow?: boolean;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -157,18 +157,21 @@ export function Sheet({ title, titleBadge, sub, children, close, back, showClose
       const rect = anchor.getBoundingClientRect(), bounds = container.getBoundingClientRect();
       const center = rect.left + rect.width / 2 - bounds.left;
       const left = Math.max(12, Math.min(bounds.width - box.offsetWidth - 12, center - box.offsetWidth / 2));
+      const belowTop = rect.bottom - bounds.top + 10;
       const above = rect.top - bounds.top - box.offsetHeight - 10;
-      const top = above > 12 ? above : Math.min(rect.bottom - bounds.top + 10, bounds.height - box.offsetHeight - 12);
+      const fitsBelow = belowTop + box.offsetHeight <= bounds.height - 12;
+      const isBelow = preferBelow ? fitsBelow : !(above > 12);
+      const top = isBelow ? Math.min(belowTop, bounds.height - box.offsetHeight - 12) : above;
       box.style.left = left + 'px';
       box.style.top = Math.max(12, top) + 'px';
-      box.style.transformOrigin = (center - left) + 'px ' + (above > 12 ? 'bottom' : 'top');
+      box.style.transformOrigin = (center - left) + 'px ' + (isBelow ? 'top' : 'bottom');
     };
     position();
     const observer = new ResizeObserver(position);
     observer.observe(box);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [anchor]);
+  }, [anchor, preferBelow]);
   const sheet = <dialog className={'app-dialog scrim' + (anchor ? ' anchored-dialog' : '') + (className.includes('cmd-sheet') ? ' cmd-scrim' : '')}
     ref={dialog} aria-labelledby={id} onCancel={e => { e.preventDefault(); e.stopPropagation(); (back ?? close)?.(); }}
     onPointerDown={e => { pressedBackdrop.current = e.target === e.currentTarget; }}

@@ -10,7 +10,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { widgetBridge } from '../../platform/widgets';
 import { Sheet } from '../../ui/components';
-import { AnchorMenu } from '../../ui/AnchorMenu';
+import { LevelBubble } from '../../ui/LevelBubble';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/Icon';
 import { presetSeats, type PreparationPreset } from '../../data/cloud/preparation';
@@ -413,9 +413,9 @@ function CabinHeaterButton({ feature, side, draft, wide }: {
         : <span>{side ? '后视镜' : '方向盘'}{checked == null ? ' —' : checked ? ' 开' : ''}</span>}
       {!wide && selectable && checked && level != null && level > 0 && <em className="heater-level">{level}</em>}
     </button>
-    {choose && <AnchorMenu anchor={btnRef.current} title={title} tone="heat"
-      options={[0, 1, 2].map(n => ({ value: n, label: n ? n + ' 档' : '关闭', active: level === n, disabled }))}
-      onSelect={n => { draft.selectHeater(feature, n); setChoose(false); }} onClose={() => setChoose(false)} />}
+    {choose && <LevelBubble anchor={btnRef.current} title={title} min={0} max={2} preferBelow
+      value={level ?? 0} disabled={disabled}
+      onCommit={n => draft.selectHeater(feature, n)} onClose={() => setChoose(false)} />}
   </>;
 }
 
@@ -483,9 +483,9 @@ function SeatLevelButton({ position, feature, draft, folded }: {
     <Icon name={feature === 'heat' ? 'seatHeater' : level === 0 ? 'fanOff' : 'climateFan'} size={24} />
     {level !== 0 && <span>{level ?? '—'}</span>}
   </button>
-  {choose && <AnchorMenu anchor={btnRef.current} title={title} tone={feature === 'heat' ? 'heat' : 'vent'}
-    options={[0, 1, 2, 3].map(n => ({ value: n, label: n ? n + ' 档' : '关闭', active: level === n, disabled }))}
-    onSelect={n => { draft.selectSeat(position, feature, n); setChoose(false); }} onClose={() => setChoose(false)} />}</>;
+  {choose && <LevelBubble anchor={btnRef.current} title={title} min={0} max={3} preferBelow
+    value={level ?? 0} disabled={disabled}
+    onCommit={n => draft.selectSeat(position, feature, n)} onClose={() => setChoose(false)} />}</>;
 }
 
 export function CabinMap({ draft, inSheet = false }: { draft: CabinDraft; inSheet?: boolean }) {
