@@ -6,6 +6,10 @@ const sideWindowOutline = 'M4 12.4 10.7 5.5h8a1.3 1.3 0 0 1 1.3 1.3v10.5a1.3 1.3
 const sideWindowFrame = `<path d="${sideWindowOutline}"/><path d="M4 12.4h16"/><path d="M14.7 15.1h2.6"/>`;
 const roofShadeFrame = '<rect x="6.5" y="4" width="11" height="14.4" rx="3.3"/>';
 const roofShadeWings = '<path d="M6.5 9.2 4.4 11.4M17.5 9.2l2.1 2.2"/>';
+// Leapmotor official site padlock: near-square body, compact keyhole and clearly raised shackle.
+const padlockBody = '<rect x="5.6" y="9.5" width="13.1" height="9.5" rx="1.7"/><rect x="11.5" y="13.3" width="1.2" height="1.9" rx="0.6" fill="currentColor" stroke="none"/>';
+const padlockClosed = '<path d="M9.3 9.5V6.35a2.85 2.85 0 0 1 5.7 0V9.5"/>';
+const padlockOpen = '<path d="M14.4 9.5V6.2a3.1 3.1 0 0 1 6 0.8"/>';
 const mirrorOutline = '<path d="M3 15V9.5c0-2.5 2-4 4.5-4h4.3c3.4 0 6 2.4 6 5.4v2.3c0 1.8-1.5 3.3-3.3 3.3H6c-1.7 0-3-1-3-1.5Z"/><path d="m17.5 14 3 2.1v2.4h-3L14 16.5"/>';
 const fanBlades = [
   '<path d="M11.4 10.3C10.65 9.95 9.9 9.1 9.35 8.35C8.25 6.85 7.85 5.05 8.9 3.8C10 2.5 12.8 2.6 14.7 3.5C15.5 3.9 15.7 4.8 14.9 5.4C13.7 6.3 12.6 7.2 12.45 8.55Q12.32 9.65 11.4 10.3Z"/>',
@@ -42,10 +46,10 @@ const icons = {
     eyeClosed: '<path d="M3 9.5c2.3 3.4 5.3 5 9 5s6.7-1.6 9-5M5.5 12.5l-2 2.7M12 14.7V18M18.5 12.5l2 2.7"/>',
     edit: '<path d="m14 6 4 4M4 20l4.5-.8L20 7.7 16.3 4 4.8 15.5 4 20Z"/>',
     power: '<path d="M12 3v9m-5.4-5.4a8 8 0 1 0 10.8 0"/>',
-    lock: '<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-    unlock: '<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.4-2.2"/>',
-    doorLock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.8"/><path d="M7.5 10.5V8a4.5 4.5 0 1 1 9 0v2.5M12 14v3"/>',
-    doorUnlock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.8"/><path d="M7.5 10.5V8a4.5 4.5 0 0 1 8.6-1.8M12 14v3"/>',
+    lock: padlockBody + padlockClosed,
+    unlock: padlockBody + padlockOpen,
+    doorLock: padlockBody + padlockClosed,
+    doorUnlock: padlockBody + padlockOpen,
     tailgate: tailgateRear,
     tailgateOpen: tailgateRear + '<path d="M15 5.4 17.8 2.6h3" stroke-opacity=".7"/>',
     heatWaves: '<path d="M6.5 20c2.7-4.1-2.7-7-.2-11.5L7.5 5M11.5 20c2.7-4.1-2.7-7-.2-11.5L12.5 5M16.5 20c2.7-4.1-2.7-7-.2-11.5L17.5 5"/>',
