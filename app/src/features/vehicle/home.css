@@ -611,8 +611,8 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 }
 .fan-sheet-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; }
 .fan-sheet-head > span:first-child { font-size: 13.5px; font-weight: 600; color: var(--text); }
-.fan-sheet-value { font-size: 11px; font-weight: 500; color: var(--text2); }
-.fan-sheet-value b { font: 700 19px/1 var(--numeric); color: var(--accent); margin-right: 2px; }
+.fan-sheet-value { display: inline-flex; align-items: baseline; gap: 5px; font-size: 11px; font-weight: 500; color: var(--text2); }
+.fan-sheet-value b { display: inline-block; min-width: 13px; text-align: center; font: 700 19px/1 var(--numeric); color: var(--accent); }
 .fan-progress { display: flex; align-items: center; gap: 11px; }
 .anchored-dialog .sheet .fan-sheet-end {
   flex: none; width: 16px; height: 30px; padding: 0; border: none; background: none;

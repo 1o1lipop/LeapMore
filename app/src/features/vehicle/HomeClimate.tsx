@@ -207,7 +207,7 @@ export function HomeClimate({ active }: { active: boolean }) {
     {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble fan-bubble" decorated={false} close={() => setFanSheet(undefined)}>
       <div className="fan-sheet-head">
         <span>风量档位</span>
-        <span className="fan-sheet-value">当前 <b>{shownFanLevel}</b> 档</span>
+        <span className="fan-sheet-value"><span>当前</span><b>{shownFanLevel}</b><span>档</span></span>
       </div>
       <div className="fan-progress" style={{ '--fan-pos': shownFanPct + '%' } as CSSProperties}>
         <button type="button" className="fan-sheet-end" disabled={blocked}
