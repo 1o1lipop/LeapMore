@@ -314,8 +314,7 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
   margin-top: 2px; font: 500 9.5px/1 -apple-system, system-ui, "PingFang SC", sans-serif;
   color: var(--text2); letter-spacing: -.2px;
 }
-.tire-corner b:is([data-pressure-state=low], [data-pressure-state=high]) { color: #9c3222; }
-html[data-theme=dark] .tire-corner b:is([data-pressure-state=low], [data-pressure-state=high]) { color: #ffa29b; }
+.tire-corner b:is([data-pressure-state=low], [data-pressure-state=high]) { color: #ff0000; }
 .tire-car-icon { grid-column: 2; grid-row: 1 / 3; width: 28px; height: 58px; }
 .tire-car-body { fill: rgba(120, 140, 160, .08); stroke: rgba(90, 105, 120, .5); stroke-width: 1.5; }
 .tire-car-glass { fill: rgba(90, 110, 130, .28); }

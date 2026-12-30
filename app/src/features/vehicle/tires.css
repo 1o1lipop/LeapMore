@@ -1,12 +1,12 @@
 .tire-range {
-  --pressure-low: #9c5800;
-  --pressure-high: #bc352a;
+  --pressure-low: #ff0000;
+  --pressure-high: #ff0000;
   --pressure-ok: #207553;
   font-variant-numeric: tabular-nums;
 }
 html[data-theme=dark] .tire-range {
-  --pressure-low: #ffc15b;
-  --pressure-high: #ff938a;
+  --pressure-low: #ff0000;
+  --pressure-high: #ff0000;
   --pressure-ok: #88ddaf;
 }
 .pressure-status { display: flex; align-items: center; gap: 5px; font-weight: 500; color: var(--pressure-ok); }
