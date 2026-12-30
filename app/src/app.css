@@ -1099,3 +1099,9 @@ html[data-theme="dark"] .cabin-stage::before {
 :is(.scene-picker,.scene-heading) [data-sky=day] { background: linear-gradient(#b0cee9,#eef3f9); }
 :is(.scene-picker,.scene-heading) [data-sky=night] { background: radial-gradient(circle at 73% 28%, #fbf9de 5%,transparent 6%),linear-gradient(#0b1424,#334967); }
 :is(.scene-picker,.scene-heading) [data-sky=auto] { background: linear-gradient(120deg,#c6daef 48%,#26384e 49%); }
+
+/* Long-press tactile pulse: visible on iOS where the WebView has no vibration API. */
+.haptic-wave {
+  position: absolute; inset: 2px; border-radius: inherit; pointer-events: none;
+  border: 1.5px solid var(--accent); opacity: .55;
+}

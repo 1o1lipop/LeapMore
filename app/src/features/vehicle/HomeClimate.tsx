@@ -4,6 +4,7 @@ import { Icon } from '../../ui/Icon';
 import { Sheet, value } from '../../ui/components';
 import { LevelBubble } from '../../ui/LevelBubble';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
+import { hapticPulse, hapticVibrate } from '../../ui/haptics';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
 import { climatePresetIcon } from '../../data/cloud/climatePresets';
@@ -104,7 +105,12 @@ export function HomeClimate({ active }: { active: boolean }) {
   }
   function cancelFanHold() { window.clearTimeout(fanHold.current); fanHold.current = undefined; }
   function cancelFanTap() { cancelFanHold(); fanSkipTap.current = true; }
-  function openFanLevels(btn: HTMLButtonElement) { if (fanCanAdjust) { cancelFanTap(); setFanSheet(btn); } }
+  function openFanLevels(btn: HTMLButtonElement) {
+    if (!fanCanAdjust) return;
+    cancelFanTap();
+    hapticPulse(btn, 'press');
+    setFanSheet(btn);
+  }
   function setFanLevel(level: number) {
     if (level >= fanRange.min && level <= fanRange.max && level !== c.climate.fan) {
       c.ask(c.climateCommand({ fan: level }, '风量 ' + level + ' 档'));
@@ -152,6 +158,7 @@ export function HomeClimate({ active }: { active: boolean }) {
           press.travel = Math.max(1, travel.current.offsetHeight);
           suppress.current = true;
           sweepLight(power.current);
+          hapticPulse(power.current, 'press');
           setDraft(start);
         }, 200);
       }}
@@ -162,7 +169,9 @@ export function HomeClimate({ active }: { active: boolean }) {
           if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) { suppress.current = true; cancel(); }
           return;
         }
-        p.next = Math.max(min, Math.min(max, p.start + Math.round((p.y - e.clientY) * (max - min) / p.travel)));
+        const next = Math.max(min, Math.min(max, p.start + Math.round((p.y - e.clientY) * (max - min) / p.travel)));
+        if (next !== p.next) hapticVibrate('tick');
+        p.next = next;
         setDraft(p.next);
       }}
       onPointerUp={e => {
@@ -202,6 +211,7 @@ export function HomeClimate({ active }: { active: boolean }) {
         onClick={e => {
           if (!fanSkipTap.current || e.detail === 0) {
             const cur = Math.max(fanRange.min, Math.min(fanRange.max, c.climate.fan));
+            hapticVibrate('tick');
             setFanLevel(cur >= fanRange.max ? fanRange.min : cur + 1);
           }
           fanSkipTap.current = false;

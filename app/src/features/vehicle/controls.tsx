@@ -11,6 +11,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { widgetBridge } from '../../platform/widgets';
 import { Sheet } from '../../ui/components';
 import { LevelBubble } from '../../ui/LevelBubble';
+import { hapticPulse, hapticVibrate } from '../../ui/haptics';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/Icon';
 import { presetSeats, type PreparationPreset } from '../../data/cloud/preparation';
@@ -389,7 +390,12 @@ function CabinHeaterButton({ feature, side, draft, wide }: {
   const detail = [target && '待发送', state, mirrors && '左右同步', !ability.writable && '只读'].filter(Boolean).join(' · ');
   const disabled = !ability.writable || checked == null || !!c.reason('cabinHeat');
   const selectable = feature === 'steeringHeat';
-  function openLevels() { if (!disabled && selectable) { cancelTap(); setChoose(true); } }
+  function openLevels() {
+    if (disabled || !selectable) return;
+    cancelTap();
+    hapticPulse(btnRef.current, 'press');
+    setChoose(true);
+  }
   if (!ability.present) return null;
   return <>
     <button ref={btnRef} type="button" className={wide ? 'comfort-tool' : 'cabin-switch'} data-pending={!!target || undefined}
@@ -407,7 +413,10 @@ function CabinHeaterButton({ feature, side, draft, wide }: {
       }} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelTap}
       onContextMenu={e => { e.preventDefault(); if (!skipTap.current) openLevels(); }}
       onKeyDown={e => { if (selectable && e.key === 'ArrowDown') { e.preventDefault(); openLevels(); } }}
-      onClick={e => { if (!skipTap.current || e.detail === 0) draft.toggleHeater(feature); skipTap.current = false; }}>
+      onClick={e => {
+        if (!skipTap.current || e.detail === 0) { hapticVibrate('tick'); draft.toggleHeater(feature); }
+        skipTap.current = false;
+      }}>
       <Icon name={checked ? activeIcon : icon} size={wide ? 27 : 19} />
       {wide ? <span>{title}<small>{mirrors && '双侧'}{state}</small></span>
         : <span>{side ? '后视镜' : '方向盘'}{checked == null ? ' —' : checked ? ' 开' : ''}</span>}
@@ -463,7 +472,12 @@ function SeatLevelButton({ position, feature, draft, folded }: {
   const title = seatInfo(position).label + '座椅' + mode;
   const reading = level == null ? '未上报' : level === 0 ? '关闭' : level + ' 档';
   const detail = [target && '待发送', reading, folded ? '座椅已折叠' : !canWrite ? '只读' : ''].filter(Boolean).join(' · ');
-  function openLevels() { if (!disabled) { cancelTap(); setChoose(true); } }
+  function openLevels() {
+    if (disabled) return;
+    cancelTap();
+    hapticPulse(btnRef.current, 'press');
+    setChoose(true);
+  }
   return <><button ref={btnRef} type="button" className="cabin-level" data-pending={!!target || undefined}
     data-feature={feature} data-mode={mode} data-level={level ?? 'unknown'} data-active={level != null && level > 0}
     aria-label={title} aria-description={detail} title={title + ' · ' + detail} disabled={disabled}
@@ -479,7 +493,10 @@ function SeatLevelButton({ position, feature, draft, folded }: {
     }} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelTap}
     onContextMenu={e => { e.preventDefault(); if (!skipTap.current) openLevels(); }}
     onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); openLevels(); } }}
-    onClick={e => { if (!skipTap.current || e.detail === 0) draft.selectSeat(position, feature); skipTap.current = false; }}>
+    onClick={e => {
+      if (!skipTap.current || e.detail === 0) { hapticVibrate('tick'); draft.selectSeat(position, feature); }
+      skipTap.current = false;
+    }}>
     <Icon name={feature === 'heat' ? 'seatHeater' : level === 0 ? 'fanOff' : 'climateFan'} size={24} />
     {level !== 0 && <span>{level ?? '—'}</span>}
   </button>

@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { Sheet } from './components';
+import { hapticPulse, hapticVibrate } from './haptics';
 
 /** Anchored level picker in the home fan-bubble style: a headline reading and one continuous progress rail. */
 export function LevelBubble({ anchor, title, min, max, value, disabled, preferBelow, onCommit, onClose }: {
@@ -22,8 +23,10 @@ export function LevelBubble({ anchor, title, min, max, value, disabled, preferBe
   const [draft, setDraft] = useState<{ pct: number; level: number }>();
   const pointer = useRef<number>();
   const track = useRef<HTMLDivElement>(null);
+  const reading = useRef<HTMLElement>(null);
   const shownPct = draft?.pct ?? pctOf(value);
   const shownLevel = draft?.level ?? value;
+  const lastLevel = useRef(shownLevel);
   const zero = shownLevel === 0;
   function position(clientX: number) {
     const box = track.current?.getBoundingClientRect();
@@ -32,7 +35,16 @@ export function LevelBubble({ anchor, title, min, max, value, disabled, preferBe
     const t = Math.max(0, Math.min(1, (raw - edge) / (100 - edge)));
     return { pct: edge + t * (100 - edge), level: levels[Math.round(t * (steps - 1))] };
   }
+  function update(clientX: number) {
+    const next = position(clientX);
+    if (next.level !== lastLevel.current) {
+      lastLevel.current = next.level;
+      hapticPulse(reading.current, 'tick');
+    }
+    setDraft(next);
+  }
   function commit(level: number) {
+    hapticVibrate('commit');
     onClose();
     onCommit(level);
   }
@@ -41,7 +53,7 @@ export function LevelBubble({ anchor, title, min, max, value, disabled, preferBe
     <div className="fan-sheet-head">
       <span>{title}</span>
       <span className="fan-sheet-value" data-off={zero || undefined}>
-        <span>当前</span><b>{zero ? '关闭' : shownLevel}</b>{!zero && <span>档</span>}
+        <span>当前</span><b ref={reading}>{zero ? '关闭' : shownLevel}</b>{!zero && <span>档</span>}
       </span>
     </div>
     <div className="fan-progress" style={{ '--fan-pos': shownPct + '%' } as CSSProperties}>
@@ -57,11 +69,11 @@ export function LevelBubble({ anchor, title, min, max, value, disabled, preferBe
             if (disabled || !e.isPrimary || e.button !== 0) return;
             pointer.current = e.pointerId;
             e.currentTarget.setPointerCapture(e.pointerId);
-            setDraft(position(e.clientX));
+            update(e.clientX);
           }}
           onPointerMove={e => {
             if (e.pointerId !== pointer.current) return;
-            setDraft(position(e.clientX));
+            update(e.clientX);
           }}
           onPointerUp={e => {
             if (e.pointerId !== pointer.current) return;
