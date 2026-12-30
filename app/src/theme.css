@@ -379,7 +379,7 @@ button:is(.row, .list-row) { width: 100%; min-width: 0; appearance: none; border
 
 .statrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .stat .k { font-size: 12px; color: var(--text2); font-weight: 550; }
-.stat .v { font-size: 20px; font-weight: 650; margin-top: 2px; letter-spacing: -.35px; }
+.stat .v { font-size: 20px; font-weight: 650; margin-top: 2px; letter-spacing: 0; }
 .energy-unit { font-size: 11px; font-weight: 500; color: var(--text2); letter-spacing: 0; white-space: nowrap; }
 .trend { display: flex; align-items: flex-end; gap: 9px; height: 122px; padding-top: 10px; }
 .trend .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 7px; height: 100%; }
@@ -390,7 +390,7 @@ button:is(.row, .list-row) { width: 100%; min-width: 0; appearance: none; border
 .ring { position: relative; width: 142px; height: 142px; margin: 6px auto; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.ring .center b { font-size: 36px; letter-spacing: -.2px; font-weight: 650; }
+.ring .center b { font-size: 36px; letter-spacing: 0; font-weight: 650; }
 .ring .center span { font-size: 10.5px; color: var(--text2); }
 
 /* lists */
@@ -772,7 +772,7 @@ html[data-theme="dark"] .dual-range { color: var(--text2); }
 .screen .dual-col .soc-bar { width: 100%; }
 /* nickname single line */
 /* cost */
-.cost-big { font-size: 34px; font-weight: 650; letter-spacing: -.2px; line-height: 1.1; margin-top: 2px; }
+.cost-big { font-size: 34px; font-weight: 650; letter-spacing: 0; line-height: 1.1; margin-top: 2px; }
 .cost-card .cRow small { display: block; font-size: 9.5px; color: var(--text2); margin-top: 2px; }
 .c3d-loader { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; pointer-events: none; }
 .c3d-loader::before { content: ''; width: 24px; height: 24px; border: 2px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; animation: c3d-spin .8s linear infinite; }

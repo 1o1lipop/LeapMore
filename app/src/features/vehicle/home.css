@@ -70,13 +70,13 @@ html[data-theme="dark"] .home {
   min-height: var(--tap-size); pointer-events: auto; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .home-range .soc-line, .home-range .fuel-line { margin-top: 2px; }
-.energy-val { font: 560 32px/38px var(--numeric); letter-spacing: -.2px; margin-left: -1px; }
+.energy-val { font: 560 32px/38px var(--numeric); letter-spacing: 0; margin-left: -1px; }
 .energy-val i { margin-left: 5px; font: 650 22px/1 -apple-system, system-ui, sans-serif; letter-spacing: -.4px; }
 .soc-line, .fuel-line { display: inline-flex; align-items: center; gap: 7px; font: 520 12px/16px var(--numeric); }
 .soc-line { color: var(--sky-ok); }
 .soc-line[data-level=mid] { color: var(--sky-warn); }
 .soc-line[data-level=low] { color: var(--sky-low); }
-.soc-line > span:last-child { font: 650 13.5px/1 var(--numeric); letter-spacing: -.2px; }
+.soc-line > span:last-child { font: 650 13.5px/1 var(--numeric); letter-spacing: 0; }
 .fuel-line { color: var(--sky-fuel); gap: 3px; }
 .home-battery {
   position: relative; display: block; height: 8px; width: clamp(58px, 18vw, 76px);
@@ -216,7 +216,7 @@ html[data-platform=android] .home-cards .grid2 { transform: translateZ(0); }
 .climate-link, .home-map-link { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .home-map-link { isolation: isolate; }
 .climate-link { display: flex; flex-direction: column; padding: 12px 16px; align-items: flex-start; }
-.temp-main { font: 500 36px/42px var(--numeric); letter-spacing: -.2px; }
+.temp-main { font: 500 36px/42px var(--numeric); letter-spacing: 0; }
 .temp-main i { font: 500 18px/1 -apple-system, system-ui, sans-serif; margin-left: 2px; letter-spacing: -.5px; }
 .tile-title { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 600; line-height: 22px; letter-spacing: -.22px; }
 .temp-target { font-size: 13px; line-height: 18px; margin-top: 2px; color: var(--text2); }
@@ -337,7 +337,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
 .mileage-value { display: flex; align-items: baseline; gap: 3px; height: 24px;
   font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: -.1px; }
+.mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: 0; }
 .mileage-value i { font-style: normal; font-size: 11px; line-height: 1; font-weight: 500; color: var(--text2); }
 /* The wave centre is measured from the bottom of the entire tile. */
 .home-entries .uc-pool { z-index: -1; inset: 0; opacity: .19; }
@@ -375,7 +375,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .home-entries .entry { height: 62px; padding: 4px 2px; }
   .home-entries .entry-title { font-size: 12.5px; letter-spacing: -.3px; }
   .tire-quad { grid-template-columns: minmax(0, 1fr) 23px minmax(0, 1fr); row-gap: 1px; }
-  .tire-corner b { font-size: 13px; letter-spacing: -.1px; }
+  .tire-corner b { font-size: 13px; letter-spacing: 0; }
   .tire-corner small { font-size: 8.5px; margin-top: 1px; }
   .tire-car-icon { width: 21px; height: 48px; }
   .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; column-gap: 4px; }
@@ -383,7 +383,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .mileage-cell + .mileage-cell { padding-left: 5px; }
   .mileage-label { font-size: 9.5px; letter-spacing: -.3px; }
   .mileage-value { gap: 2px; height: 20px; }
-  .mileage-value b { font-size: 15px; letter-spacing: -.1px; }
+  .mileage-value b { font-size: 15px; letter-spacing: 0; }
   .mileage-value i { font-size: 9.5px; }
 }
 .home-caption { font-size: 11px; line-height: 17px; padding: 0 0 4px; }
