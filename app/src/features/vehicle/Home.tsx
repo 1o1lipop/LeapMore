@@ -204,7 +204,7 @@ export function Home({ active, modelSlot, basicState, driveReview }: {
             </span>
           </span>
           <span className="hero-charge">{c.chargeLabel === '状态未知' ? '插枪未知' : c.chargeLabel}</span>
-          <span>{model.stateRecovering ? recoveryLabel : updateLabel}</span>
+          <span className="update-time">{model.stateRecovering ? recoveryLabel : updateLabel}</span>
         </div>
       </div>
       <VehicleShortcuts visible={active} />
