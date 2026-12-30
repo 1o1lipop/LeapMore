@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cabinCapabilities, cabinEvidence, cabinLimits, readCabin, seatFolded, validClimate } from '../src/data/cabin.ts';
+import { cabinCapabilities, cabinEvidence, cabinLimits, climateFanLevel, climateFanReported, readCabin, seatFolded, validClimate } from '../src/data/cabin.ts';
 import { allowsPreparationContent, preparationContent, type PreparationPreset } from '../src/data/cloud/preparation.ts';
 import { applyConfirmedControls, canAdjustTemperature, confirmedStatePatch, encodeRemote, matchesReportedCommand, matchesRemoteState, requiresSeatReadback, seatCommandFeedback } from '../src/data/cloud/remote.ts';
 import { availableClimatePresets } from '../src/data/cloud/climatePresets.ts';
@@ -250,4 +250,16 @@ test('automatic and manual pictures keep independent sources when a URL fails', 
   assert.deepEqual(vehiclePicture('market', urls, 'mall', 'local', []), ['market','mall']);
   assert.equal(vehiclePicture('market', urls, 'mall', 'local', ['mall']), undefined);
   assert.equal(vehiclePicture('market', urls, undefined, 'local', []), undefined);
+});
+
+test('未上报风量时不把默认档位当作真实读数', () => {
+  for (const reading of [null, undefined, 0, 10, 2.5]) {
+    assert.equal(climateFanReported(reading), false, String(reading));
+    assert.equal(climateFanLevel(undefined, reading), 3, String(reading));
+  }
+  for (const reading of [1, 3, 9]) {
+    assert.equal(climateFanReported(reading), true, String(reading));
+    assert.equal(climateFanLevel(undefined, reading), reading, String(reading));
+  }
+  assert.equal(climateFanReported(5, 1, 4), false);
 });

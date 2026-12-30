@@ -5,6 +5,7 @@ import { Sheet, value } from '../../ui/components';
 import { LevelBubble } from '../../ui/LevelBubble';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { hapticPulse, hapticVibrate } from '../../ui/haptics';
+import { climateFanReported } from '../../data/cabin';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
 import { climatePresetIcon } from '../../data/cloud/climatePresets';
@@ -18,14 +19,15 @@ const fanArcRadius = 8.8;
 const fanArcPoint = (deg: number) => `${(12 + fanArcRadius * Math.cos(deg * Math.PI / 180)).toFixed(3)} ${(12 + fanArcRadius * Math.sin(deg * Math.PI / 180)).toFixed(3)}`;
 const fanArc = `M${fanArcPoint(fanArcStart)} A${fanArcRadius} ${fanArcRadius} 0 1 1 ${fanArcPoint(fanArcStart + fanArcSpan)}`;
 const fanArcLength = 2 * Math.PI * fanArcRadius * fanArcSpan / 360;
-function FanLevelIcon({ level, min, max }: { level: number; min: number; max: number }) {
-  const fraction = max > min ? Math.max(0, Math.min(1, (level - min + 1) / (max - min + 1))) : 1;
+function FanLevelIcon({ level, min, max }: { level: number | null; min: number; max: number }) {
+  const known = level != null;
+  const fraction = known && max > min ? Math.max(0, Math.min(1, (level - min + 1) / (max - min + 1))) : 0;
   return <span className="fan-level-icon" style={{ '--fan-arc-fill': `${(fanArcLength * fraction).toFixed(3)} ${(fanArcLength + 2).toFixed(3)}` } as CSSProperties}>
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
       <path d={fanArc} strokeOpacity=".17" />
       <path className="fan-arc-fill" d={fanArc} />
     </svg>
-    <i className="fan-level-badge">{level}</i>
+    <i className="fan-level-badge">{known ? level : '—'}</i>
   </span>;
 }
 // Paint the fade as part of each stroke. An outer CSS mask leaves stale tiles in some Android WebViews.
@@ -75,6 +77,7 @@ export function HomeClimate({ active }: { active: boolean }) {
   const blocked = !!c.reason('climate');
   const { min, max } = m.vehicle?.hvac?.temperature ?? { min: 16, max: 32 };
   const fanRange = m.vehicle?.hvac?.fan ?? { min: 1, max: 9 };
+  const fanKnown = m.simulated || climateFanReported(m.current.climateFan, fanRange.min, fanRange.max);
   const fanLevels = Array.from({ length: Math.max(0, fanRange.max - fanRange.min + 1) }, (_, i) => fanRange.min + i);
   const fanSteps = fanLevels.length;
   const fanCanAdjust = active && writable && !blocked && fanSteps > 1;
@@ -191,10 +194,10 @@ export function HomeClimate({ active }: { active: boolean }) {
         data-on={c.climate.seat > 0 || c.climate.vent > 0 || undefined} data-warm={c.climate.seat > 0 || undefined}>
         <span><Icon name="seatComfort" size={18} />座椅</span></button>}
       {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked} data-no-tab-swipe
-        aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
+        aria-label={fanKnown ? '风量 ' + c.climate.fan + ' 档' : '风量 未上报'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
         aria-keyshortcuts={fanCanAdjust ? 'ArrowDown' : undefined}
         aria-description={fanCanAdjust ? '点按切档，长按选择档位' : undefined}
-        data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}
+        data-on={c.climateOn && fanKnown && c.climate.fan > fanRange.min || undefined}
         onPointerDown={e => {
           if (!fanCanAdjust || !e.isPrimary || e.button !== 0) return;
           cancelFanHold(); fanSkipTap.current = false;
@@ -216,7 +219,7 @@ export function HomeClimate({ active }: { active: boolean }) {
           }
           fanSkipTap.current = false;
         }}>
-        <span><FanLevelIcon level={c.climate.fan} min={fanRange.min} max={fanRange.max} /></span></button>}
+        <span><FanLevelIcon level={fanKnown ? c.climate.fan : null} min={fanRange.min} max={fanRange.max} /></span></button>}
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}

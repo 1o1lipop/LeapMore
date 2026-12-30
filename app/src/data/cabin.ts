@@ -60,9 +60,12 @@ export function validClimate(vehicle: Vehicle | undefined, temp: number, fan: nu
   const f = vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   return Number.isInteger(temp * 2) && temp >= t.min && temp <= t.max && Number.isInteger(fan) && fan >= f.min && fan <= f.max;
 }
+export function climateFanReported(reading?: number | null, min = 1, max = 9) {
+  return reading != null && Number.isInteger(reading) && reading >= min && reading <= max;
+}
 export function climateFanLevel(vehicle: Vehicle | undefined, reading?: number | null) {
   const { min, max } = vehicle?.hvac?.fan ?? { min: 1, max: 9 };
-  const value = reading != null && Number.isInteger(reading) && reading > 0 && reading <= 9 ? reading : 3;
+  const value = climateFanReported(reading) ? reading! : 3;
   return Math.min(max, Math.max(min, value));
 }
 export function readCabin(raw: Record<string, unknown>, envelope: Record<string, unknown> = {}) {
