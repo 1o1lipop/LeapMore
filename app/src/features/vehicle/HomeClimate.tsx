@@ -75,9 +75,11 @@ export function HomeClimate({ active }: { active: boolean }) {
   const fanRange = m.vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   const fanLevels = Array.from({ length: Math.max(0, fanRange.max - fanRange.min + 1) }, (_, i) => fanRange.min + i);
   const fanSteps = fanLevels.length;
-  const fanFirst = fanSteps > 1 ? .5 / fanSteps * 100 : 50;
-  const fanLast = fanSteps > 1 ? (fanSteps - .5) / fanSteps * 100 : 50;
-  const fanPct = fanSteps > 1 ? fanFirst + Math.max(0, fanLevels.indexOf(c.climate.fan)) / (fanSteps - 1) * (fanLast - fanFirst) : 50;
+  const fanEdge = fanSteps > 1 ? .5 / fanSteps * 100 : 50;
+  const fanPctOf = (level: number) => fanSteps > 1
+    ? fanEdge + Math.max(0, fanLevels.indexOf(level)) / (fanSteps - 1) * (100 - fanEdge)
+    : 50;
+  const fanPct = fanPctOf(c.climate.fan);
   const shownFanPct = fanDraft?.pct ?? fanPct;
   const shownFanLevel = fanDraft?.level ?? c.climate.fan;
   const canAdjust = active && writable && !blocked && c.climateOn && max > min;
@@ -110,9 +112,10 @@ export function HomeClimate({ active }: { active: boolean }) {
   function fanPosition(clientX: number) {
     const box = fanTrack.current?.getBoundingClientRect();
     if (!box || box.width <= 0 || fanSteps < 2) return { pct: fanPct, level: c.climate.fan };
-    const t = Math.max(0, Math.min(1,
-      (clientX - box.left - box.width * (.5 / fanSteps)) / (box.width * (fanSteps - 1) / fanSteps)));
-    return { pct: fanFirst + t * (fanLast - fanFirst), level: fanLevels[Math.round(t * (fanSteps - 1))] };
+    const raw = (clientX - box.left) / box.width * 100;
+    const t = Math.max(0, Math.min(1, (raw - fanEdge) / (100 - fanEdge)));
+    const level = fanLevels[Math.round(t * (fanSteps - 1))];
+    return { pct: fanPctOf(level), level };
   }
   function fanCommit(level: number) {
     setFanSheet(undefined);
@@ -203,7 +206,7 @@ export function HomeClimate({ active }: { active: boolean }) {
     {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble fan-bubble" decorated={false} close={() => setFanSheet(undefined)}>
       <div className="fan-sheet-head">
         <span>风量档位</span>
-        <span className="fan-sheet-value"><b>{shownFanLevel}</b> 档</span>
+        <span className="fan-sheet-value">当前 <b>{shownFanLevel}</b> 档</span>
       </div>
       <div className="fan-progress" style={{ '--fan-pos': shownFanPct + '%' } as CSSProperties}>
         <button type="button" className="fan-sheet-end" disabled={blocked}
