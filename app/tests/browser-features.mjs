@@ -170,7 +170,7 @@ try {
   assert.deepEqual(await b.run(`Array.from(document.querySelectorAll('.tire-entry .tire-corner'), cell => [
     cell.querySelector('b').textContent, cell.querySelector('b').dataset.pressureState || null])`),
     [['240', null], ['240', null], ['230', 'low'], ['230', 'low']]);
-  assert.equal(await b.run("getComputedStyle(document.querySelector('.tire-entry [data-pressure-state=low]')).color"), 'rgb(255, 0, 0)');
+  assert.equal(await b.run("getComputedStyle(document.querySelector('.tire-entry [data-pressure-state=low]')).color"), 'rgb(229, 57, 53)');
   await b.run(`(() => {
     const car = JSON.parse(localStorage.getItem('leapmore.activeVehicle'));
     const config = { climate: true, temperature: 21, fan: 2, seat: 'none', steering: false, mirrors: false, destination: null };
