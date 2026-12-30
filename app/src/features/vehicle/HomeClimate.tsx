@@ -7,17 +7,20 @@ import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
 
 const degrees = (n: number | null) => value(n, 1).replace(/\.0$/, '');
-// Reuse the climate power switch's blade silhouette, spaced evenly around a
-// clean centre so the gear number stays legible without masking any stroke.
-const fanRingBlade = 'M11.4 10.3C10.65 9.95 9.9 9.1 9.35 8.35C8.25 6.85 7.85 5.05 8.9 3.8C10 2.5 12.8 2.6 14.7 3.5C15.5 3.9 15.7 4.8 14.9 5.4C13.7 6.3 12.6 7.2 12.45 8.55Q12.32 9.65 11.4 10.3Z';
-const fanRingPositions = [0, 120, 240];
-function FanLevelIcon({ level }: { level: number }) {
-  return <span className="fan-level-icon">
-    <svg aria-hidden="true" viewBox="-4 -4 32 32" fill="none" stroke="currentColor" strokeWidth="1.9"
-      strokeLinecap="round" strokeLinejoin="round">
-      {fanRingPositions.map(angle => <g key={angle} transform={`rotate(${angle} 12 12)`}>
-        <g transform="translate(12 12) scale(1.18) translate(-12 -15.2)"><path d={fanRingBlade} /></g>
-      </g>)}
+// Gauge arc around the gear number: the filled sweep grows with the current
+// fan level, so the dial reads as a progress bar rather than a fan blade.
+const fanArcStart = 150;
+const fanArcSpan = 240;
+const fanArcRadius = 9.4;
+const fanArcPoint = (deg: number) => `${(12 + fanArcRadius * Math.cos(deg * Math.PI / 180)).toFixed(3)} ${(12 + fanArcRadius * Math.sin(deg * Math.PI / 180)).toFixed(3)}`;
+const fanArc = `M${fanArcPoint(fanArcStart)} A${fanArcRadius} ${fanArcRadius} 0 1 1 ${fanArcPoint(fanArcStart + fanArcSpan)}`;
+const fanArcLength = 2 * Math.PI * fanArcRadius * fanArcSpan / 360;
+function FanLevelIcon({ level, min, max }: { level: number; min: number; max: number }) {
+  const fraction = max > min ? Math.max(0, Math.min(1, (level - min + 1) / (max - min + 1))) : 1;
+  return <span className="fan-level-icon" style={{ '--fan-arc-fill': `${(fanArcLength * fraction).toFixed(3)} ${(fanArcLength + 2).toFixed(3)}` } as CSSProperties}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round">
+      <path d={fanArc} strokeOpacity=".17" />
+      <path className="fan-arc-fill" d={fanArc} />
     </svg>
     <i className="fan-level-badge">{level}</i>
   </span>;
@@ -190,7 +193,7 @@ export function HomeClimate({ active }: { active: boolean }) {
       {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked}
         onClick={e => setFanSheet(e.currentTarget)} aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
         data-on={c.climateOn && c.climate.fan > fanRange.min || undefined}>
-        <span><FanLevelIcon level={c.climate.fan} /></span></button>}
+        <span><FanLevelIcon level={c.climate.fan} min={fanRange.min} max={fanRange.max} /></span></button>}
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}
