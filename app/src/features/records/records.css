@@ -49,7 +49,7 @@
 .record-reading { font-size: 16px; line-height: 22px; }
 .record-reading b { display: inline-block; font-weight: 550; }
 .record-reading small, .record-summary-metrics small, .record-amount small { color: var(--text2); font-size: 12px; font-weight: 400; letter-spacing: normal; }
-.record-summary-top > :first-child .record-reading { font: 550 31px/35px var(--numeric); letter-spacing: -.04em; }
+.record-summary-top > :first-child .record-reading { font: 550 31px/35px var(--numeric); letter-spacing: -.005em; }
 .record-summary-top > :first-child .record-reading[data-length=mid] { font-size: 26px; }
 .record-summary-top > :first-child .record-reading[data-length=long] { font-size: 22px; }
 .record-summary-top > :first-child small { font-size: 13px; line-height: 1; }
@@ -64,7 +64,7 @@
 .record-summary-top[data-charging] .record-summary-label { white-space: nowrap; }
 .record-summary-top[data-charging] > :is(:first-child,:last-child) { gap: 2px; }
 .record-summary-top[data-charging] > :is(:first-child,:last-child) .record-reading {
-  font: 550 clamp(23px,6.5vw,28px)/35px var(--numeric); letter-spacing: -.04em; white-space: nowrap;
+  font: 550 clamp(23px,6.5vw,28px)/35px var(--numeric); letter-spacing: -.005em; white-space: nowrap;
 }
 .record-summary-top[data-charging] > :last-child small { font-size: 13px; line-height: 1; }
 .record-summary-metrics:not([hidden]) { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin: 10px 0 0; }
@@ -133,11 +133,11 @@
 .trip-card .record-visual { min-height: clamp(124px,32vw,138px); }
 .trip-card .trip-main { align-content: center; padding: 12px 10px 12px 13px; background: inherit; }
 .trip-card .trip-time { font-size: 13px; line-height: 18px; }
-.trip-card .record-amount { font: 550 24px/1.1 var(--numeric); letter-spacing: -.04em; }
+.trip-card .record-amount { font: 550 24px/1.1 var(--numeric); letter-spacing: -.005em; }
 .trip-card .record-amount small { font-size: 13px; }
 .trip-card .charge-readings { display: grid; gap: 3px; min-width: 0; margin-block: 2px 3px; }
 .trip-card .charge-readings .record-amount {
-  font-size: clamp(17px, 5vw, 21px); line-height: 1.2; letter-spacing: -.025em;
+  font-size: clamp(17px, 5vw, 21px); line-height: 1.2; letter-spacing: -.005em;
   overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
 .charge-readings .record-amount small { font: 400 12px/1.3 system-ui, sans-serif; }

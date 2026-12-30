@@ -4,7 +4,7 @@
 }
 .record-detail-header .grow { text-align: center; }
 .record-detail-title { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 5px; font-size: 14px; font-weight: 500; }
-.record-detail-title b { font: 550 21px/1.2 var(--numeric); letter-spacing: -.7px; }
+.record-detail-title b { font: 550 21px/1.2 var(--numeric); letter-spacing: -.1px; }
 .record-detail-date .record-date { justify-content: center; }
 .record-detail-title > span:not(.sr-only,.src-badge) { color: var(--text2); }
 .record-detail-date { font-size: 12px; color: var(--text2); font-variant-numeric: tabular-nums; }
@@ -142,7 +142,7 @@ html[data-theme=dark] .amap-tiles .demo-roads { --map-land: #e8edf1; --map-park:
 .record-face .metric-label { font-size: 12px; }
 .record-face .metric-label > svg { display: none; }
 .record-face .tm dd { display: flex; align-items: baseline; gap: 3px; flex-wrap: wrap; line-height: 1.15; }
-.record-face .tm b { font: 550 20px/1.25 var(--numeric); letter-spacing: -.6px; }
+.record-face .tm b { font: 550 20px/1.25 var(--numeric); letter-spacing: -.1px; }
 .record-face .tm small { font-size: 11px; }
 .record-face .tm:has(b:only-child) b { font-size: 17px; font-weight: 550; line-height: 1.5; }
 .record-face .detail-source { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; margin-top: 10px; font-size: 12px; color: var(--text2); }
@@ -178,7 +178,7 @@ html[data-theme=dark] .amap-tiles .demo-roads { --map-land: #e8edf1; --map-park:
 .sample-card { padding: 10px 13px 12px; }
 .sample-head, .sample-readout { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 3px 8px; }
 .sample-reading { font-size: 13px; color: var(--text2); }
-.sample-reading b { color: var(--text); font: 550 26px/1.15 var(--numeric); letter-spacing: -1px; }
+.sample-reading b { color: var(--text); font: 550 26px/1.15 var(--numeric); letter-spacing: -.2px; }
 .sample-switch { display: flex; position: relative; isolation: isolate; margin-left: auto; gap: 1px; }
 .sample-switch::before { content: ''; position: absolute; inset: 6px 0; z-index: -1; background: var(--card-2); border-radius: 11px; }
 .sample-switch button {

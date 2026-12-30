@@ -64,7 +64,7 @@ html[data-theme=dark] .widget-desktop { background: linear-gradient(145deg,#2434
 .widget-main { flex: 1; min-height: 0; gap: 4px; }
 .widget-range { display: grid; align-content: center; gap: 4px; white-space: nowrap; }
 .widget-stat { width: max-content; }
-.widget-stat strong { font: 620 var(--widget-range)/1.05 var(--numeric); letter-spacing: -.65px; }
+.widget-stat strong { font: 620 var(--widget-range)/1.05 var(--numeric); letter-spacing: -.2px; }
 .widget-stat small, .widget-metrics small, .widget-pressures small { font: 500 10px/1 var(--numeric); color: var(--widget-muted); letter-spacing: 0; }
 .widget-energy { font: 550 16px/1 var(--numeric); }
 .widget-level.fuel svg { color: var(--widget-fuel); }
