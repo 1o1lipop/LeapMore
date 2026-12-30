@@ -11,8 +11,9 @@ const fanBlades = [
   '<path d="M10.83 13.37C10.9 14.19 10.54 15.27 10.16 16.12C9.41 17.82 8.06 19.07 6.45 18.78C4.77 18.48 3.46 16.01 3.29 13.91C3.24 13.02 3.91 12.4 4.83 12.79C6.21 13.38 7.54 13.88 8.79 13.34Q9.8 12.9 10.83 13.37Z"/>',
 ].join('');
 const wheelSpokes = '<path d="M3.7 11.3c2.6-.9 5.4-1.4 8.3-1.4s5.7.5 8.3 1.4M5 13.2l3.6 1.5c1.2.5 1.9 1.4 2.1 2.7l.4 2.8m7.9-7-3.6 1.5c-1.2.5-1.9 1.4-2.1 2.7l-.4 2.8"/>';
-// Six-arm snowflake with symmetric V branches at each tip, matching the official app.
-const snowBranches = [0, 60, 120].map(angle => `<path d="M10 4.2 12 6.2 14 4.2" transform="rotate(${angle} 12 12)"/>`).join('');
+// Six-arm snowflake with symmetric V branches at all six tips, matching the Leapmotor site.
+const snowBranches = [0, 60, 120, 180, 240, 300]
+  .map(angle => `<path d="M10.1 4.5 12 6.6 13.9 4.5" transform="rotate(${angle} 12 12)"/>`).join('');
 const icons = {
     more: '<path d="M4.5 12h.01M12 12h.01M19.5 12h.01" stroke-width="3.5"/>',
     cache: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>',
@@ -81,9 +82,10 @@ const icons = {
     download: '<path d="M12 4v10m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/>',
     external: '<path d="M14 5h5v5m0-5-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/>',
     logout: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m-1-8h12m-5-5 5 5-5 5"/>',
-    snow: '<path d="M12 2.4v19.2M3.7 7.2l16.6 9.6M20.3 7.2 3.7 16.8"/>' + snowBranches,
+    snow: '<g stroke-width="1.5"><path d="M12 2.4v19.2M3.7 7.2l16.6 9.6M20.3 7.2 3.7 16.8"/>' + snowBranches + '</g>',
     flame: '<path d="M12 22c4 0 7-2.6 7-6.2 0-3-1.8-5.2-3-7.1-.9-1.4-1.9-2.9-2-5.2-2.2 1.2-3.3 3.4-3.5 5.5-1-.7-1.8-1.7-2.3-2.9C6.8 7.4 5 10 5 13.2 5 18.3 8.1 22 12 22Z"/>',
-    whirl: '<circle cx="9.4" cy="5.6" r=".8" fill="currentColor" stroke="none" opacity=".42"/><circle cx="6.9" cy="9.5" r=".8" fill="currentColor" stroke="none" opacity=".5"/><circle cx="9.8" cy="11.1" r="1.15" fill="currentColor" stroke="none" opacity=".72"/><path d="M16.6 5.3a2.5 2.5 0 0 0-2.4 2.5h6.4"/><path d="M14 11.9a2.6 2.6 0 0 0-2.4 2.6h9"/>',
+    whirl: '<g fill="currentColor" stroke="none"><circle cx="7.6" cy="4.2" r=".8" opacity=".55"/><circle cx="2.9" cy="7.5" r=".5" opacity=".45"/><circle cx="6.5" cy="9.3" r="1.25" opacity=".65"/></g>' +
+      '<g stroke-width="1.8"><path d="M22.2 7.2h-9.1c-1.8 0-2.6-.9-2.6-2.1 0-1.3 1.1-2.1 2.5-1.7"/><path d="M22.2 12.3H9.4c-2.3 0-3.1 1.3-3.1 2.8 0 1.9 1.3 3 3.1 2.8"/></g>',
     sun: '<circle cx="12" cy="12" r="3.3" fill="currentColor" stroke="none"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/>',
     wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
     defrost: '<path d="M12 3v8M8 7l4-4 4 4M7 21c-2 0-3-2-3-4s1-3 3-3M12 21c-2 0-3-2-3-4s1-3 3-3M17 21c-2 0-3-2-3-4s1-3 3-3"/>',
