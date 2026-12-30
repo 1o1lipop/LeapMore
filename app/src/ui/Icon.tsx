@@ -152,7 +152,20 @@ const icons = {
     dot: '<circle cx="12" cy="12" r="4" fill="currentColor"/>'
   };
 export type IconName = keyof typeof icons;
+// Optical centering: align each glyph's ink bounding box with the SVG center (12,12)
+// so home circular buttons place every icon in the exact middle of the disc.
+const opticalCenter: Partial<Record<IconName, string>> = {
+  unlock: 'translate(-0.78 0.2)', doorUnlock: 'translate(-0.78 0.2)',
+  lock: 'translate(-0.58 0.52)', doorLock: 'translate(-0.58 0.52)',
+  tailgate: 'translate(0.46 -1.83)', tailgateOpen: 'translate(0.46 -1.83)',
+  sideWindow: 'translate(0.4 -0.32)', sideWindowVent: 'translate(0.4 -0.32)',
+  sideWindowHalf: 'translate(0.4 -0.32)', sideWindowFull: 'translate(0.4 -0.32)',
+  sideWindowOpen: 'translate(0.4 -0.32)',
+  roofShade: 'translate(-0.26 0.58)', roofShadeOpen: 'translate(-0.26 0.58)',
+};
 export const Icon = memo(function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  const offset = opticalCenter[name];
+  const body = offset ? `<g transform="${offset}">${icons[name]}</g>` : icons[name];
   return <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.65}
-    strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: icons[name] }} />;
+    strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: body }} />;
 });
