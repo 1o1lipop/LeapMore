@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { beginRefreshPull } from './PullToRefresh';
 
 const reservedGestures = 'dialog, input, textarea, select, [role=slider], [data-dragging], .sliding-selector, ' +
-  '.amap-drag, .appearance-controls, .model-orbit, .fan-btn, .trip-metrics-handle, .drive-grid, .energy-plot, .energy-card.editing';
+  '.amap-drag, .appearance-controls, .model-orbit, .fan-btn, .fan-level-btn, .trip-metrics-handle, .drive-grid, .energy-plot, .energy-card.editing';
 
 export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hideNavigation, rebound, restoredTop, restoredHidden }: {
   hideNavigation: boolean; rebound: boolean; restoredTop?: number; restoredHidden?: boolean;

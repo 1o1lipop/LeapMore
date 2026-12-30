@@ -583,6 +583,7 @@ html[data-theme="dark"] .handset-player { background: #233343; }
 .vehicle-surfaces[data-icons] .tile-actions svg { width: 22px; height: 22px; }
 /* Three actions fit the climate tile in both labelled and icon-only appearances. */
 .preset-actions button > span { flex-direction: column; gap: 1px; font-size: 11px; }
+.fan-level-btn { touch-action: none; }
 .fan-level-icon { position: relative; display: grid; place-items: center; width: 25px; height: 25px; }
 .fan-level-icon svg { width: 25px; height: 25px; }
 /* The gauge sweep fills in step with the fan gear; the number stays centred. */

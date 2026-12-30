@@ -181,7 +181,7 @@ export function HomeClimate({ active }: { active: boolean }) {
       {c.hasComfort && <button className="round-btn" onClick={() => c.setSheet('seat')} aria-label="座椅与加热"
         data-on={c.climate.seat > 0 || c.climate.vent > 0 || undefined} data-warm={c.climate.seat > 0 || undefined}>
         <span><Icon name="seatComfort" size={18} />座椅</span></button>}
-      {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked}
+      {writable && fanLevels.length > 1 && <button className="round-btn fan-level-btn" disabled={blocked} data-no-tab-swipe
         aria-label={'风量 ' + c.climate.fan + ' 档'} aria-haspopup="dialog" aria-expanded={!!fanSheet}
         aria-keyshortcuts={fanCanAdjust ? 'ArrowDown' : undefined}
         aria-description={fanCanAdjust ? '点按切档，长按选择档位' : undefined}
