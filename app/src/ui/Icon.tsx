@@ -11,6 +11,8 @@ const fanBlades = [
   '<path d="M10.83 13.37C10.9 14.19 10.54 15.27 10.16 16.12C9.41 17.82 8.06 19.07 6.45 18.78C4.77 18.48 3.46 16.01 3.29 13.91C3.24 13.02 3.91 12.4 4.83 12.79C6.21 13.38 7.54 13.88 8.79 13.34Q9.8 12.9 10.83 13.37Z"/>',
 ].join('');
 const wheelSpokes = '<path d="M3.7 11.3c2.6-.9 5.4-1.4 8.3-1.4s5.7.5 8.3 1.4M5 13.2l3.6 1.5c1.2.5 1.9 1.4 2.1 2.7l.4 2.8m7.9-7-3.6 1.5c-1.2.5-1.9 1.4-2.1 2.7l-.4 2.8"/>';
+// Six-arm snowflake with symmetric V branches at each tip, matching the official app.
+const snowBranches = [0, 60, 120].map(angle => `<path d="M10 4.2 12 6.2 14 4.2" transform="rotate(${angle} 12 12)"/>`).join('');
 const icons = {
     more: '<path d="M4.5 12h.01M12 12h.01M19.5 12h.01" stroke-width="3.5"/>',
     cache: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>',
@@ -44,7 +46,7 @@ const icons = {
     tailgate: tailgateRear,
     tailgateOpen: tailgateRear + '<path d="M12.1 6.8l3.1-3.6h5.3"/>',
     heatWaves: '<path d="M6.5 20c2.7-4.1-2.7-7-.2-11.5L7.5 5M11.5 20c2.7-4.1-2.7-7-.2-11.5L12.5 5M16.5 20c2.7-4.1-2.7-7-.2-11.5L17.5 5"/>',
-    windshieldHeat: '<path d="M3 6.5Q12 2.5 21 6.5l-2.8 11Q12 15.5 5.8 17.5Z"/><path d="M8.7 20c2-3-1.7-4.3.1-7.5m3.1 7.5c2-3-1.7-4.3.1-7.5m3.2 7.5c2-3-1.7-4.3.1-7.5"/>',
+    windshieldHeat: '<path d="M3.4 6.3Q12 3.7 20.6 6.3L18.2 17.4M5.8 17.4 3.4 6.3"/><path d="M8.4 19.5c1.6-2.4-1.4-3.6.2-6.2m3.4 6.2c1.6-2.4-1.4-3.6.2-6.2m3.4 6.2c1.6-2.4-1.4-3.6.2-6.2"/>',
     fridge: '<rect x="6" y="2.5" width="12" height="18.5" rx="2.6"/><path d="M6 9h12M8.8 5.3v1.3m0 5.1v2.4M8 21v1m8-1v1"/>',
     sideMirror: mirrorOutline,
     heatedMirror: mirrorOutline + '<path d="M7 13c1.5-2-1.2-3.1.3-5m3.8 5c1.5-2-1.2-3.1.3-5" />',
@@ -79,10 +81,10 @@ const icons = {
     download: '<path d="M12 4v10m-4-4 4 4 4-4M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/>',
     external: '<path d="M14 5h5v5m0-5-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/>',
     logout: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m-1-8h12m-5-5 5 5-5 5"/>',
-    snow: '<path d="M12 2v20M4 6l16 12M20 6 4 18"/>',
+    snow: '<path d="M12 2.4v19.2M3.7 7.2l16.6 9.6M20.3 7.2 3.7 16.8"/>' + snowBranches,
     flame: '<path d="M12 22c4 0 7-2.6 7-6.2 0-3-1.8-5.2-3-7.1-.9-1.4-1.9-2.9-2-5.2-2.2 1.2-3.3 3.4-3.5 5.5-1-.7-1.8-1.7-2.3-2.9C6.8 7.4 5 10 5 13.2 5 18.3 8.1 22 12 22Z"/>',
-    whirl: '<path d="M3 12c0-5 4-9 9-9 3 0 5 1 6 3M21 12c0 5-4 9-9 9-3 0-5-1-6-3"/><path d="M7 12c0-3 2-5 5-5 2 0 4 1 4 3s-2 3-4 3-5 2-5 4 2 3 4 3"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>',
+    whirl: '<circle cx="9.4" cy="5.6" r=".8" fill="currentColor" stroke="none" opacity=".42"/><circle cx="6.9" cy="9.5" r=".8" fill="currentColor" stroke="none" opacity=".5"/><circle cx="9.8" cy="11.1" r="1.15" fill="currentColor" stroke="none" opacity=".72"/><path d="M16.6 5.3a2.5 2.5 0 0 0-2.4 2.5h6.4"/><path d="M14 11.9a2.6 2.6 0 0 0-2.4 2.6h9"/>',
+    sun: '<circle cx="12" cy="12" r="3.3" fill="currentColor" stroke="none"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/>',
     wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
     defrost: '<path d="M12 3v8M8 7l4-4 4 4M7 21c-2 0-3-2-3-4s1-3 3-3M12 21c-2 0-3-2-3-4s1-3 3-3M17 21c-2 0-3-2-3-4s1-3 3-3"/>',
     seat: '<path d="M8 4v9l-1.5 7h11L16 13V4"/><path d="M8 13h8M11 4v5"/>',
