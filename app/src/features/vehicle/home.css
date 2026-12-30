@@ -308,7 +308,7 @@ html[data-theme=dark] .demo-roads:not(:where([data-widget-theme=light] *)),
 }
 .tire-corner { display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
 .tire-corner b {
-  font: 600 clamp(14px, 4.2vw, 16.5px)/1.05 var(--numeric); font-variant-numeric: tabular-nums; letter-spacing: -.45px;
+  font: 600 clamp(14px, 4.2vw, 16.5px)/1.05 var(--numeric); font-variant-numeric: tabular-nums; letter-spacing: 0;
 }
 .tire-corner small {
   margin-top: 2px; font: 500 9.5px/1 -apple-system, system-ui, "PingFang SC", sans-serif;
@@ -375,7 +375,7 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .home-entries .entry { height: 62px; padding: 4px 2px; }
   .home-entries .entry-title { font-size: 12.5px; letter-spacing: -.3px; }
   .tire-quad { grid-template-columns: minmax(0, 1fr) 23px minmax(0, 1fr); row-gap: 1px; }
-  .tire-corner b { font-size: 13px; letter-spacing: -.6px; }
+  .tire-corner b { font-size: 13px; letter-spacing: -.1px; }
   .tire-corner small { font-size: 8.5px; margin-top: 1px; }
   .tire-car-icon { width: 21px; height: 48px; }
   .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; column-gap: 4px; }
