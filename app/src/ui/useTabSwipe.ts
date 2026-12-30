@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { MouseEvent, PointerEvent, RefObject } from 'react';
 import { capturePage } from './pageSnapshot';
 import { motionDuration, motionEasing } from './iosMotion';
+import { GESTURE_LOCK_EVENT, gesturesLocked } from './gestureLock';
 
 const excluded = 'input, select, textarea, [contenteditable], [role="slider"], dialog, .sliding-selector, .amap-view, .map-card, .home-map-link, .sample-timeline, .energy-plot, .model-orbit, [data-no-tab-swipe]';
 const modalOpen = () => !!document.querySelector('dialog[open]');
@@ -169,7 +170,8 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       if (settling) return;
       reset();
       suppress.current = false;
-      if (event.touches.length !== 1 || !(event.target instanceof Element) || event.target.closest(excluded) || modalOpen()) return;
+      if (event.touches.length !== 1 || !(event.target instanceof Element) || event.target.closest(excluded) ||
+        gesturesLocked() || modalOpen()) return;
       const point = event.changedTouches[0];
       const { left, right, width } = viewport.getBoundingClientRect();
       if (point.clientX - left < 24 || right - point.clientX < 24) return;
@@ -178,6 +180,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
 
     function move(event: TouchEvent) {
       if (!tracking) return;
+      if (gesturesLocked()) { reset(); return; }
       if (event.touches.length !== 1 || modalOpen()) { reset(); return; }
       const point = event.touches[0];
       if (point.identifier !== tracking.id) return;
@@ -215,6 +218,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
     const observer = new MutationObserver(() => { if ((tracking || settling) && modalOpen()) reset(); });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
     document.addEventListener('visibilitychange', visibility);
+    document.addEventListener(GESTURE_LOCK_EVENT, reset);
     window.addEventListener('resize', reset);
     viewport.addEventListener('touchstart', begin, { passive: true });
     viewport.addEventListener('touchmove', move, { passive: false });
@@ -224,6 +228,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       reset();
       observer.disconnect();
       document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener(GESTURE_LOCK_EVENT, reset);
       window.removeEventListener('resize', reset);
       viewport.removeEventListener('touchstart', begin);
       viewport.removeEventListener('touchmove', move);

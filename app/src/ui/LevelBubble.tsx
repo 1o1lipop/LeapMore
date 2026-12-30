@@ -1,5 +1,6 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Sheet } from './components';
+import { lockGestures } from './gestureLock';
 import { hapticPulse, hapticVibrate } from './haptics';
 
 /** Anchored level picker in the home fan-bubble style: a headline reading and one continuous progress rail. */
@@ -24,6 +25,7 @@ export function LevelBubble({ anchor, title, min, max, value, disabled, preferBe
   const pointer = useRef<number>();
   const track = useRef<HTMLDivElement>(null);
   const reading = useRef<HTMLElement>(null);
+  useEffect(() => lockGestures(), []);
   const shownPct = draft?.pct ?? pctOf(value);
   const shownLevel = draft?.level ?? value;
   const lastLevel = useRef(shownLevel);

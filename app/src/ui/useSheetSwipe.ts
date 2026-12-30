@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { MouseEvent, RefObject } from 'react';
 import { motionDuration, motionEasing } from './iosMotion';
+import { GESTURE_LOCK_EVENT, gesturesLocked } from './gestureLock';
 
-const excluded = 'input, select, textarea, [contenteditable], [role="slider"], .amap-view, .sample-timeline, .energy-plot, .cc-sv, [data-no-sheet-swipe]';
+const excluded = 'input, select, textarea, [contenteditable], [role="slider"], .amap-view, .sample-timeline, .energy-plot, .cc-sv, ' +
+  '.cabin-switch, .cabin-level, .comfort-tool, .fan-bubble, [data-no-sheet-swipe]';
 
 export function useSheetSwipe(sheet: RefObject<HTMLElement>, close: (() => void) | undefined) {
   const onClose = useRef(close);
@@ -19,7 +21,7 @@ export function useSheetSwipe(sheet: RefObject<HTMLElement>, close: (() => void)
     let closing = false;
 
     function begin(id: number, x: number, y: number, at: number, target: EventTarget | null, pointer: boolean) {
-      if (closing || drag) return;
+      if (closing || drag || gesturesLocked()) return;
       suppressClick.current = false;
       if (!(target instanceof Element) || target.closest(excluded)) return;
       const handle = !!target.closest('.sheet-swipe-handle');
@@ -33,6 +35,7 @@ export function useSheetSwipe(sheet: RefObject<HTMLElement>, close: (() => void)
     }
 
     function move(id: number, x: number, y: number, at: number, claim: () => boolean) {
+      if (gesturesLocked()) { drag = undefined; return; }
       const gesture = drag;
       if (!gesture || gesture.id !== id) return;
       const dx = Math.abs(x - gesture.x), dy = y - gesture.y;
@@ -126,6 +129,8 @@ export function useSheetSwipe(sheet: RefObject<HTMLElement>, close: (() => void)
       }
     }
 
+    const cancelDrag = () => { drag = undefined; };
+    document.addEventListener(GESTURE_LOCK_EVENT, cancelDrag);
     panel.addEventListener('touchstart', touchStart, { passive: true });
     panel.addEventListener('touchmove', touchMove, { passive: false });
     panel.addEventListener('touchend', touchEnd);
@@ -136,6 +141,7 @@ export function useSheetSwipe(sheet: RefObject<HTMLElement>, close: (() => void)
     window.addEventListener('pointercancel', pointerEnd);
     panel.addEventListener('lostpointercapture', pointerEnd);
     return () => {
+      document.removeEventListener(GESTURE_LOCK_EVENT, cancelDrag);
       panel.removeEventListener('touchstart', touchStart);
       panel.removeEventListener('touchmove', touchMove);
       panel.removeEventListener('touchend', touchEnd);

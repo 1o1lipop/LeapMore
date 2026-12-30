@@ -1,9 +1,11 @@
 import { useLayoutEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { beginRefreshPull } from './PullToRefresh';
+import { GESTURE_LOCK_EVENT, gesturesLocked } from './gestureLock';
 
 const reservedGestures = 'dialog, input, textarea, select, [role=slider], [data-dragging], .sliding-selector, ' +
-  '.amap-drag, .appearance-controls, .model-orbit, .fan-btn, .fan-level-btn, .trip-metrics-handle, .drive-grid, .energy-plot, .energy-card.editing';
+  '.amap-drag, .appearance-controls, .model-orbit, .fan-btn, .fan-level-btn, .cabin-switch, .cabin-level, .comfort-tool, ' +
+  '.trip-metrics-handle, .drive-grid, .energy-plot, .energy-card.editing';
 
 export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hideNavigation, rebound, restoredTop, restoredHidden }: {
   hideNavigation: boolean; rebound: boolean; restoredTop?: number; restoredHidden?: boolean;
@@ -59,7 +61,7 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
     }
     function start(event: TouchEvent) {
       if (event.touches.length !== 1 || !(event.target instanceof Element) || event.target.closest(reservedGestures) ||
-        document.querySelector('dialog[open]')) {
+        gesturesLocked() || document.querySelector('dialog[open]')) {
         resetPull(); return;
       }
       if (pinned) pinScroll();
@@ -70,6 +72,7 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
       touch = { id: point.identifier, x: point.clientX, y: point.clientY, anchor: point.clientY };
     }
     function move(event: TouchEvent) {
+      if (gesturesLocked()) { resetPull(); return; }
       if (!touch || event.touches.length !== 1) { if (touch) resetPull(); return; }
       const point = event.touches[0];
       const dy = point.clientY - touch.y;
@@ -112,6 +115,7 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
       viewport.addEventListener('touchcancel', resetPull, { passive: true });
       window.addEventListener('blur', resetPull);
       document.addEventListener('visibilitychange', resetPull);
+      document.addEventListener(GESTURE_LOCK_EVENT, resetPull);
     }
     return () => {
       resetPull();
@@ -123,6 +127,7 @@ export function usePageScroll(ref: RefObject<HTMLDivElement>, page: string, { hi
       viewport.removeEventListener('touchcancel', resetPull);
       window.removeEventListener('blur', resetPull);
       document.removeEventListener('visibilitychange', resetPull);
+      document.removeEventListener(GESTURE_LOCK_EVENT, resetPull);
     };
   }, [ref, page, hideNavigation, rebound, restoredTop, restoredHidden]);
   return hideNavigation && hidden;

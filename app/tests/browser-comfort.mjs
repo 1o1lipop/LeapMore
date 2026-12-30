@@ -72,8 +72,45 @@ try {
   await touch('touchCancel');
   await until('document.querySelector(".comfort-sheet")?.style.translate === ""');
   assert.deepEqual(await center('.comfort-sheet .sheet-swipe-handle'), handle);
+  // Long press on seat/steering controls must pin the surrounding UI: no
+  // page pull, no sheet drag and no scroll while the level bubble is open.
+  const holdAndDrag = async (selector, dy, check) => {
+    assert.equal(await b.run('!!document.querySelector("html[data-gesture-lock]")'), false);
+    const point = await b.run(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      el.scrollIntoView({ block: 'nearest' });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    const before = await b.run(check);
+    await touch('touchStart', point);
+    for (let i = 0; i < 10 && !await b.run('!!document.querySelector(".fan-bubble .fan-progress-hit")'); i++) await wait(70);
+    assert.ok(await b.run('!!document.querySelector(".fan-bubble .fan-progress-hit")'), '长按应打开档位气泡');
+    for (const step of [10, 30, dy, dy - 20]) {
+      await touch('touchMove', { x: point.x, y: point.y + step });
+      await wait(30);
+    }
+    const during = await b.run(check);
+    await touch('touchEnd');
+    assert.deepEqual(during, before, '长按拖动时界面应保持固定');
+    assert.ok(await b.run('!!document.querySelector(".fan-bubble")'), '气泡不应被拖动关闭');
+    await b.run('document.querySelector(".fan-bubble .fan-sheet-end:last-child").click()');
+    await until('!document.querySelector(".fan-bubble")');
+    assert.equal(await b.run('!!document.querySelector("html[data-gesture-lock]")'), false);
+  };
+  const pageCheck = `[document.querySelector('.app-scroll-content').style.getPropertyValue('--page-pull'), ` +
+    `document.querySelector('.climate-cabin')?.getBoundingClientRect().top, document.querySelector('.app-scroll-content').scrollTop]`;
+  const sheetCheck = `[document.querySelector('.comfort-sheet').getBoundingClientRect().top, document.querySelector('.comfort-grid').scrollTop]`;
+  await holdAndDrag('.comfort-sheet [aria-label=主驾座椅加热]', 60, sheetCheck);
+  await holdAndDrag('.comfort-sheet [aria-label=方向盘加热]', -60, sheetCheck);
+  await b.run(`document.querySelector('dialog[open] [aria-label="关闭"]')?.click()`);
+  await until('!document.querySelector("dialog[open]")');
+  await b.navigate(new URL('#/climate', url).href);
+  await until('!!document.querySelector(".climate-cabin [aria-label=主驾座椅通风]")');
+  await holdAndDrag('.climate-cabin [aria-label=主驾座椅通风]', 60, pageCheck);
+  await holdAndDrag('.climate-cabin .cabin-switch[data-place=steering]', -60, pageCheck);
   assert.deepEqual(b.errors, []);
-  console.log('登录页四种尺寸、协议入口、三排座椅滚动、切档、底部操作区和手柄反向拖动及取消通过。');
+  console.log('登录页四种尺寸、协议入口、三排座椅滚动、切档、底部操作区、手柄反向拖动及座舱长按固定通过。');
 } finally {
   await b.close();
 }
