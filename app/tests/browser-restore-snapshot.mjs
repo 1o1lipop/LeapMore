@@ -40,16 +40,22 @@ try {
   await run("location.hash='#/climate'");
   await until(tab, '!!document.querySelector(".climate-deck")');
 
+  let cold = 0;
   for (const theme of ['dark', 'light']) {
-    await seed(theme, { image: SNAP, route: '/climate', dark: theme === 'dark', at: Date.now() });
-    await reload();
-    const shown = await cover();
-    assert.ok(shown, `${theme} 主题重载首帧应显示恢复快照`);
-    assert.ok(shown.bg.includes('data:image/jpeg;base64,'), `${theme} 快照背景应生效`);
-    assert.equal(shown.z, '99999');
-    await until(tab, '!document.querySelector("#restore-cover")');
-    await until(tab, '!!document.querySelector(".climate-deck")');
-    console.log(`PASS ${theme} reload cover shown then dismissed on /climate`);
+    for (const [kind, load] of [
+      ['reload', reload],
+      ['cold-start', () => tab.navigate(app.href + `?cold=${++cold}#/climate`)],
+    ]) {
+      await seed(theme, { image: SNAP, route: '/climate', dark: theme === 'dark', at: Date.now() });
+      await load();
+      const shown = await cover();
+      assert.ok(shown, `${theme} 主题 ${kind} 首帧应显示恢复快照`);
+      assert.ok(shown.bg.includes('data:image/jpeg;base64,'), `${theme} ${kind} 快照背景应生效`);
+      assert.equal(shown.z, '99999');
+      await until(tab, '!document.querySelector("#restore-cover")');
+      await until(tab, '!!document.querySelector(".climate-deck")');
+      console.log(`PASS ${theme} ${kind} cover shown then dismissed on /climate`);
+    }
   }
 
   await seed('dark', { image: SNAP, route: '/climate', dark: false, at: Date.now() });

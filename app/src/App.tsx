@@ -206,18 +206,25 @@ function Screen() {
     let done = false;
     const loaded = () => !!document.querySelector('#root .climate-deck, #root .page, #root .home, #root .charge-deck, #root .vehicle-surfaces, #root .energy-surface') &&
       !document.querySelector('p.loading');
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (done) return;
       done = true;
       observer.disconnect();
       clearTimeout(timer);
+      clearTimeout(settle);
       requestAnimationFrame(dismiss);
     };
-    const observer = new MutationObserver(() => { if (loaded()) finish(); });
+    // Hold the snapshot briefly after the shell mounts so async temperature /
+    // fan readings arrive before the real page becomes visible.
+    const maybeFinish = () => {
+      if (loaded() && !settle) settle = setTimeout(finish, 350);
+    };
+    const observer = new MutationObserver(maybeFinish);
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    const timer = setTimeout(finish, 1600);
-    if (loaded()) finish();
-    return () => { observer.disconnect(); clearTimeout(timer); };
+    const timer = setTimeout(finish, 2000);
+    maybeFinish();
+    return () => { observer.disconnect(); clearTimeout(timer); clearTimeout(settle); };
   }, [m.booted, path]);
   const atEnergy = path === '/energy';
   const navigationHidden = usePageScroll(body, scrollingPage, {

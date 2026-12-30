@@ -39,16 +39,15 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
   latest.current = { route, dark };
   useEffect(() => {
     if (!ready) return;
-    const timer = setTimeout(() => void saveRestoreSnapshot(latest.current.route, latest.current.dark), 600);
-    const visibility = () => {
-      if (document.hidden) void saveRestoreSnapshot(latest.current.route, latest.current.dark, true);
-    };
+    // Refresh while visible so a backgrounded scene always has a recent, fully
+    // composed snapshot even if the system kills the process without warning.
+    const timer = setTimeout(() => void saveRestoreSnapshot(latest.current.route, latest.current.dark), 300);
+    const interval = setInterval(() => void saveRestoreSnapshot(latest.current.route, latest.current.dark), 6000);
     const pageHide = () => void saveRestoreSnapshot(latest.current.route, latest.current.dark, true);
-    document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', pageHide);
     return () => {
       clearTimeout(timer);
-      document.removeEventListener('visibilitychange', visibility);
+      clearInterval(interval);
       window.removeEventListener('pagehide', pageHide);
     };
   }, [ready, route, dark]);
