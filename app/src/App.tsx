@@ -36,6 +36,7 @@ import { Sheet, SheetButtons, useAndroidBack, useIosEdgeBack } from './ui/compon
 import { widgetBridge } from './platform/widgets';
 import type { WidgetControlRequest } from './platform/widgets';
 import { deferred } from './ui/deferred';
+import { useIosRestoreSnapshot } from './ui/iosRestoreSnapshot';
 
 const settings = () => import('./features/settings/pages');
 const vehicle = () => import('./features/vehicle/pages');
@@ -198,6 +199,26 @@ function Screen() {
   const dark = m.colorScheme === 'dark';
   const nightSky = scene === 'night' || scene === 'aurora' || (atHome && dark);
   useSystemBars(platform, path, scene, dark, nightSky);
+  useIosRestoreSnapshot(path, m.booted && !!m.mode, dark);
+  useEffect(() => {
+    const dismiss = (window as unknown as { __dismissRestoreCover?: () => void }).__dismissRestoreCover;
+    if (typeof dismiss !== 'function') return;
+    let done = false;
+    const loaded = () => !!document.querySelector('#root .climate-deck, #root .page, #root .home, #root .charge-deck, #root .vehicle-surfaces, #root .energy-surface') &&
+      !document.querySelector('p.loading');
+    const finish = () => {
+      if (done) return;
+      done = true;
+      observer.disconnect();
+      clearTimeout(timer);
+      requestAnimationFrame(dismiss);
+    };
+    const observer = new MutationObserver(() => { if (loaded()) finish(); });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    const timer = setTimeout(finish, 1600);
+    if (loaded()) finish();
+    return () => { observer.disconnect(); clearTimeout(timer); };
+  }, [m.booted, path]);
   const atEnergy = path === '/energy';
   const navigationHidden = usePageScroll(body, scrollingPage, {
     hideNavigation: path === '/records', rebound: !atHome && path !== '/location', restoredTop, restoredHidden: savedView?.navigationHidden,

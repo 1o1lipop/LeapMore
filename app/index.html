@@ -33,6 +33,27 @@ html.widget-control-window,html.widget-control-window body{background:transparen
 <title>LeapMore</title>
 </head>
 <body>
+<script>
+(() => {
+  try {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (!nav || nav.type !== 'reload' || new URLSearchParams(location.search).has('widget-control')) return;
+    const snap = JSON.parse(localStorage.getItem('leapmore.restoreSnapshot') || 'null');
+    const dark = document.documentElement.dataset.theme === 'dark';
+    if (!snap || typeof snap.image !== 'string' || !snap.image.startsWith('data:image/jpeg;base64,') ||
+        typeof snap.at !== 'number' || Date.now() - snap.at > 86400000 || !!snap.dark !== dark) return;
+    const cover = document.createElement('div');
+    cover.id = 'restore-cover';
+    cover.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:none;background-size:100% 100%;background-position:center;opacity:1;transition:opacity .18s ease';
+    cover.style.backgroundImage = 'url("' + snap.image + '")';
+    document.body.appendChild(cover);
+    window.__dismissRestoreCover = () => {
+      cover.style.opacity = '0';
+      setTimeout(() => cover.remove(), 220);
+    };
+  } catch {}
+})();
+</script>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
   <defs>
     <!-- Shift warm AMap roads toward ivory and parks toward mint, preserving the blue channel of waterways. -->
