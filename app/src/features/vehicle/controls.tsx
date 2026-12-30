@@ -361,9 +361,8 @@ function CabinHeaterButton({ feature, side, draft, wide }: {
     data-place={side ?? (mirrors ? 'mirrors' : 'steering')} role={checked == null ? undefined : 'switch'}
     aria-checked={checked ?? undefined} aria-label={label} aria-description={detail} title={label + ' · ' + detail}
     disabled={!ability.writable || checked == null || !!c.reason('cabinHeat')} onClick={() => draft.toggleHeater(feature)}>
-    <Icon name={checked ? activeIcon : icon} size={wide ? 27 : 19} />
-    {wide ? <span>{title}<small>{mirrors && '双侧'}{state}</small></span>
-      : <span>{side ? '后视镜' : '方向盘'}{checked == null ? ' —' : checked ? ' 开' : ''}</span>}
+    <Icon name={checked ? activeIcon : icon} size={wide ? 27 : 22} />
+    {wide && <span>{title}<small>{mirrors && '双侧'}{state}</small></span>}
   </button>;
 }
 
@@ -390,8 +389,8 @@ function CabinFridge({ position, wide }: { position: FridgePosition; wide?: bool
   </>;
 }
 
-function SeatLevelButton({ position, feature, draft, folded }: {
-  position: SeatPosition; feature: SeatFeature; draft: CabinDraft; folded: boolean;
+function SeatLevelButton({ position, feature, draft, folded, showLevel = true }: {
+  position: SeatPosition; feature: SeatFeature; draft: CabinDraft; folded: boolean; showLevel?: boolean;
 }) {
   const c = useVehicleControls();
   const m = useModelContext();
@@ -427,8 +426,8 @@ function SeatLevelButton({ position, feature, draft, folded }: {
     onContextMenu={e => { e.preventDefault(); if (!skipTap.current) openLevels(); }}
     onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); openLevels(); } }}
     onClick={e => { if (!skipTap.current || e.detail === 0) draft.selectSeat(position, feature); skipTap.current = false; }}>
-    <Icon name={feature === 'heat' ? 'seatHeater' : level === 0 ? 'fanOff' : 'climateFan'} size={24} />
-    {level !== 0 && <span>{level ?? '—'}</span>}
+    <Icon name={feature === 'heat' ? 'seatHeater' : level === 0 ? 'seatVentOff' : 'seatVent'} size={24} />
+    {showLevel && level !== 0 && <span>{level ?? '—'}</span>}
   </button>
   {choose && createPortal(<Sheet title={title} close={() => setChoose(false)} showClose>
     <div className="seat-level-choices" data-feature={feature}>{[0, 1, 2, 3].map(n => <button key={n} type="button" className="btn secondary"
@@ -451,7 +450,7 @@ export function CabinMap({ draft, inSheet = false }: { draft: CabinDraft; inShee
       role="group" aria-label={label} key={position}>
       <span className={inSheet ? 'comfort-position' : 'cabin-seat-label'}>{label}{folded && ' · 已折叠'}</span>
       <div className={inSheet ? 'comfort-actions' : 'cabin-seat-actions'}>{features.map(feature =>
-        <SeatLevelButton key={feature} position={position} feature={feature} draft={draft} folded={folded} />)}</div>
+        <SeatLevelButton key={feature} position={position} feature={feature} draft={draft} folded={folded} showLevel={inSheet} />)}</div>
     </div>;
   }
   if (inSheet) return <div className="cabin-panel comfort-panel">
@@ -475,7 +474,7 @@ export function CabinMap({ draft, inSheet = false }: { draft: CabinDraft; inShee
         {positions.map(seatControl)}
       </div>
     </div>
-    {positions.length > 0 && <p className="cabin-hint">{writable ? '点按切档，长按直选档位' : '座椅状态只读'}</p>}
+    {positions.length > 0 && <p className="cabin-hint" aria-hidden="true" />}
   </div>;
 }
 
