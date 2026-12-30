@@ -49,7 +49,7 @@ export function PreparationFields({ draft, patch, scheduled = false }: {
   })).filter(seat => seat.modes.length);
   const canClimate = supports(scheduled ? 171 : 170) || !scheduled && supports(171);
   const temp = m.vehicle?.hvac?.temperature ?? { min: 16, max: 32 };
-  const fan = m.vehicle?.hvac?.fan ?? { min: 1, max: 7 };
+  const fan = m.vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   const manualFan = m.cabin.fanControl === 'manual' && fan.min < fan.max;
   const canLocation = m.canSee('location') && supports(180);
   const presets = availableClimatePresets(m.vehicle);

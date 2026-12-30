@@ -55,7 +55,7 @@ function ClimateControls() {
   const writable = model.cabin.action(170);
   const blocked = !!c.reason('climate');
   const temperature = model.vehicle?.hvac?.temperature ?? { min: 16, max: 32 };
-  const fan = model.vehicle?.hvac?.fan ?? { min: 1, max: 7 };
+  const fan = model.vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   const reportedMode = c.climateOn ? (model.simulated ? settings.mode : model.current.climateMode) : null;
   const edited = Object.keys(draft).length > 0;
   const climateDirty = writable && (edited || !!chosenPreset || power !== undefined && power !== c.climateOn);

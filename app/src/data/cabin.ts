@@ -57,11 +57,11 @@ export function cabinLimits(config: unknown): CabinLimits {
 }
 export function validClimate(vehicle: Vehicle | undefined, temp: number, fan: number) {
   const t = vehicle?.hvac?.temperature ?? { min: 16, max: 32 };
-  const f = vehicle?.hvac?.fan ?? { min: 1, max: 7 };
+  const f = vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   return Number.isInteger(temp * 2) && temp >= t.min && temp <= t.max && Number.isInteger(fan) && fan >= f.min && fan <= f.max;
 }
 export function climateFanLevel(vehicle: Vehicle | undefined, reading?: number | null) {
-  const { min, max } = vehicle?.hvac?.fan ?? { min: 1, max: 7 };
+  const { min, max } = vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   const value = reading != null && Number.isInteger(reading) && reading > 0 && reading <= 9 ? reading : 3;
   return Math.min(max, Math.max(min, value));
 }

@@ -11,14 +11,14 @@ const degrees = (n: number | null) => value(n, 1).replace(/\.0$/, '');
 // fan level, so the dial reads as a progress bar rather than a fan blade.
 const fanArcStart = 150;
 const fanArcSpan = 240;
-const fanArcRadius = 9.4;
+const fanArcRadius = 8.2;
 const fanArcPoint = (deg: number) => `${(12 + fanArcRadius * Math.cos(deg * Math.PI / 180)).toFixed(3)} ${(12 + fanArcRadius * Math.sin(deg * Math.PI / 180)).toFixed(3)}`;
 const fanArc = `M${fanArcPoint(fanArcStart)} A${fanArcRadius} ${fanArcRadius} 0 1 1 ${fanArcPoint(fanArcStart + fanArcSpan)}`;
 const fanArcLength = 2 * Math.PI * fanArcRadius * fanArcSpan / 360;
 function FanLevelIcon({ level, min, max }: { level: number; min: number; max: number }) {
   const fraction = max > min ? Math.max(0, Math.min(1, (level - min + 1) / (max - min + 1))) : 1;
   return <span className="fan-level-icon" style={{ '--fan-arc-fill': `${(fanArcLength * fraction).toFixed(3)} ${(fanArcLength + 2).toFixed(3)}` } as CSSProperties}>
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
       <path d={fanArc} strokeOpacity=".17" />
       <path className="fan-arc-fill" d={fanArc} />
     </svg>
@@ -71,7 +71,7 @@ export function HomeClimate({ active }: { active: boolean }) {
   const writable = m.cabin.action(170);
   const blocked = !!c.reason('climate');
   const { min, max } = m.vehicle?.hvac?.temperature ?? { min: 16, max: 32 };
-  const fanRange = m.vehicle?.hvac?.fan ?? { min: 1, max: 7 };
+  const fanRange = m.vehicle?.hvac?.fan ?? { min: 1, max: 9 };
   const fanLevels = Array.from({ length: Math.max(0, fanRange.max - fanRange.min + 1) }, (_, i) => fanRange.min + i);
   const fanSteps = fanLevels.length;
   const fanFirst = fanSteps > 1 ? .5 / fanSteps * 100 : 50;
