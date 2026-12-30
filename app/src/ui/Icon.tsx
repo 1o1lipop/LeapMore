@@ -4,8 +4,8 @@ import { memo } from 'react';
 const tailgateRear = '<path d="M3.4 7.8h9.1l2.5-2.4h4.6M12.5 7.8l3.9 5.9a1.9 1.9 0 0 1 .3 1.1v1.5a1.5 1.5 0 0 1-1.5 1.5h-3.2M3.4 18.8h2.9"/><circle cx="9.3" cy="18.8" r="3"/>';
 const sideWindowOutline = 'M4 12.4 10.7 5.5h8a1.3 1.3 0 0 1 1.3 1.3v10.5a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 17.3Z';
 const sideWindowFrame = `<path d="${sideWindowOutline}"/><path d="M4 12.4h16"/><path d="M14.7 15.1h2.6"/>`;
-const roofShadeFrame = '<rect x="6.5" y="4" width="11" height="14.4" rx="3.3"/>';
-const roofShadeWings = '<path d="M6.5 9.2 4.4 11.4M17.5 9.2l2.1 2.2"/>';
+const roofShadeFrame = '<rect x="6.8" y="3.2" width="10.4" height="16" rx="3.2"/>';
+const roofShadeWings = '<path d="M6.8 8.2 4 11.5M17.2 8.2l2.8 3.3"/>';
 // Leapmotor official site padlock: near-square body, compact keyhole and clearly raised shackle.
 const padlockBody = '<rect x="5.6" y="9.5" width="13.1" height="9.5" rx="1.7"/><rect x="11.5" y="13.3" width="1.2" height="1.9" rx="0.6" fill="currentColor" stroke="none"/>';
 const padlockClosed = '<path d="M9.3 9.5V6.35a2.85 2.85 0 0 1 5.7 0V9.5"/>';
@@ -62,8 +62,8 @@ const icons = {
     sideWindowHalf: sideWindowFrame + '<path d="M8.6 9.4h8"/>',
     sideWindowFull: sideWindowFrame + '<path d="M10.7 6.6h8"/>',
     sideWindowOpen: sideWindowFrame + '<path d="M8.6 9.4h8"/>',
-    roofShade: roofShadeFrame + '<path d="M9 9.3h6m-6 2.9h6m-6 2.9h6"/>' + roofShadeWings,
-    roofShadeOpen: roofShadeFrame + '<path d="M9 7.1h6m-6 2.9h6"/>' + roofShadeWings,
+    roofShade: `<g stroke-width="1.55">${roofShadeFrame}<path d="M9.3 9.1h5.4m-5.4 3.3h5.4m-5.4 3.3h5.4"/>${roofShadeWings}</g>`,
+    roofShadeOpen: `<g stroke-width="1.55">${roofShadeFrame}<path d="M9.3 6.8h5.4m-5.4 3.3h5.4"/>${roofShadeWings}</g>`,
     climateFan: fanBlades,
     fanOff: fanBlades + '<path d="m3 3 18 18" stroke="var(--tile-face)" stroke-width="4.5"/><path d="m3 3 18 18"/>',
     seatHeater: '<path d="m3.5 5 2.3 8.5a4 4 0 0 0 3.8 3h8.8a2 2 0 0 1 0 4H10"/><path class="seat-wave wave-one" d="M9.4 12c2.7-3.5-2.1-4.9.5-8.5"/><path class="seat-wave wave-two" d="M13.8 12c2.7-3.5-2.1-4.9.5-8.5"/><path class="seat-wave wave-three" d="M18.2 12c2.7-3.5-2.1-4.9.5-8.5"/>',
