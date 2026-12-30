@@ -205,9 +205,12 @@ export function HomeClimate({ active }: { active: boolean }) {
         <span>风量档位</span>
         <span className="fan-sheet-value"><b>{shownFanLevel}</b> 档</span>
       </div>
-      <div className="fan-progress" style={{ '--fan-steps': fanSteps, '--fan-pos': shownFanPct + '%' } as CSSProperties}>
+      <div className="fan-progress" style={{ '--fan-pos': shownFanPct + '%' } as CSSProperties}>
+        <button type="button" className="fan-sheet-end" disabled={blocked}
+          aria-label={'风量 ' + fanRange.min + ' 档'} aria-pressed={shownFanLevel === fanRange.min}
+          onClick={() => fanCommit(fanRange.min)}>{fanRange.min}</button>
         <div className="fan-progress-rail">
-          <div className="fan-progress-track" ref={fanTrack} aria-hidden="true"><div className="fan-progress-fill" /><div className="fan-progress-thumb" /></div>
+          <div className="fan-progress-track" ref={fanTrack} aria-hidden="true"><div className="fan-progress-fill" /></div>
           <div className="fan-progress-hit" role="slider" tabIndex={blocked ? -1 : 0} aria-label="拖动调节风量档位"
             aria-valuemin={fanRange.min} aria-valuemax={fanRange.max} aria-valuenow={shownFanLevel} aria-valuetext={shownFanLevel + ' 档'}
             onPointerDown={e => {
@@ -233,13 +236,10 @@ export function HomeClimate({ active }: { active: boolean }) {
               fanCommit(Math.max(fanRange.min, Math.min(fanRange.max, next)));
             }} />
         </div>
-        <div className="fan-progress-scale" role="group" aria-label="风量档位">
-          {fanLevels.map(n => <button key={n} type="button" className="fan-progress-step" disabled={blocked}
-            aria-label={'风量 ' + n + ' 档'} aria-pressed={shownFanLevel === n}
-            onClick={() => fanCommit(n)}>{n}</button>)}
-        </div>
+        <button type="button" className="fan-sheet-end" disabled={blocked}
+          aria-label={'风量 ' + fanRange.max + ' 档'} aria-pressed={shownFanLevel === fanRange.max}
+          onClick={() => fanCommit(fanRange.max)}>{fanRange.max}</button>
       </div>
-      <div className="fan-sheet-ends"><span>低</span><span>高</span></div>
     </Sheet>}
   </section>
     {writable && <div className="temp-popover">

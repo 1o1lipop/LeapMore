@@ -605,15 +605,22 @@ html[data-theme="dark"] .handset-player { background: #233343; }
   .vehicle-surfaces[data-icons] .preset-actions.tile-actions .fan-level-badge { font-size: 9px; }
 }
 
-/* Fan level picker: horizontal progress bar with tappable level ticks. */
+/* Fan level picker: end numbers flanking an inset progress bar. */
 .anchored-dialog.app-dialog .sheet.fan-bubble {
-  display: block; width: 292px; max-width: calc(100% - 24px); padding: 15px 16px 12px; border-radius: 21px;
+  display: block; width: 292px; max-width: calc(100% - 24px); padding: 15px 16px 13px; border-radius: 21px;
 }
-.fan-sheet-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 4px; }
+.fan-sheet-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; }
 .fan-sheet-head > span:first-child { font-size: 13.5px; font-weight: 600; color: var(--text); }
 .fan-sheet-value { font-size: 11px; font-weight: 500; color: var(--text2); }
 .fan-sheet-value b { font: 700 19px/1 var(--numeric); color: var(--accent); margin-right: 2px; }
-.fan-progress-rail { position: relative; height: 30px; display: flex; align-items: center; }
+.fan-progress { display: flex; align-items: center; gap: 11px; }
+.anchored-dialog .sheet .fan-sheet-end {
+  flex: none; width: 16px; height: 30px; padding: 0; border: none; background: none;
+  color: var(--text2); font: 600 12px/1 var(--numeric);
+}
+.anchored-dialog .sheet .fan-sheet-end[aria-pressed=true] { background: none; color: var(--accent); font-weight: 700; }
+.anchored-dialog .sheet .fan-sheet-end:disabled { opacity: .35; }
+.fan-progress-rail { position: relative; flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; }
 .fan-progress-hit { position: absolute; inset: 0; z-index: 2; touch-action: none; cursor: pointer; border-radius: 12px; }
 .fan-progress-track {
   position: relative; flex: 1; min-width: 0; height: 8px; margin: 0; border-radius: 999px;
@@ -623,22 +630,6 @@ html[data-theme="dark"] .handset-player { background: #233343; }
   position: absolute; inset: 0 auto 0 0; width: var(--fan-pos); border-radius: inherit;
   background: linear-gradient(90deg, rgba(var(--accent-rgb), .42), var(--accent));
 }
-.fan-progress-thumb {
-  position: absolute; top: 50%; left: var(--fan-pos); width: 20px; height: 20px;
-  transform: translate(-50%, -50%); border-radius: 50%;
-  background: var(--card); border: 2.5px solid var(--accent);
-  box-shadow: 0 2px 7px rgba(15, 35, 55, .18);
-  transition: transform .12s ease-out;
-}
-.fan-progress-rail:active .fan-progress-thumb { transform: translate(-50%, -50%) scale(1.12); }
-.fan-progress-rail:focus-within .fan-progress-thumb { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .26), 0 2px 7px rgba(15, 35, 55, .18); }
-.fan-progress-scale { display: grid; grid-template-columns: repeat(var(--fan-steps), minmax(0, 1fr)); }
-.anchored-dialog .sheet .fan-progress-step {
-  width: 100%; height: 28px; min-height: 28px; padding: 0; border-radius: 8px; background: none;
-  color: var(--text2); font: 600 11.5px/1 var(--numeric);
-}
-.anchored-dialog .sheet .fan-progress-step[aria-pressed=true] { background: none; color: var(--accent); font-weight: 700; }
-.fan-sheet-ends { display: flex; justify-content: space-between; margin: 3px 6px 0; font-size: 10px; color: var(--text2); opacity: .85; }
 
 /* Keep the pin and the action pills on their own composited layers while the
    tab swipe translates the page: WebKit otherwise drops them under the baked
