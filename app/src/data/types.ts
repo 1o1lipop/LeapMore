@@ -90,6 +90,7 @@ export interface CarState {
   seatLevels?: SeatLevels;
   fridges?: Partial<Record<FridgePosition, Fridge>>;
   steeringHeat?: boolean | null;
+  steeringHeatLevel?: number | null;
   mirrorHeat?: boolean | null;
   stationaryGear?: boolean;
   gear?: number | null;

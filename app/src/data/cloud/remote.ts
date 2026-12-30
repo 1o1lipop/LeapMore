@@ -19,7 +19,7 @@ export type RemoteCommand =
   | { kind: 'find' }
   | { kind: 'climate'; on: boolean; mode: ClimateMode; temp: number; fan: number; preset?: boolean; checkMode?: boolean; temperatureOnly?: true }
   | { kind: 'seat'; position?: SeatPosition; feature: 'seat' | 'vent'; level: number }
-  | { kind: 'cabinHeat'; feature: CabinHeater; on: boolean }
+  | { kind: 'cabinHeat'; feature: CabinHeater; on: boolean; level?: number }
   | { kind: 'charge'; plan: ChargePlanPatch }
   | { kind: 'charge'; health: boolean }
   | { kind: 'stopCharge' }
@@ -121,8 +121,12 @@ export function encodeRemote(command: Exclude<RemoteCommand, { kind: 'preheat' |
       return { id: command.feature === 'seat' ? 301 : 370, state: { position: seat.remote, level: String(command.level) } };
     }
     case 'cabinHeat': {
-      const setting = command.on ? '2' : '1';
-      return command.feature === 'steeringHeat' ? { id: 320, state: { level: setting } } : { id: 440, state: { value: setting } };
+      if (command.feature === 'steeringHeat') {
+        const level = command.level ?? (command.on ? 2 : 0);
+        if (![0, 1, 2].includes(level)) throw new RemoteCommandError('方向盘加热档位无效。');
+        return { id: 320, state: { level: String(level) } };
+      }
+      return { id: 440, state: { value: command.on ? '2' : '1' } };
     }
     case 'charge': return 'health' in command
       ? { id: null, state: command.health ? '1' : '0' }
@@ -161,7 +165,13 @@ export function matchesRemoteState(command: RemoteCommand, state: CarState): boo
       return !!targets?.some(t => seatInfo(t.position).row > 1) && targets.every(t => seatReading(state, t.position, t.feature) === t.level);
     }
     case 'seat': return seatReading(state, command.position ?? 'driver', command.feature === 'seat' ? 'heat' : 'vent') === command.level;
-    case 'cabinHeat': return state[command.feature] === command.on;
+    case 'cabinHeat': {
+      if (command.feature === 'steeringHeat' && command.level != null) {
+        const level = state.steeringHeatLevel ?? (state.steeringHeat === true ? 2 : state.steeringHeat === false ? 0 : null);
+        return level === command.level;
+      }
+      return state[command.feature] === command.on;
+    }
     case 'charge': return 'health' in command && state.healthCharging === command.health;
     case 'stopCharge': return state.charging !== 'charging' && (state.chargeStatusCode === 0 || state.chargeStatusCode === 2 ||
       state.chargeStatusCode === 4 || state.chargeStatusCode === 6);

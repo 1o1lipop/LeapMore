@@ -785,6 +785,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     seatHeat: liveState?.seatHeat ?? null,
     seatVent: liveState?.seatVent ?? null,
     steeringHeat: liveState?.steeringHeat ?? null,
+    steeringHeatLevel: liveState?.steeringHeatLevel ?? null,
     mirrorHeat: liveState?.mirrorHeat ?? null,
     driving: simulated ? debug.driving : mode === 'ha' && ha.currentReading ? drivingOf(ha.currentReading) : liveState?.isDriving ?? null,
     speedKmh: simulated ? debug.driving ? debug.speedKmh ?? 48 : 0 : mode === 'ha' ? numberOf(ha.currentReading?.speed) : liveState?.speedKmh ?? null,

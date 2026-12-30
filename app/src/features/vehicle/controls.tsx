@@ -10,6 +10,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { widgetBridge } from '../../platform/widgets';
 import { Sheet } from '../../ui/components';
+import { AnchorMenu } from '../../ui/AnchorMenu';
 import { Icon } from '../../ui/Icon';
 import type { IconName } from '../../ui/Icon';
 import { presetSeats, type PreparationPreset } from '../../data/cloud/preparation';
@@ -35,7 +36,7 @@ const initial = {
   demoBonnet: false, demoLowBeam: false, demoDefrost: false,
   locked: true, trunk: false, window: 'closed' as WindowTarget, shade: false,
   climate: { on: false, temp: 18, mode: 'cool', fan: 2, seat: 0, vent: 0, preset: '' } as Climate,
-  copilot: { seat: 0, vent: 0 }, seatLevels: {} as SeatLevels, sentry: false, steeringHeat: false, mirrorHeat: false,
+  copilot: { seat: 0, vent: 0 }, seatLevels: {} as SeatLevels, sentry: false, steeringHeat: false, steeringHeatLevel: 0, mirrorHeat: false,
   limit: 90, health: true, schedule: false, start: '22:00', end: '06:00', days: weekdays,
 };
 export const chargeLabels = { unplugged: '未插枪', plugged: '已插枪', charging: '充电中', done: '充电完成', unknown: '状态未知' } as const;
@@ -72,12 +73,12 @@ function preparationSettings(current: typeof initial, preset: PreparationPreset)
     if (position === 'driver') Object.assign(prepared, { seat: heat, vent });
     else levels[position] = { heat, vent };
   }
-  return { climate: prepared, seatLevels: levels, ...(preset.steering && { steeringHeat: true }), ...(preset.mirrors && { mirrorHeat: true }) };
+  return { climate: prepared, seatLevels: levels, ...(preset.steering && { steeringHeat: true, steeringHeatLevel: 2 }), ...(preset.mirrors && { mirrorHeat: true }) };
 }
 
 type VehicleSettings = Record<string, typeof initial>;
 type CabinTarget = { kind: 'seat'; position: SeatPosition; feature: SeatFeature; level: number }
-  | { kind: 'cabinHeat'; feature: CabinHeater; on: boolean };
+  | { kind: 'cabinHeat'; feature: CabinHeater; on: boolean; level?: number };
 const targetKey = (t: CabinTarget) => t.kind === 'seat' ? t.position + ':' + t.feature : t.feature;
 const demoStorage = 'native-demo-controls';
 const nativeDemoPlatform = () => ['android', 'ios'].includes(Capacitor.getPlatform());
@@ -274,10 +275,11 @@ function useControlsModel() {
   }
   function cabinCommand(target: CabinTarget, onComplete: () => void): CabinCommand {
     if (target.kind === 'cabinHeat') {
-      const { feature, on } = target;
+      const { feature, on, level } = target;
       const { title, icon } = cabinHeaters[feature];
-      return { kind: target.kind, title, description: on ? '开启' : '关闭', icon, remote: target,
-        apply: () => patch({ [feature]: on }), onComplete };
+      const description = feature === 'steeringHeat' && level != null ? level ? level + ' 档' : '关闭' : on ? '开启' : '关闭';
+      return { kind: target.kind, title, description, icon, remote: target,
+        apply: () => patch(feature === 'steeringHeat' ? { steeringHeat: on, steeringHeatLevel: level ?? (on ? 2 : 0) } : { [feature]: on }), onComplete };
     }
     const { position, feature, level } = target;
     const key = feature === 'heat' ? 'seat' : 'vent';
@@ -309,7 +311,14 @@ export function useCabinDraft() {
   const m = useModelContext();
   const [targets, setTargets] = useState<CabinTarget[]>([]);
   const pending = targets.filter(t => {
-    if (t.kind === 'cabinHeat') return m.cabin.heater(t.feature).writable && c.heating[t.feature] != null && c.heating[t.feature] !== t.on;
+    if (t.kind === 'cabinHeat') {
+      if (!m.cabin.heater(t.feature).writable || c.heating[t.feature] == null) return false;
+      if (t.feature === 'steeringHeat' && t.level != null) {
+        const actual = c.heating.steeringHeatLevel ?? (c.heating.steeringHeat ? 2 : 0);
+        return actual !== t.level;
+      }
+      return c.heating[t.feature] !== t.on;
+    }
     const actual = c.seatLevel(t.position, t.feature);
     return m.cabin.seat(t.position, t.feature).writable && !seatFolded(m.cabinReport, t.position) && actual != null && actual !== t.level;
   });
@@ -334,10 +343,20 @@ export function useCabinDraft() {
   function toggleHeater(feature: CabinHeater) {
     const actual = c.heating[feature];
     if (actual == null) return;
-    change(feature, t => t ? undefined : { kind: 'cabinHeat', feature, on: !actual });
+    const level = feature === 'steeringHeat' ? (actual ? 0 : 2) : undefined;
+    change(feature, t => t ? undefined : { kind: 'cabinHeat', feature, on: level !== undefined ? level > 0 : !actual,
+      ...(level !== undefined && { level }) });
+  }
+  function selectHeater(feature: CabinHeater, level: number) {
+    const actual = c.heating[feature];
+    if (actual == null || !m.cabin.heater(feature).writable) return;
+    const current = feature === 'steeringHeat'
+      ? (c.heating.steeringHeatLevel ?? (c.heating.steeringHeat ? 2 : 0)) : actual ? 1 : 0;
+    change(feature, t => level === (t?.kind === 'cabinHeat' && t.level != null ? t.level : current)
+      ? undefined : { kind: 'cabinHeat', feature, on: level > 0, level });
   }
   const commands = pending.map(t => c.cabinCommand(t, () => setTargets(prev => prev.filter(item => item !== t))));
-  return { commands, selectSeat, toggleHeater,
+  return { commands, selectSeat, toggleHeater, selectHeater,
     seat: (position: SeatPosition, feature: SeatFeature) => pending.find(t => t.kind === 'seat' && t.position === position && t.feature === feature),
     heater: (feature: CabinHeater) => pending.find(t => t.kind === 'cabinHeat' && t.feature === feature) };
 }
@@ -348,23 +367,56 @@ function CabinHeaterButton({ feature, side, draft, wide }: {
 }) {
   const c = useVehicleControls();
   const { cabin } = useModelContext();
+  const [choose, setChoose] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const hold = useRef<ReturnType<typeof setTimeout>>();
+  const skipTap = useRef(false);
+  const origin = useRef({ x: 0, y: 0 });
+  const cancelHold = () => { clearTimeout(hold.current); hold.current = undefined; };
+  const cancelTap = () => { cancelHold(); skipTap.current = true; };
+  useEffect(() => cancelHold, []);
   const ability = cabin.heater(feature);
-  if (!ability.present) return null;
   const target = draft.heater(feature);
   const checked = target?.kind === 'cabinHeat' ? target.on : c.heating[feature];
+  const level = feature === 'steeringHeat'
+    ? (target?.kind === 'cabinHeat' && target.level != null ? target.level :
+      c.heating.steeringHeatLevel ?? (checked ? 2 : checked === false ? 0 : null))
+    : null;
   const { title, icon, activeIcon } = cabinHeaters[feature];
   const label = (side === 'left' ? '左' : side === 'right' ? '右' : '') + title;
-  const state = checked == null ? '未上报' : checked ? '已开启' : '已关闭';
+  const state = checked == null ? '未上报' : checked ? (level != null && level > 0 ? level + ' 档' : '已开启') : '已关闭';
   const mirrors = feature === 'mirrorHeat';
   const detail = [target && '待发送', state, mirrors && '左右同步', !ability.writable && '只读'].filter(Boolean).join(' · ');
-  return <button type="button" className={wide ? 'comfort-tool' : 'cabin-switch'} data-pending={!!target || undefined}
-    data-place={side ?? (mirrors ? 'mirrors' : 'steering')} role={checked == null ? undefined : 'switch'}
-    aria-checked={checked ?? undefined} aria-label={label} aria-description={detail} title={label + ' · ' + detail}
-    disabled={!ability.writable || checked == null || !!c.reason('cabinHeat')} onClick={() => draft.toggleHeater(feature)}>
-    <Icon name={checked ? activeIcon : icon} size={wide ? 27 : 19} />
-    {wide ? <span>{title}<small>{mirrors && '双侧'}{state}</small></span>
-      : <span>{side ? '后视镜' : '方向盘'}{checked == null ? ' —' : checked ? ' 开' : ''}</span>}
-  </button>;
+  const disabled = !ability.writable || checked == null || !!c.reason('cabinHeat');
+  const selectable = feature === 'steeringHeat';
+  function openLevels() { if (!disabled && selectable) { cancelTap(); setChoose(true); } }
+  if (!ability.present) return null;
+  return <>
+    <button ref={btnRef} type="button" className={wide ? 'comfort-tool' : 'cabin-switch'} data-pending={!!target || undefined}
+      data-place={side ?? (mirrors ? 'mirrors' : 'steering')} role={checked == null ? undefined : 'switch'}
+      aria-checked={checked ?? undefined} aria-label={label} aria-description={detail} title={label + ' · ' + detail}
+      disabled={disabled} aria-haspopup={selectable ? 'dialog' : undefined} aria-expanded={selectable ? choose : undefined}
+      aria-keyshortcuts={selectable ? 'ArrowDown' : undefined}
+      onPointerDown={e => {
+        if (disabled || !selectable || !e.isPrimary || e.button !== 0) return;
+        cancelHold(); skipTap.current = false;
+        origin.current = { x: e.clientX, y: e.clientY };
+        hold.current = setTimeout(openLevels, 450);
+      }} onPointerMove={e => {
+        if (hold.current !== undefined && Math.hypot(e.clientX - origin.current.x, e.clientY - origin.current.y) > 8) cancelTap();
+      }} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelTap}
+      onContextMenu={e => { e.preventDefault(); if (!skipTap.current) openLevels(); }}
+      onKeyDown={e => { if (selectable && e.key === 'ArrowDown') { e.preventDefault(); openLevels(); } }}
+      onClick={e => { if (!skipTap.current || e.detail === 0) draft.toggleHeater(feature); skipTap.current = false; }}>
+      <Icon name={checked ? activeIcon : icon} size={wide ? 27 : 19} />
+      {wide ? <span>{title}<small>{mirrors && '双侧'}{state}</small></span>
+        : <span>{side ? '后视镜' : '方向盘'}{checked == null ? ' —' : checked ? ' 开' : ''}</span>}
+      {!wide && selectable && checked && level != null && level > 0 && <em className="heater-level">{level}</em>}
+    </button>
+    {choose && <AnchorMenu anchor={btnRef.current} title={title} tone="heat"
+      options={[0, 1, 2].map(n => ({ value: n, label: n ? n + ' 档' : '关闭', active: level === n, disabled }))}
+      onSelect={n => { draft.selectHeater(feature, n); setChoose(false); }} onClose={() => setChoose(false)} />}
+  </>;
 }
 
 function CabinFridge({ position, wide }: { position: FridgePosition; wide?: boolean }) {
@@ -396,6 +448,7 @@ function SeatLevelButton({ position, feature, draft, folded }: {
   const c = useVehicleControls();
   const m = useModelContext();
   const [choose, setChoose] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
   const hold = useRef<ReturnType<typeof setTimeout>>();
   const skipTap = useRef(false);
   const origin = useRef({ x: 0, y: 0 });
@@ -411,7 +464,7 @@ function SeatLevelButton({ position, feature, draft, folded }: {
   const reading = level == null ? '未上报' : level === 0 ? '关闭' : level + ' 档';
   const detail = [target && '待发送', reading, folded ? '座椅已折叠' : !canWrite ? '只读' : ''].filter(Boolean).join(' · ');
   function openLevels() { if (!disabled) { cancelTap(); setChoose(true); } }
-  return <><button type="button" className="cabin-level" data-pending={!!target || undefined}
+  return <><button ref={btnRef} type="button" className="cabin-level" data-pending={!!target || undefined}
     data-feature={feature} data-mode={mode} data-level={level ?? 'unknown'} data-active={level != null && level > 0}
     aria-label={title} aria-description={detail} title={title + ' · ' + detail} disabled={disabled}
     aria-keyshortcuts="ArrowDown" aria-haspopup="dialog" aria-expanded={choose}
@@ -430,11 +483,9 @@ function SeatLevelButton({ position, feature, draft, folded }: {
     <Icon name={feature === 'heat' ? 'seatHeater' : level === 0 ? 'fanOff' : 'climateFan'} size={24} />
     {level !== 0 && <span>{level ?? '—'}</span>}
   </button>
-  {choose && createPortal(<Sheet title={title} close={() => setChoose(false)} showClose>
-    <div className="seat-level-choices" data-feature={feature}>{[0, 1, 2, 3].map(n => <button key={n} type="button" className="btn secondary"
-      aria-pressed={level === n} disabled={disabled} onClick={() => { draft.selectSeat(position, feature, n); setChoose(false); }}>
-      {n ? n + ' 档' : '关闭'}</button>)}</div>
-  </Sheet>, document.body)}</>;
+  {choose && <AnchorMenu anchor={btnRef.current} title={title} tone={feature === 'heat' ? 'heat' : 'vent'}
+    options={[0, 1, 2, 3].map(n => ({ value: n, label: n ? n + ' 档' : '关闭', active: level === n, disabled }))}
+    onSelect={n => { draft.selectSeat(position, feature, n); setChoose(false); }} onClose={() => setChoose(false)} />}</>;
 }
 
 export function CabinMap({ draft, inSheet = false }: { draft: CabinDraft; inSheet?: boolean }) {

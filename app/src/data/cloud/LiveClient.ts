@@ -419,6 +419,10 @@ function heatingSwitch(raw: Record<string, unknown>, id: string): boolean | null
   const value = rawNum(raw, id);
   return value === 0 ? false : value === 1 || value === 2 ? true : null;
 }
+function steeringHeatLevel(raw: Record<string, unknown>): number | null {
+  const value = rawNum(raw, '1816');
+  return value === 0 || value === 1 || value === 2 ? value : null;
+}
 
 function climateSetpoint(raw: Record<string, unknown>) {
   for (const id of ['2183', '2184']) {
@@ -539,6 +543,7 @@ export function mapState(vehicleId: string, vin: string, payload: Record<string,
     ...cabin,
     seatHeat: cabin.seatLevels.driver?.heat ?? null, seatVent: cabin.seatLevels.driver?.vent ?? null,
     steeringHeat: heatingSwitch(raw, '1816'),
+    steeringHeatLevel: steeringHeatLevel(raw),
     mirrorHeat: mirrorLeft === true || mirrorRight === true ? true : mirrorLeft === false && mirrorRight === false ? false : null,
     isDriving: isDriving || parked ? isDriving : null, parked, stationaryGear, gear, ready: binarySignal(raw['1258']),
     odometer: rawNum(raw, '1318'),
