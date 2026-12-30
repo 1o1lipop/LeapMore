@@ -17,7 +17,7 @@ import { cabinCapabilities } from '../../data/cabin';
 import { windowCommandId } from '../../data/cloud/windowControl';
 import type { Vehicle } from '../../data/types';
 
-import { quickClimatePreset } from '../../data/cloud/climatePresets';
+import { climatePresetIcon, quickClimatePreset } from '../../data/cloud/climatePresets';
 
 const slots = {
   prepare: '一键备车', 'climate-on': '开启空调', 'climate-off': '关闭空调', 'lock-only': '锁车', find: '鸣笛寻车', 'window-close': '关闭车窗', 'window-vent': '车窗通风',
@@ -137,8 +137,14 @@ function ControlCenterGuide({ back }: { back: string }) {
   </SettingsPage>;
 }
 
-const controlIcon = (slot: Slot) => prepareSlot(slot) ? 'spark' : slot === 'find' ? 'carHorn'
-  : slot === 'lock-only' ? 'doorLock' : slot.startsWith('window-') ? 'sideWindowOpen' : quickClimatePreset(slot)?.[1] ?? 'climateFan';
+const controlIcon = (slot: Slot) => {
+  if (prepareSlot(slot)) return 'spark';
+  if (slot === 'find') return 'carHorn';
+  if (slot === 'lock-only') return 'doorLock';
+  if (slot.startsWith('window-')) return 'sideWindowOpen';
+  const preset = quickClimatePreset(slot);
+  return preset ? climatePresetIcon(preset) : 'climateFan';
+};
 
 export function QuickControlSettings() {
   const cars = useQuickTargets();

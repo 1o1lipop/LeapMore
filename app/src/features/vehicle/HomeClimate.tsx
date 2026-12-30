@@ -5,6 +5,7 @@ import { Sheet, value } from '../../ui/components';
 import { motionDuration, motionEasing } from '../../ui/iosMotion';
 import { useModelContext } from '../context';
 import { useVehicleControls } from './controls';
+import { climatePresetIcon } from '../../data/cloud/climatePresets';
 
 const degrees = (n: number | null) => value(n, 1).replace(/\.0$/, '');
 // Gauge arc around the gear number: the filled sweep grows with the current
@@ -197,7 +198,7 @@ export function HomeClimate({ active }: { active: boolean }) {
     </div>
     {active && preset && <Sheet title="空调预设选项" anchor={preset} className="preset-bubble" decorated={false} close={() => setPreset(undefined)}>
       {c.availablePresets.map(p => <button key={p[0]} className="preset-opt" disabled={blocked} aria-pressed={!!c.climateOn && c.climate.preset === p[0]}
-        onClick={() => { setPreset(undefined); c.preset(p); }}><Icon name={p[1]} size={21} />{p[0]}</button>)}
+        onClick={() => { setPreset(undefined); c.preset(p); }}><Icon name={climatePresetIcon(p)} size={21} />{p[0]}</button>)}
     </Sheet>}
     {active && fanSheet && <Sheet title="风量档位" anchor={fanSheet} className="preset-bubble fan-bubble" decorated={false} close={() => setFanSheet(undefined)}>
       <div className="fan-sheet-head">

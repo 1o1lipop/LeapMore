@@ -18,7 +18,7 @@ import { reportedWindowPosition, weekdays } from '../../data/cloud/remote';
 import { supportsWindowModes, type WindowTarget } from '../../data/cloud/windowControl';
 import './comfort.css';
 
-import { availableClimatePresets, climatePresets as presets, findClimatePreset, quickClimatePreset } from '../../data/cloud/climatePresets';
+import { availableClimatePresets, climatePresetIcon, climatePresets as presets, findClimatePreset, quickClimatePreset } from '../../data/cloud/climatePresets';
 export { presets };
 type Climate = { on: boolean; temp: number; mode: ClimateMode; fan: number; seat: number; vent: number; preset: string };
 const windowChoices = ['closed', 'vent', 'half'] as const;
@@ -253,7 +253,7 @@ function useControlsModel() {
       apply: () => patch({ climate: target }), onComplete: after };
   }
   function presetCommand(p: (typeof presets)[number], after?: () => void): CabinCommand {
-    return { kind: 'climate', title: '启用' + p[0], icon: p[1],
+    return { kind: 'climate', title: '启用' + p[0], icon: climatePresetIcon(p),
       remote: { kind: 'climate', on: true, ...p[2], preset: true },
       onComplete: after, apply: () => patch(before => ({ climate: { ...before.climate, on: true, ...p[2], preset: p[0] } })) };
   }

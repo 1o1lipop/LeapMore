@@ -6,14 +6,14 @@ export type ManualClimateMode = typeof manualClimateModes[number][0];
 
 export const climatePresets = [
   ['极速降温', 'snow', { mode: 'cool', temp: 18, fan: 7 }],
-  ['极速升温', 'flame', { mode: 'heat', temp: 32, fan: 7 }],
+  ['极速升温', 'sun', { mode: 'heat', temp: 32, fan: 7 }],
   ['快速除味', 'whirl', { mode: 'vent', temp: 24, fan: 4 }],
-  ['风挡除霜', 'wind', { mode: 'def', temp: 24, fan: 7 }],
+  ['风挡除霜', 'windshieldHeat', { mode: 'def', temp: 24, fan: 7 }],
 ] as const;
 
+// Preset icon names are already aligned with the official site; all consumers
+// (home preset bubble, climate quick row, confirmations, shortcuts) use this.
 export function climatePresetIcon(preset: typeof climatePresets[number]) {
-  if (preset[2].mode === 'def') return 'windshieldHeat';
-  if (preset[2].mode === 'heat') return 'sun';
   return preset[1];
 }
 
