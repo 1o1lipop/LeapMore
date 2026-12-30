@@ -21,7 +21,7 @@ html[data-theme=dark] :is(.energy-page,.card-library,.expense-card,.composition-
 .energy-grid > .compact-metric { grid-column: span 1; }
 .energy-grid .card { margin: 0; }
 .energy-grid .energy-metric { border-radius: 16px; }
-.energy-grid .period-reading strong, .energy-grid .energy-metric .v { letter-spacing: 0; }
+.energy-grid .period-reading strong, .energy-grid .energy-metric .v { letter-spacing: .2px; }
 .energy-grid [data-tone=orange], .card-library [data-tone=orange] { --tone: var(--stat-orange); }
 .energy-grid [data-tone=blue], .card-library [data-tone=blue] { --tone: var(--stat-blue); }
 .energy-grid [data-tone=purple], .card-library [data-tone=purple] { --tone: var(--stat-purple); }
@@ -38,7 +38,7 @@ html[data-theme=dark] :is(.energy-page,.card-library,.expense-card,.composition-
 .energy-metric .stat-icon svg { width: 13px; height: 13px; }
 .energy-metric .v {
   font: 550 clamp(20px,6.4vw,26px)/1.1 var(--numeric);
-  margin-top: 11px; letter-spacing: 0; overflow-wrap: anywhere;
+  margin-top: 11px; letter-spacing: .2px; overflow-wrap: anywhere;
 }
 .energy-metric .v[data-digits=mid] { font-size: clamp(16px,5.6vw,23px); }
 .energy-metric .v[data-digits=long] { font-size: clamp(14px,4.7vw,20px); }
@@ -54,7 +54,7 @@ html[data-theme=dark] :is(.energy-page,.card-library,.expense-card,.composition-
   min-height: 117px; padding: 14px 15px;
 }
 .period-reading { display: grid; justify-items: start; gap: 5px; min-width: 0; }
-.period-reading strong { color: var(--text); font: 550 clamp(25px,8vw,32px)/1.1 var(--numeric); letter-spacing: 0; margin-top: 3px; }
+.period-reading strong { color: var(--text); font: 550 clamp(25px,8vw,32px)/1.1 var(--numeric); letter-spacing: .2px; margin-top: 3px; }
 .period-reading strong[data-length=long] { font-size: clamp(20px,6.4vw,26px); }
 .period-reading small { font-size: 12px; color: var(--text2); letter-spacing: 0; }
 .period-plot { display: grid; gap: 4px; color: var(--text2); text-align: right; align-self: center; }
@@ -85,7 +85,7 @@ html[data-theme=dark] :is(.energy-page,.card-library,.expense-card,.composition-
 }
 .trend-overview { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 4px; }
 .trend-total { font-size: 11px; color: var(--text2); }
-.trend-total b { font: 550 clamp(20px,6.1vw,25px)/1.2 var(--numeric); color: var(--text); letter-spacing: 0; }
+.trend-total b { font: 550 clamp(20px,6.1vw,25px)/1.2 var(--numeric); color: var(--text); letter-spacing: .2px; }
 .series-chips { margin-inline: auto -6px; display: flex; align-items: center; gap: 0; }
 .schip {
   position: relative; min-height: var(--tap-size); min-width: var(--tap-size); font-size: 12px; color: var(--text2);
@@ -179,7 +179,7 @@ html[data-theme=dark] .energy-card[data-energy-card=composition] { --stat-part-1
 .ring-plot svg { position: absolute; width: 100%; height: 100%; inset: 0; transform: rotate(-90deg); }
 .ring-plot circle { cursor: pointer; transition: stroke-width 160ms var(--ease-out); }
 .ring-plot > span { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 3px; text-align: center; font-size: 11px; color: var(--text2); pointer-events: none; }
-.ring-plot b { font: 560 clamp(14px,4.5vw,18px)/1.1 var(--numeric); color: var(--text); letter-spacing: 0; }
+.ring-plot b { font: 560 clamp(14px,4.5vw,18px)/1.1 var(--numeric); color: var(--text); letter-spacing: .2px; }
 .ring-legend { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); min-width: 0; gap: 4px; }
 .ring-legend button {
   display: grid; justify-items: center; align-content: center; gap: 5px; text-align: center; min-width: 0; padding: 7px 3px; font-size: 11px; border-radius: 10px;
@@ -187,7 +187,7 @@ html[data-theme=dark] .energy-card[data-energy-card=composition] { --stat-part-1
 }
 .ring-legend button[aria-pressed=true] { background: var(--card-2); border-color: var(--line); }
 .ring-legend i { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: 1px; }
-.ring-legend b { color: var(--text); font: 550 15px/1.2 var(--numeric); letter-spacing: 0; }
+.ring-legend b { color: var(--text); font: 550 15px/1.2 var(--numeric); letter-spacing: .2px; }
 .ring-legend button > span:last-child { font-size: 10px; white-space: normal; }
 .energy-grid .drive-map {
   display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 7px; padding: 13px 12px;
@@ -199,7 +199,7 @@ html[data-theme=dark] .drive-map {
 .drive-map-info { min-width: 0; display: grid; justify-items: start; align-content: space-between; gap: 5px; font-size: 11px; color: var(--text2); }
 .energy-grid .drive-map h3 { font-size: 13px; margin: 0; gap: 4px; }
 .drive-map-total b, .drive-map-date b { color: var(--text); display: block; margin-top: 3px; }
-.drive-map-total b { font: 550 clamp(17px,5vw,22px)/1.2 var(--numeric); letter-spacing: 0; }
+.drive-map-total b { font: 550 clamp(17px,5vw,22px)/1.2 var(--numeric); letter-spacing: .2px; }
 .drive-map-total small, .drive-map-date small { color: var(--text2); font-size: 10px; font-weight: 450; letter-spacing: 0; }
 .drive-map .choice-trigger {
   display: flex; width: auto; min-height: var(--tap-size); background: none; color: var(--text2); border: 0;

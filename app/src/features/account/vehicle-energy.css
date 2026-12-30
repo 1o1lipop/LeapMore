@@ -48,7 +48,7 @@
 }
 .capacity-variant small { display: block; font-size: 12px; margin-top: 3px; color: var(--text2); }
 .battery-picker-option .capacity-kwh {
-  white-space: nowrap; font: 550 21px/1.2 var(--numeric); font-variant-numeric: tabular-nums; letter-spacing: 0;
+  white-space: nowrap; font: 550 21px/1.2 var(--numeric); font-variant-numeric: tabular-nums; letter-spacing: .2px;
 }
 .capacity-kwh small { font-size: 12px; letter-spacing: 0; color: var(--text2); font-weight: 450; }
 .battery-picker-check {
@@ -76,7 +76,7 @@
 .battery-picker .capacity-value input[type=number] {
   field-sizing: content; min-width: 1.15em; height: 55px; padding: 0; border: 0; outline: none;
   background: transparent; color: var(--text); caret-color: var(--accent); appearance: textfield;
-  font: 520 clamp(35px, 11.5vw, 48px)/1.15 var(--numeric); letter-spacing: 0; font-variant-numeric: tabular-nums;
+  font: 520 clamp(35px, 11.5vw, 48px)/1.15 var(--numeric); letter-spacing: .2px; font-variant-numeric: tabular-nums;
 }
 .battery-picker .capacity-value input[type=number]:focus { color: var(--accent); }
 .capacity-value input::placeholder { color: var(--text2); }

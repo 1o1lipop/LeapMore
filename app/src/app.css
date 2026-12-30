@@ -980,8 +980,8 @@ html[data-theme="dark"] .cabin-stage::before {
 .climate-bar .grow { grid-column: 2; text-align: center; }
 .climate-bar .sub { margin-top: 0; font-size: 11px; }
 .climate-bar .iconbtn { width: 44px; height: 44px; }
-.climate-inside { display: inline-flex; align-items: baseline; gap: 2px; font-size: 23px; font-weight: 500; line-height: 1; }
-.climate-inside small { font-size: 16px; }
+.climate-inside { display: inline-flex; align-items: baseline; gap: 2px; font-size: 23px; font-weight: 500; line-height: 1; letter-spacing: .2px; }
+.climate-inside small { font-size: 16px; letter-spacing: normal; }
 .climate-readings { display: flex; align-items: flex-start; gap: clamp(8px, 3vw, 16px); }
 .climate-readings > span { min-width: 0; }
 .climate-readings .sub { display: block; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
@@ -999,7 +999,7 @@ html[data-theme="dark"] .cabin-stage::before {
 .climate-deck[data-writable=false] .climate-reading { align-items: center; }
 .climate-caption, :is(.climate-deck, .prep-air-controls) .fan-reading > span { font-size: 11px; line-height: 1.3; color: var(--text2); }
 .climate-deck p.climate-caption { margin: 5px 0 0; }
-.climate-target, :is(.climate-deck, .prep-air-controls) .fan-reading strong { font-size: 19px; font-weight: 550; line-height: 1.2; letter-spacing: 0; }
+.climate-target, :is(.climate-deck, .prep-air-controls) .fan-reading strong { font-size: 19px; font-weight: 550; line-height: 1.2; letter-spacing: .2px; }
 .climate-target small, :is(.climate-deck, .prep-air-controls) .fan-reading small { font-size: 11px; font-weight: 500; }
 .climate-target small { margin-left: 2px; }
 :is(.climate-deck, .prep-air-controls) .fan-reading svg { display: none; }
