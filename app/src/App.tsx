@@ -38,6 +38,7 @@ import type { WidgetControlRequest } from './platform/widgets';
 import { deferred } from './ui/deferred';
 import { useIosRestoreSnapshot } from './ui/iosRestoreSnapshot';
 import { hideIosRestoreCover } from './ui/useIosGlassNavigation';
+import { saveLastRoute } from './ui/lastRoute';
 
 const settings = () => import('./features/settings/pages');
 const vehicle = () => import('./features/vehicle/pages');
@@ -201,9 +202,9 @@ function Screen() {
   const nightSky = scene === 'night' || scene === 'aurora' || (atHome && dark);
   useSystemBars(platform, path, scene, dark, nightSky);
   useIosRestoreSnapshot(path, m.booted && !!m.mode, dark);
+  useEffect(() => { saveLastRoute(path + location.search); }, [path, location.search]);
   useEffect(() => {
     const dismiss = (window as unknown as { __dismissRestoreCover?: () => void }).__dismissRestoreCover;
-    if (typeof dismiss !== 'function') return;
     let done = false;
     const loaded = () => {
       const rootEl = document.querySelector('#root');
@@ -218,7 +219,7 @@ function Screen() {
       observer.disconnect();
       clearTimeout(timer);
       clearTimeout(settle);
-      requestAnimationFrame(() => requestAnimationFrame(() => { dismiss(); void hideIosRestoreCover(); }));
+      requestAnimationFrame(() => requestAnimationFrame(() => { dismiss?.(); void hideIosRestoreCover(); }));
     };
     // Hold the snapshot until async readings, the 3D car surface and fonts have
     // actually painted; otherwise dismissing it exposes the bare theme background.
@@ -230,7 +231,7 @@ function Screen() {
     const timer = setTimeout(finish, 3500);
     maybeFinish();
     return () => { observer.disconnect(); clearTimeout(timer); clearTimeout(settle); };
-  }, [m.booted, path]);
+  }, [m.booted]);
   const atEnergy = path === '/energy';
   const navigationHidden = usePageScroll(body, scrollingPage, {
     hideNavigation: path === '/records', rebound: !atHome && path !== '/location', restoredTop, restoredHidden: savedView?.navigationHidden,

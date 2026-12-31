@@ -10,7 +10,7 @@ const bridge = registerPlugin<{
     systemTabBar: true; blocked: boolean; tint?: number;
   }): Promise<{ system?: boolean }>;
   snapshot(): Promise<{ image?: string }>;
-  setRestoreCover(options: { image: string }): Promise<void>;
+  setRestoreCover(options: { image: string; dark?: boolean }): Promise<void>;
   hideRestoreCover(): Promise<void>;
   addListener(event: 'systemTabSelected', listener: (data: { index: number }) => void): Promise<PluginListenerHandle>;
 }>(name);
@@ -25,9 +25,9 @@ export function captureIosNativeSnapshot(): Promise<string | undefined> {
 // Hand the composed screen to the native window. iOS can drop a suspended
 // WebView's composited layers, so the native cover hides the black gap while
 // the page resumes (or reloads) in the background.
-export function setIosRestoreCover(image: string): Promise<void> {
+export function setIosRestoreCover(image: string, dark: boolean): Promise<void> {
   if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
-  return bridge.setRestoreCover({ image }).catch(() => undefined);
+  return bridge.setRestoreCover({ image, dark }).catch(() => undefined);
 }
 
 export function hideIosRestoreCover(): Promise<void> {

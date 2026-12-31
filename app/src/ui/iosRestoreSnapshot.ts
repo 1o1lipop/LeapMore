@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { captureIosNativeSnapshot, hideIosRestoreCover, iosTabBarReady, setIosRestoreCover } from './useIosGlassNavigation';
 
 const LEGACY_KEY = 'leapmore.restoreSnapshot';
-const MAX_BYTES = 1_600_000;
+const MAX_BYTES = 1_000_000;
 const MIN_GAP = 800;
 
 type SavedSnapshot = { image: string; route: string; dark: boolean; at: number };
@@ -28,7 +28,7 @@ async function fitSnapshot(image: string): Promise<string | undefined> {
     canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
     canvas.getContext('2d')?.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const smaller = canvas.toDataURL('image/jpeg', 0.72);
+    const smaller = canvas.toDataURL('image/jpeg', 0.7);
     return smaller.length <= MAX_BYTES ? smaller : undefined;
   } catch {
     return undefined;
@@ -47,13 +47,20 @@ export async function saveRestoreSnapshot(route: string, dark: boolean, force = 
     const image = await fitSnapshot(raw);
     if (!image) return;
     const payload: SavedSnapshot = { image, route, dark, at: Date.now() };
-    const json = JSON.stringify(payload);
-    localStorage.setItem(keyFor(dark), json);
-    localStorage.setItem(LEGACY_KEY, json);
+    // Hand the image to the native window first: the disk mirror works even
+    // when localStorage is full (quota errors used to skip this call too).
+    void setIosRestoreCover(image, dark);
+    try {
+      localStorage.setItem(keyFor(dark), JSON.stringify(payload));
+    } catch {
+      // Quota exceeded: drop older theme snapshots and retry once.
+      try {
+        localStorage.removeItem(keyFor(!dark));
+        localStorage.removeItem(LEGACY_KEY);
+        localStorage.setItem(keyFor(dark), JSON.stringify(payload));
+      } catch {}
+    }
     lastSaved = payload.at;
-    // Mirror the same image to the native window so the gap while a suspended
-    // WebView repaints (before any HTML can parse) is covered as well.
-    void setIosRestoreCover(image);
   } catch {
     // A failed snapshot is harmless: the next visible frame can try again.
   } finally {
@@ -78,7 +85,7 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
     // its own DOM, so the native cover only needs two frames to be safe.
     const reveal = () => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        setTimeout(() => void hideIosRestoreCover(), 120);
+        setTimeout(() => void hideIosRestoreCover(), 600);
       }));
     };
     const visibility = () => {
@@ -88,9 +95,6 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
       }
       reveal();
     };
-    // Reloaded pages are hidden by App.tsx once the first real frame is stable.
-    // Without an HTML cover (expired snapshot) release the native one now.
-    if (!(window as unknown as { __dismissRestoreCover?: () => void }).__dismissRestoreCover) reveal();
     window.addEventListener('pagehide', pageHide);
     document.addEventListener('visibilitychange', visibility);
     return () => {

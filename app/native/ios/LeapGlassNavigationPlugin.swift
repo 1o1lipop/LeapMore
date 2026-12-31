@@ -23,6 +23,16 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
                            name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(appDidBecomeActive),
                            name: UIApplication.didBecomeActiveNotification, object: nil)
+        // Cold start: put the last persisted screen on the window before its
+        // first frame. The web layer releases it once the page is stable.
+        DispatchQueue.main.async {
+            RestoreCover.shared.restoreLaunchCover()
+        }
+        for delay in [0.05, 0.15, 0.35, 0.7] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                RestoreCover.shared.restoreLaunchCover()
+            }
+        }
     }
 
     deinit {
@@ -58,8 +68,9 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
             return
         }
+        let dark = call.getBool("dark") ?? false
         DispatchQueue.main.async {
-            RestoreCover.shared.update(image: image)
+            RestoreCover.shared.update(image: image, dark: dark)
             call.resolve()
         }
     }
@@ -117,8 +128,9 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             let config = WKSnapshotConfiguration()
             config.rect = webView.bounds
-            // snapshotWidth is in pixels, while bounds.width is in points.
-            config.snapshotWidth = NSNumber(value: webView.bounds.width * UIScreen.main.scale)
+            // snapshotWidth is measured in points (default scale is the screen's),
+            // so passing pixel width here would generate an oversized image.
+            config.snapshotWidth = NSNumber(value: webView.bounds.width)
             webView.takeSnapshot(with: config) { image, error in
                 guard let image else {
                     call.reject(error?.localizedDescription ?? "无法生成快照")
@@ -137,7 +149,7 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
                             overlay.drawHierarchy(in: overlay.bounds, afterScreenUpdates: false)
                         }
                     }
-                    guard let data = composed.jpegData(compressionQuality: 0.85) else {
+                    guard let data = composed.jpegData(compressionQuality: 0.8) else {
                         call.reject("无法编码快照")
                         return
                     }
@@ -218,10 +230,12 @@ private final class TabBarOverlay: UIView {
 }
 
 /// Full-window static image shown while the app switches between background
-/// and foreground. iOS may purge a suspended WKWebView's composited layers, so
-/// the window would otherwise reveal the bare black WebView until the web
-/// content repaints (or reloads). The web layer calls `hideRestoreCover` once
-/// its first frame is settled; a short timeout is the safety net.
+/// and foreground, and while a cold start rebuilds its web content. iOS may
+/// purge a suspended WKWebView's composited layers, so the window would
+/// otherwise reveal the bare theme background until the page repaints. The
+/// latest image is also persisted so a freshly launched process can cover its
+/// first frame; the web layer calls `hideRestoreCover` once the page is
+/// settled and a short timeout is the safety net.
 /// All members are only touched from the main thread.
 private final class RestoreCover {
     static let shared = RestoreCover()
@@ -229,8 +243,23 @@ private final class RestoreCover {
     private var image: UIImage?
     private var cover: UIImageView?
     private var backgroundedAt: Date?
+    private var launchCover = false
     private var generation = 0
     private var safetyHide: DispatchWorkItem?
+
+    private static let folder: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let folder = base.appendingPathComponent("LeapRestore", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }()
+
+    private static let darkKey = "leapmore.restoreCoverDark"
+
+    private static func fileURL(dark: Bool) -> URL {
+        folder.appendingPathComponent(dark ? "cover-dark.jpg" : "cover-light.jpg")
+    }
 
     static func decode(_ dataURL: String) -> UIImage? {
         guard let comma = dataURL.firstIndex(of: ",") else { return nil }
@@ -239,18 +268,54 @@ private final class RestoreCover {
         return UIImage(data: data)
     }
 
-    func update(image: UIImage) {
+    func update(image: UIImage, dark: Bool) {
         self.image = image
         // A fresher frame arrived while the cover is up (for example the
         // pagehide snapshot): refresh it in place so the pending return shows
         // the latest state.
         cover?.image = image
+        persist(image, dark: dark)
+    }
+
+    private func persist(_ image: UIImage, dark: Bool) {
+        guard let data = image.jpegData(compressionQuality: 0.85) else { return }
+        UserDefaults.standard.set(dark, forKey: Self.darkKey)
+        let url = Self.fileURL(dark: dark)
+        DispatchQueue.global(qos: .utility).async {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    private static func loadFromDisk(windowDark: Bool) -> UIImage? {
+        let stored = UserDefaults.standard.object(forKey: darkKey) as? Bool
+        let primary = stored ?? windowDark
+        if let image = UIImage(contentsOfFile: fileURL(dark: primary).path) { return image }
+        return UIImage(contentsOfFile: fileURL(dark: !primary).path)
+    }
+
+    /// Cold start: show the last composed screen as soon as the window exists,
+    /// so the launch transition never exposes an empty WebView.
+    func restoreLaunchCover() {
+        guard cover == nil else { return }
+        guard let window = Self.keyWindow() else { return }
+        if image == nil {
+            image = Self.loadFromDisk(windowDark: window.traitCollection.userInterfaceStyle == .dark)
+        }
+        guard image != nil else { return }
+        launchCover = true
+        show(in: window)
+        scheduleSafetyHide()
     }
 
     // Fired right before the app leaves the foreground (Home, app switcher,
     // lock, incoming call). Covering here also protects the snapshot iOS
     // captures for the app switcher card and the open transition.
     func willResignActive(in window: UIWindow?) {
+        guard let window = window ?? Self.keyWindow() else { return }
+        if image == nil, let shot = Self.capture(window) {
+            image = shot
+            persist(shot, dark: window.traitCollection.userInterfaceStyle == .dark)
+        }
         show(in: window)
     }
 
@@ -261,13 +326,10 @@ private final class RestoreCover {
 
     func didBecomeActive() {
         guard cover != nil else { return }
-        guard backgroundedAt == nil else {
-            // Really went to background: the web layer hides the cover once
-            // the page has painted again. 5s is only a safety net.
-            let work = DispatchWorkItem { [weak self] in self?.hide() }
-            safetyHide?.cancel()
-            safetyHide = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
+        if backgroundedAt != nil || launchCover {
+            // Really went to background (or the launch cover is still up):
+            // the web layer hides the cover once the page has painted again.
+            scheduleSafetyHide()
             return
         }
         // Only resigned active (Control Center, notification shade, a system
@@ -275,8 +337,16 @@ private final class RestoreCover {
         hide()
     }
 
+    private func scheduleSafetyHide() {
+        let work = DispatchWorkItem { [weak self] in self?.hide() }
+        safetyHide?.cancel()
+        safetyHide = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
+    }
+
     func hide() {
         backgroundedAt = nil
+        launchCover = false
         guard let current = cover else { return }
         safetyHide?.cancel()
         generation += 1
@@ -312,6 +382,27 @@ private final class RestoreCover {
         view.isAccessibilityElement = false
         window.addSubview(view)
         cover = view
+    }
+
+    /// Last-resort capture for the case where the web layer could not hand
+    /// over an image yet; runs while the window is still on screen.
+    private static func capture(_ window: UIWindow) -> UIImage? {
+        let bounds = window.bounds
+        guard bounds.width > 1, bounds.height > 1 else { return nil }
+        let shot = UIGraphicsImageRenderer(bounds: bounds).image { _ in
+            window.drawHierarchy(in: bounds, afterScreenUpdates: false)
+        }
+        guard let cg = shot.cgImage, cg.width > 4, cg.height > 4 else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let hasContent = pixel.withUnsafeMutableBytes { raw -> Bool in
+            guard let base = raw.baseAddress,
+                  let context = CGContext(data: base, width: 1, height: 1, bitsPerComponent: 8,
+                                          bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return raw.load(fromByteOffset: 3, as: UInt8.self) > 8
+        }
+        return hasContent ? shot : nil
     }
 
     private static func keyWindow() -> UIWindow? {
