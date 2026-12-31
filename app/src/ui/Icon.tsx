@@ -2,10 +2,11 @@ import { memo } from 'react';
 
 // Leapmotor official site geometry: tailgate with latch circle, sloped car window with belt line, winged roof shade.
 // Tailgate closed/open: horizontal roof line bends into a sloped hatch then turns left into a latch ring;
-// open state forks an upper raised flap from the same junction. Ink centered at (12,12).
-const tailgateRear = 'M3.38 5.95h9.6a1 1 0 0 1 .9.55l3.3 6.15v2.75a1.15 1.15 0 0 1-1.15 1.15h-2.5M3.38 16.8h3';
-const tailgateRing = '<circle cx="9.78" cy="17.3" r="2.85"/>';
-const tailgateFlap = 'M12.98 5.95 14.58 3.85h6.05';
+// open state forks an upper raised flap from the same junction. CLOSED-state ink centered at (12,12)
+// because the home button defaults to closed (open ink naturally extends up-right when opened).
+const tailgateRear = 'M5.1 4.92h9.6a1 1 0 0 1 .9.55l3.3 6.15v2.75a1.15 1.15 0 0 1-1.15 1.15h-2.5M5.1 15.77h3';
+const tailgateRing = '<circle cx="11.5" cy="16.27" r="2.85"/>';
+const tailgateFlap = 'M14.7 4.92 16.3 2.82h6.05';
 const tailgateWrap = '<g stroke-width="1.75">';
 const sideWindowOutline = 'M4 12.4 10.7 5.5h8a1.3 1.3 0 0 1 1.3 1.3v10.5a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 17.3Z';
 const sideWindowFrame = `<path d="${sideWindowOutline}"/><path d="M4 12.4h16"/><path d="M14.7 15.1h2.6"/>`;
