@@ -30,8 +30,9 @@ jobs:
 
       - name: Build LeapWidget target only
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -target LeapWidget \
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
             -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build/widget \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
           appex=build/widget/Build/Products/Release-iphoneos/LeapWidget.appex
