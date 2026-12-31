@@ -13,7 +13,10 @@ const KEY = 'leapmore.restoreSnapshot';
 const seed = async (theme, snapshot) => {
   await run(`(() => {
     localStorage.setItem('leapmore.theme', ${JSON.stringify(JSON.stringify(theme))});
-    localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(snapshot ? JSON.stringify(snapshot) : 'null')});
+    const value = ${JSON.stringify(snapshot ? JSON.stringify(snapshot) : 'null')};
+    localStorage.setItem(${JSON.stringify(KEY)}, value);
+    localStorage.setItem(${JSON.stringify(KEY + '.dark')}, value);
+    localStorage.setItem(${JSON.stringify(KEY + '.light')}, value);
   })()`);
 };
 const cover = () => run(`(() => {
@@ -51,16 +54,19 @@ try {
       const shown = await cover();
       assert.ok(shown, `${theme} 主题 ${kind} 首帧应显示恢复快照`);
       assert.ok(shown.bg.includes('data:image/jpeg;base64,'), `${theme} ${kind} 快照背景应生效`);
-      assert.equal(shown.z, '99999');
+      assert.equal(shown.z, '2147483647');
       await until(tab, '!document.querySelector("#restore-cover")');
       await until(tab, '!!document.querySelector(".climate-deck")');
       console.log(`PASS ${theme} ${kind} cover shown then dismissed on /climate`);
     }
   }
 
+  await run(`localStorage.removeItem('leapmore.restoreSnapshot.dark')`);
   await seed('dark', { image: SNAP, route: '/climate', dark: false, at: Date.now() });
+  await run(`localStorage.removeItem('leapmore.restoreSnapshot.dark')`);
   await reload();
-  assert.equal(await cover(), null, '主题不一致时不应显示旧快照');
+  assert.ok(await cover(), '深色主题无专属快照时应回退旧 key 仍显示，避免闪黑');
+  await until(tab, '!document.querySelector("#restore-cover")');
   await until(tab, '!!document.querySelector(".climate-deck")');
 
   await seed('dark', { image: SNAP, route: '/climate', dark: true, at: Date.now() - 12 * 3600_000 });
@@ -69,7 +75,7 @@ try {
   await until(tab, '!document.querySelector("#restore-cover")');
   await until(tab, '!!document.querySelector(".climate-deck")');
 
-  await seed('dark', { image: SNAP, route: '/climate', dark: true, at: Date.now() - 8 * 24 * 3600_000 });
+  await seed('dark', { image: SNAP, route: '/climate', dark: true, at: Date.now() - 31 * 24 * 3600_000 });
   await reload();
   assert.equal(await cover(), null, '过期快照不应显示');
   await until(tab, '!!document.querySelector(".climate-deck")');

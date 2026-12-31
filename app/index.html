@@ -28,34 +28,43 @@ html,body{margin:0;background:#ffffff;color-scheme:only light}
 html[data-theme="dark"],html[data-theme="dark"] body{background:#13191f;color-scheme:dark}
 html.widget-control-window,html.widget-control-window body{background:transparent !important}
 </style>
+<script>
+(() => {
+  try {
+    // Paint the last composed iOS screen before any CSS/JS bundle loads so a
+    // suspended WebView rebuild never exposes its bare white/black background.
+    if (new URLSearchParams(location.search).has('widget-control')) return;
+    const root = document.documentElement;
+    const dark = root.dataset.theme === 'dark';
+    const keys = ['leapmore.restoreSnapshot.' + (dark ? 'dark' : 'light'), 'leapmore.restoreSnapshot'];
+    let snap = null;
+    for (const key of keys) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || 'null');
+        if (value && typeof value.image === 'string' && value.image.startsWith('data:image/jpeg;base64,') &&
+            typeof value.at === 'number' && Date.now() - value.at <= 2592000000) { snap = value; break; }
+      } catch {}
+    }
+    if (!snap) return;
+    const cover = document.createElement('div');
+    cover.id = 'restore-cover';
+    cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;background-color:' +
+      (dark ? '#13191f' : '#ffffff') + ';background-image:url("' + snap.image +
+      '");background-size:cover;background-position:center;opacity:1;transition:opacity .3s ease';
+    root.appendChild(cover);
+    window.__restoreSnapshot = { route: snap.route, dark: snap.dark, at: snap.at };
+    window.__dismissRestoreCover = () => {
+      cover.style.opacity = '0';
+      setTimeout(() => cover.remove(), 360);
+    };
+  } catch {}
+})();
+</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./assets/leaplink-icon-simple.png">
 <title>LeapMore</title>
 </head>
 <body>
-<script>
-(() => {
-  try {
-    // On iOS a suspended scene can be rebuilt (navigate or reload). Paint the
-    // last composed screen before any CSS/JS loads so the WebView never shows
-    // its bare background while the bundle boots.
-    if (new URLSearchParams(location.search).has('widget-control')) return;
-    const snap = JSON.parse(localStorage.getItem('leapmore.restoreSnapshot') || 'null');
-    const dark = document.documentElement.dataset.theme === 'dark';
-    if (!snap || typeof snap.image !== 'string' || !snap.image.startsWith('data:image/jpeg;base64,') ||
-        typeof snap.at !== 'number' || Date.now() - snap.at > 604800000 || !!snap.dark !== dark) return;
-    const cover = document.createElement('div');
-    cover.id = 'restore-cover';
-    cover.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:none;background-size:100% 100%;background-position:center;opacity:1;transition:opacity .18s ease';
-    cover.style.backgroundImage = 'url("' + snap.image + '")';
-    document.body.appendChild(cover);
-    window.__dismissRestoreCover = () => {
-      cover.style.opacity = '0';
-      setTimeout(() => cover.remove(), 220);
-    };
-  } catch {}
-})();
-</script>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
   <defs>
     <!-- Shift warm AMap roads toward ivory and parks toward mint, preserving the blue channel of waterways. -->

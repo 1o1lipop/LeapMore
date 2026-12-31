@@ -204,8 +204,12 @@ function Screen() {
     const dismiss = (window as unknown as { __dismissRestoreCover?: () => void }).__dismissRestoreCover;
     if (typeof dismiss !== 'function') return;
     let done = false;
-    const loaded = () => !!document.querySelector('#root .climate-deck, #root .page, #root .home, #root .charge-deck, #root .vehicle-surfaces, #root .energy-surface') &&
-      !document.querySelector('p.loading');
+    const loaded = () => {
+      const rootEl = document.querySelector('#root');
+      if (!rootEl || document.querySelector('p.loading, .boot-loading, .app-loading')) return false;
+      return !!rootEl.querySelector('.climate-deck, .page, .home, .charge-deck, .vehicle-surfaces, .energy-surface') &&
+        ((rootEl.textContent?.trim().length ?? 0) > 8 || !!rootEl.querySelector('canvas, img, svg'));
+    };
     let settle: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (done) return;
@@ -213,16 +217,16 @@ function Screen() {
       observer.disconnect();
       clearTimeout(timer);
       clearTimeout(settle);
-      requestAnimationFrame(dismiss);
+      requestAnimationFrame(() => requestAnimationFrame(dismiss));
     };
-    // Hold the snapshot briefly after the shell mounts so async temperature /
-    // fan readings arrive before the real page becomes visible.
+    // Hold the snapshot until async readings, the 3D car surface and fonts have
+    // actually painted; otherwise dismissing it exposes the bare theme background.
     const maybeFinish = () => {
-      if (loaded() && !settle) settle = setTimeout(finish, 350);
+      if (loaded() && !settle) settle = setTimeout(finish, 700);
     };
     const observer = new MutationObserver(maybeFinish);
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    const timer = setTimeout(finish, 2000);
+    const timer = setTimeout(finish, 3500);
     maybeFinish();
     return () => { observer.disconnect(); clearTimeout(timer); clearTimeout(settle); };
   }, [m.booted, path]);
