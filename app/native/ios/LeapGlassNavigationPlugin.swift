@@ -221,14 +221,20 @@ private final class SystemGlassTabBar: NSObject, UITabBarControllerDelegate {
         }
         controller.delegate = self
         parent.addChild(controller)
-        overlay.frame = webView.bounds
+        overlay.frame = webView.frame
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.tabBar = controller.tabBar
         controller.view.backgroundColor = .clear
         controller.view.frame = overlay.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.addSubview(controller.view)
-        webView.addSubview(overlay)
+        // Never embed a UIKit view inside WKWebView. Doing so couples WebKit's
+        // tiled backing store to an overlapping UIKit layer, which shows up as
+        // vertical half-screen tearing while scrolling and stale left-edge
+        // tiles after push/pop transitions. Place the tab bar alongside the
+        // WebView in the host view so WKWebView keeps its own compositor tree.
+        parent.view.addSubview(overlay)
+        parent.view.bringSubviewToFront(overlay)
         controller.didMove(toParent: parent)
     }
 
