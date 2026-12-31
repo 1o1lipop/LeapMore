@@ -222,11 +222,11 @@ function Screen() {
     // Hold the snapshot until async readings, the 3D car surface and fonts have
     // actually painted; otherwise dismissing it exposes the bare theme background.
     const maybeFinish = () => {
-      if (loaded() && !settle) settle = setTimeout(finish, 300);
+      if (loaded()) finish();
     };
     const observer = new MutationObserver(maybeFinish);
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    const timer = setTimeout(finish, 2500);
+    const timer = setTimeout(finish, 600);
     maybeFinish();
     return () => { observer.disconnect(); clearTimeout(timer); clearTimeout(settle); };
   }, [m.booted]);

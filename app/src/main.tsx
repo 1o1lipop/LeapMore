@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { ModelProvider } from './features/context';
 import { androidWidgetControl } from './platform/widgets';
+import { hideIosRestoreCover } from './ui/useIosGlassNavigation';
 import './theme.css';
 import './app.css';
 import './ui/surfaces.css';
@@ -41,3 +42,6 @@ if (widgetControl) document.documentElement.classList.add('widget-control-window
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queries}><HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ModelProvider widgetControl={!!widgetControl}><App widgetControl={widgetControl} /></ModelProvider></HashRouter></QueryClientProvider>,
 );
+// The cold-start background only bridges the first empty WebView frame. Release
+// it right after React mounts so page data loading never sits behind the cover.
+requestAnimationFrame(() => requestAnimationFrame(() => void hideIosRestoreCover()));
