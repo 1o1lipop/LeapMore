@@ -1,9 +1,12 @@
 import { memo } from 'react';
 
 // Leapmotor official site geometry: tailgate with latch circle, sloped car window with belt line, winged roof shade.
-// Tailgate closed/open: straight rear hatch line with a latch circle, open state raises an upper flap.
-const tailgateRear = 'M5.4 5.4h10.3l2.9 6.7v2.2a1 1 0 0 1-1 1h-4M5.4 15.9h3.2';
-const tailgateRing = '<circle cx="11.4" cy="15.9" r="2.8"/>';
+// Tailgate closed/open: horizontal roof line bends into a sloped hatch then turns left into a latch ring;
+// open state forks an upper raised flap from the same junction. Ink centered at (12,12).
+const tailgateRear = 'M3.38 5.95h9.6a1 1 0 0 1 .9.55l3.3 6.15v2.75a1.15 1.15 0 0 1-1.15 1.15h-2.5M3.38 16.8h3';
+const tailgateRing = '<circle cx="9.78" cy="17.3" r="2.85"/>';
+const tailgateFlap = 'M12.98 5.95 14.58 3.85h6.05';
+const tailgateWrap = '<g stroke-width="1.75">';
 const sideWindowOutline = 'M4 12.4 10.7 5.5h8a1.3 1.3 0 0 1 1.3 1.3v10.5a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 17.3Z';
 const sideWindowFrame = `<path d="${sideWindowOutline}"/><path d="M4 12.4h16"/><path d="M14.7 15.1h2.6"/>`;
 const roofShadeFrame = '<rect x="6.5" y="3.2" width="11" height="16" rx="3.2"/>';
@@ -52,8 +55,8 @@ const icons = {
     unlock: padlockBody + padlockOpen,
     doorLock: padlockBody + padlockClosed,
     doorUnlock: padlockBody + padlockOpen,
-    tailgate: `<path d="${tailgateRear}"/>${tailgateRing}`,
-    tailgateOpen: `<path d="${tailgateRear}M15.7 5.4l2-2.3h3.9"/>${tailgateRing}`,
+    tailgate: `${tailgateWrap}<path d="${tailgateRear}"/>${tailgateRing}</g>`,
+    tailgateOpen: `${tailgateWrap}<path d="${tailgateRear}${tailgateFlap}"/>${tailgateRing}</g>`,
     heatWaves: '<path d="M6.5 20c2.7-4.1-2.7-7-.2-11.5L7.5 5M11.5 20c2.7-4.1-2.7-7-.2-11.5L12.5 5M16.5 20c2.7-4.1-2.7-7-.2-11.5L17.5 5"/>',
     windshieldHeat: '<path d="M3.4 6.3Q12 3.7 20.6 6.3L18.2 17.4M5.8 17.4 3.4 6.3"/><path d="M8.4 19.5c1.6-2.4-1.4-3.6.2-6.2m3.4 6.2c1.6-2.4-1.4-3.6.2-6.2m3.4 6.2c1.6-2.4-1.4-3.6.2-6.2"/>',
     fridge: '<rect x="6" y="2.5" width="12" height="18.5" rx="2.6"/><path d="M6 9h12M8.8 5.3v1.3m0 5.1v2.4M8 21v1m8-1v1"/>',
