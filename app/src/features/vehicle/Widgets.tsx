@@ -129,7 +129,12 @@ function useWidgetSummary(data: ReturnType<typeof useWidgetData>, direct: boolea
     }),
     ...(direct && { directTarget: JSON.stringify([model.profileScope, model.vehicleId, model.vehicle.vin]),
       directActions: {
-        lock: controls[0].enabled && commands.locked !== null ? commands.locked ? 'widget-unlock' : 'widget-lock' : '',
+        // Widget action row: 解锁 / 锁车 / 空调 / 后备箱 (Mach-O slot keys).
+        lock: controls[0].enabled && commands.locked === true ? 'widget-unlock' : '',
+        lck: controls[0].enabled && commands.locked === false ? 'widget-lock' : '',
+        air: controls[1].enabled && commands.climateOn !== null ? commands.climateOn ? 'widget-climate-off' : 'widget-climate-on' : '',
+        trk: controls[2].enabled && commands.trunk !== null ? commands.trunk ? 'widget-trunk-close' : 'widget-trunk-open' : '',
+        // Legacy keys kept for widgets built before the row reorder.
         climate: controls[1].enabled && commands.climateOn !== null ? commands.climateOn ? 'widget-climate-off' : 'widget-climate-on' : '',
         trunk: controls[2].enabled && commands.trunk !== null ? commands.trunk ? 'widget-trunk-close' : 'widget-trunk-open' : '',
         find: controls[3].enabled ? 'widget-find' : '',
@@ -144,8 +149,8 @@ function useWidgetSummary(data: ReturnType<typeof useWidgetData>, direct: boolea
     canLocate: model.canSee('location'),
     colorScheme: model.colorScheme, climateOn: !!commands.climateOn, trunkOpen: commands.trunk === true,
     lockAction: controls[0].label, climateAction: controls[1].label, trunkAction: controls[2].label, findAction: controls[3].label,
-    simulated: model.simulated, canLock: controls[0].enabled, canControl: controls[1].enabled,
-    canTrunk: controls[2].enabled, canFind: controls[3].enabled,
+    simulated: model.simulated, canLock: controls[0].enabled && commands.locked === true, canControl: controls[1].enabled,
+    canTrunk: controls[2].enabled, canFind: controls[0].enabled && commands.locked === false,
   } : null;
 }
 

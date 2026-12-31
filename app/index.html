@@ -43,7 +43,7 @@ html.widget-control-window,html.widget-control-window body{background:transparen
     const snap = JSON.parse(localStorage.getItem('leapmore.restoreSnapshot') || 'null');
     const dark = document.documentElement.dataset.theme === 'dark';
     if (!snap || typeof snap.image !== 'string' || !snap.image.startsWith('data:image/jpeg;base64,') ||
-        typeof snap.at !== 'number' || Date.now() - snap.at > 21600000 || !!snap.dark !== dark) return;
+        typeof snap.at !== 'number' || Date.now() - snap.at > 604800000 || !!snap.dark !== dark) return;
     const cover = document.createElement('div');
     cover.id = 'restore-cover';
     cover.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:none;background-size:100% 100%;background-position:center;opacity:1;transition:opacity .18s ease';

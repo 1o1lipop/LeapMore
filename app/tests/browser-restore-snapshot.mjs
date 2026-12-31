@@ -63,7 +63,13 @@ try {
   assert.equal(await cover(), null, '主题不一致时不应显示旧快照');
   await until(tab, '!!document.querySelector(".climate-deck")');
 
-  await seed('dark', { image: SNAP, route: '/climate', dark: true, at: Date.now() - 25 * 3600_000 });
+  await seed('dark', { image: SNAP, route: '/climate', dark: true, at: Date.now() - 12 * 3600_000 });
+  await reload();
+  assert.ok(await cover(), '隔夜挂起后快照仍应显示，避免闪白');
+  await until(tab, '!document.querySelector("#restore-cover")');
+  await until(tab, '!!document.querySelector(".climate-deck")');
+
+  await seed('dark', { image: SNAP, route: '/climate', dark: true, at: Date.now() - 8 * 24 * 3600_000 });
   await reload();
   assert.equal(await cover(), null, '过期快照不应显示');
   await until(tab, '!!document.querySelector(".climate-deck")');
@@ -72,7 +78,7 @@ try {
   await tab.navigate(app.href + '?widget-control=1#/climate');
   await reload();
   assert.equal(await cover(), null, '小组件控制窗口不应显示恢复快照');
-  console.log('PASS theme mismatch / expired / widget-control guards');
+  console.log('PASS theme mismatch / overnight / expired / widget-control guards');
 } finally {
   await tab.close();
 }
