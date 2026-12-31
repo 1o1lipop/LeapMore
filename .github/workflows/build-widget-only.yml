@@ -1,0 +1,47 @@
+name: Build LeapWidget only
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  widget:
+    runs-on: macos-26
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install deps
+        run: |
+          npm install --global pnpm@11.29.0
+          pnpm install --frozen-lockfile
+          gem install --user-install xcodeproj --no-document
+
+      - name: Generate Xcode project
+        run: pnpm native:ios
+
+      - name: Build LeapWidget target only
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -target LeapWidget \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/widget \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          appex=build/widget/Build/Products/Release-iphoneos/LeapWidget.appex
+          xcrun strip -S "$appex/LeapWidget"
+          codesign --force --sign - \
+            --entitlements ios/App/LeapWidget/LeapWidget.entitlements "$appex"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LeapWidget-appex
+          path: app/build/widget/Build/Products/Release-iphoneos/LeapWidget.appex
+          if-no-files-found: error
