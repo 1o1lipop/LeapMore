@@ -100,7 +100,7 @@ struct CardContent: View {
             action("上锁", iconName: "lock", key: "lck", permitted: item.canFind)
             if !small {
                 action("空调", iconName: "fan", key: "air", permitted: item.canControl, active: item.climateOn == true)
-                action("后备箱", iconName: "tailgate", key: "trk", permitted: item.canTrunk ?? item.canControl, active: item.trunkOpen == true)
+                action("后备箱", iconName: item.trunkOpen == true ? "tailgate_open" : "tailgate", key: "trk", permitted: item.canTrunk ?? item.canControl, active: item.trunkOpen == true)
             }
         }
     }
