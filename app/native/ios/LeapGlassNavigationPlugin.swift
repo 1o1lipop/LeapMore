@@ -29,15 +29,21 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
         NotificationCenter.default.removeObserver(self)
     }
 
-    // Cover the window as soon as the app starts leaving the foreground, so the
-    // snapshot iOS takes for the app switcher (and the return transition) is the
-    // last composed screen instead of a purged, black WebView surface.
+    // Right before the app leaves the foreground, refresh the in-memory cover
+    // with the page that is actually on screen. The window is NOT covered yet:
+    // iOS captures the app switcher card at this point and must see the real
+    // current page, not an older snapshot.
     @objc private func appWillResignActive() {
         DispatchQueue.main.async { [weak self] in
-            RestoreCover.shared.willResignActive(in: self?.bridge?.viewController?.view.window)
+            self?.captureComposed { image in
+                guard let image else { return }
+                RestoreCover.shared.update(image: image)
+            }
         }
     }
 
+    // Only once the app is actually in the background does the cover go up,
+    // hiding a purged WebView from the return transition.
     @objc private func appDidEnterBackground() {
         DispatchQueue.main.async { [weak self] in
             RestoreCover.shared.didEnterBackground(in: self?.bridge?.viewController?.view.window)
@@ -108,42 +114,54 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // Captures the composed screen (WebView including WebGL car model + native tab bar)
-    // so iOS swipe-back previews can show real pixels instead of an empty DOM clone.
+    // on the main thread. The result is nil when the WebView has no drawable size.
+    private func captureComposed(completion: @escaping (UIImage?) -> Void) {
+        guard let webView = self.bridge?.webView, webView.bounds.width > 0, webView.bounds.height > 0 else {
+            completion(nil)
+            return
+        }
+        let config = WKSnapshotConfiguration()
+        config.rect = webView.bounds
+        // snapshotWidth is measured in points (default scale is the screen's),
+        // so passing pixel width here would generate an oversized image.
+        config.snapshotWidth = NSNumber(value: webView.bounds.width)
+        webView.takeSnapshot(with: config) { [weak self] image, _ in
+            guard let image else {
+                completion(nil)
+                return
+            }
+            // Hop back to the main actor before touching UIKit / @MainActor state.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let webView = self.bridge?.webView else {
+                    completion(nil)
+                    return
+                }
+                let bounds = webView.bounds
+                let composed = UIGraphicsImageRenderer(size: bounds.size).image { _ in
+                    image.draw(in: bounds)
+                    if let overlay = self.systemTabBar?.overlay, !overlay.isHidden {
+                        overlay.drawHierarchy(in: overlay.bounds, afterScreenUpdates: false)
+                    }
+                }
+                completion(composed)
+            }
+        }
+    }
+
+    // Captures the composed screen so iOS swipe-back previews can show real
+    // pixels instead of an empty DOM clone.
     @objc func snapshot(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, let webView = self.bridge?.webView, webView.bounds.width > 0, webView.bounds.height > 0 else {
+            guard let self else {
                 call.reject("无法获取 WebView 快照")
                 return
             }
-            let config = WKSnapshotConfiguration()
-            config.rect = webView.bounds
-            // snapshotWidth is measured in points (default scale is the screen's),
-            // so passing pixel width here would generate an oversized image.
-            config.snapshotWidth = NSNumber(value: webView.bounds.width)
-            webView.takeSnapshot(with: config) { image, error in
-                guard let image else {
-                    call.reject(error?.localizedDescription ?? "无法生成快照")
+            self.captureComposed { composed in
+                guard let composed, let data = composed.jpegData(compressionQuality: 0.8) else {
+                    call.reject("无法生成快照")
                     return
                 }
-                // Hop back to the main actor before touching UIKit / @MainActor state.
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, let webView = self.bridge?.webView else {
-                        call.reject("无法获取 WebView 快照")
-                        return
-                    }
-                    let bounds = webView.bounds
-                    let composed = UIGraphicsImageRenderer(size: bounds.size).image { _ in
-                        image.draw(in: bounds)
-                        if let overlay = self.systemTabBar?.overlay, !overlay.isHidden {
-                            overlay.drawHierarchy(in: overlay.bounds, afterScreenUpdates: false)
-                        }
-                    }
-                    guard let data = composed.jpegData(compressionQuality: 0.8) else {
-                        call.reject("无法编码快照")
-                        return
-                    }
-                    call.resolve(["image": "data:image/jpeg;base64," + data.base64EncodedString()])
-                }
+                call.resolve(["image": "data:image/jpeg;base64," + data.base64EncodedString()])
             }
         }
     }
@@ -248,19 +266,11 @@ private final class RestoreCover {
         cover?.image = image
     }
 
-    // Fired right before the app leaves the foreground (Home, app switcher,
-    // lock, incoming call). Covering here also protects the snapshot iOS
-    // captures for the app switcher card and the open transition.
-    func willResignActive(in window: UIWindow?) {
-        guard let window = window ?? Self.keyWindow() else { return }
-        if image == nil, let shot = Self.capture(window) {
-            image = shot
-        }
-        show(in: window)
-    }
-
     func didEnterBackground(in window: UIWindow?) {
         backgroundedAt = Date()
+        if image == nil, let window = window ?? Self.keyWindow(), let shot = Self.capture(window) {
+            image = shot
+        }
         show(in: window)
     }
 
