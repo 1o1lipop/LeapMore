@@ -10,14 +10,29 @@ const bridge = registerPlugin<{
     systemTabBar: true; blocked: boolean; tint?: number;
   }): Promise<{ system?: boolean }>;
   snapshot(): Promise<{ image?: string }>;
+  setRestoreCover(options: { image: string }): Promise<void>;
+  hideRestoreCover(): Promise<void>;
   addListener(event: 'systemTabSelected', listener: (data: { index: number }) => void): Promise<PluginListenerHandle>;
 }>(name);
 
-// Native compositor snapshot includes WebGL canvases and the UIKit tab bar,
+// The compositor snapshot includes WebGL canvases and the UIKit tab bar,
 // neither of which survives a DOM clone used for swipe-back previews.
 export function captureIosNativeSnapshot(): Promise<string | undefined> {
   if (Capacitor.getPlatform() !== 'ios') return Promise.resolve(undefined);
   return bridge.snapshot().then(result => result.image).catch(() => undefined);
+}
+
+// Hand the composed screen to the native window. iOS can drop a suspended
+// WebView's composited layers, so the native cover hides the black gap while
+// the page resumes (or reloads) in the background.
+export function setIosRestoreCover(image: string): Promise<void> {
+  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
+  return bridge.setRestoreCover({ image }).catch(() => undefined);
+}
+
+export function hideIosRestoreCover(): Promise<void> {
+  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
+  return bridge.hideRestoreCover().catch(() => undefined);
 }
 
 // The compositor snapshot only contains the UIKit tab bar once `update` has

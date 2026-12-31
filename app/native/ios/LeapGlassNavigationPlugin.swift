@@ -8,9 +8,68 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "LeapGlassNavigation"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setRestoreCover", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hideRestoreCover", returnType: CAPPluginReturnPromise)
     ]
     private var systemTabBar: SystemGlassTabBar?
+
+    override func load() {
+        super.load()
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(appWillResignActive),
+                           name: UIApplication.willResignActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(appDidEnterBackground),
+                           name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(appDidBecomeActive),
+                           name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    // Cover the window as soon as the app starts leaving the foreground, so the
+    // snapshot iOS takes for the app switcher (and the return transition) is the
+    // last composed screen instead of a purged, black WebView surface.
+    @objc private func appWillResignActive() {
+        DispatchQueue.main.async { [weak self] in
+            RestoreCover.shared.willResignActive(in: self?.bridge?.viewController?.view.window)
+        }
+    }
+
+    @objc private func appDidEnterBackground() {
+        DispatchQueue.main.async { [weak self] in
+            RestoreCover.shared.didEnterBackground(in: self?.bridge?.viewController?.view.window)
+        }
+    }
+
+    @objc private func appDidBecomeActive() {
+        DispatchQueue.main.async {
+            RestoreCover.shared.didBecomeActive()
+        }
+    }
+
+    // The last composed screen kept by the web layer. While the WebView is
+    // suspended iOS may discard its composited layers; this native image covers
+    // the transition until the page reports that the first frame is painted.
+    @objc func setRestoreCover(_ call: CAPPluginCall) {
+        guard let data = call.getString("image"), let image = RestoreCover.decode(data) else {
+            call.resolve()
+            return
+        }
+        DispatchQueue.main.async {
+            RestoreCover.shared.update(image: image)
+            call.resolve()
+        }
+    }
+
+    @objc func hideRestoreCover(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            RestoreCover.shared.hide()
+            call.resolve()
+        }
+    }
 
     @objc func update(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
@@ -155,5 +214,112 @@ private final class TabBarOverlay: UIView {
             return nil
         }
         return super.hitTest(point, with: event)
+    }
+}
+
+/// Full-window static image shown while the app switches between background
+/// and foreground. iOS may purge a suspended WKWebView's composited layers, so
+/// the window would otherwise reveal the bare black WebView until the web
+/// content repaints (or reloads). The web layer calls `hideRestoreCover` once
+/// its first frame is settled; a short timeout is the safety net.
+/// All members are only touched from the main thread.
+private final class RestoreCover {
+    static let shared = RestoreCover()
+
+    private var image: UIImage?
+    private var cover: UIImageView?
+    private var backgroundedAt: Date?
+    private var generation = 0
+    private var safetyHide: DispatchWorkItem?
+
+    static func decode(_ dataURL: String) -> UIImage? {
+        guard let comma = dataURL.firstIndex(of: ",") else { return nil }
+        let encoded = String(dataURL[dataURL.index(after: comma)...])
+        guard let data = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters) else { return nil }
+        return UIImage(data: data)
+    }
+
+    func update(image: UIImage) {
+        self.image = image
+        // A fresher frame arrived while the cover is up (for example the
+        // pagehide snapshot): refresh it in place so the pending return shows
+        // the latest state.
+        cover?.image = image
+    }
+
+    // Fired right before the app leaves the foreground (Home, app switcher,
+    // lock, incoming call). Covering here also protects the snapshot iOS
+    // captures for the app switcher card and the open transition.
+    func willResignActive(in window: UIWindow?) {
+        show(in: window)
+    }
+
+    func didEnterBackground(in window: UIWindow?) {
+        backgroundedAt = Date()
+        show(in: window)
+    }
+
+    func didBecomeActive() {
+        guard cover != nil else { return }
+        guard backgroundedAt == nil else {
+            // Really went to background: the web layer hides the cover once
+            // the page has painted again. 5s is only a safety net.
+            let work = DispatchWorkItem { [weak self] in self?.hide() }
+            safetyHide?.cancel()
+            safetyHide = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0, execute: work)
+            return
+        }
+        // Only resigned active (Control Center, notification shade, a system
+        // banner...): the page never left memory, so uncover immediately.
+        hide()
+    }
+
+    func hide() {
+        backgroundedAt = nil
+        guard let current = cover else { return }
+        safetyHide?.cancel()
+        generation += 1
+        let token = generation
+        DispatchQueue.main.async { [weak self, weak current] in
+            guard let self, self.generation == token, let current else { return }
+            UIView.animate(withDuration: 0.26, animations: {
+                current.alpha = 0
+            }, completion: { _ in
+                current.removeFromSuperview()
+                if self.cover === current { self.cover = nil }
+            })
+        }
+    }
+
+    private func show(in preferred: UIWindow?) {
+        guard let image else { return }
+        guard let window = preferred ?? Self.keyWindow() else { return }
+        safetyHide?.cancel()
+        generation += 1
+        if let cover, cover.superview != nil {
+            cover.frame = window.bounds
+            cover.alpha = 1
+            cover.isHidden = false
+            return
+        }
+        let view = UIImageView(image: image)
+        view.frame = window.bounds
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.contentMode = .scaleAspectFill
+        view.clipsToBounds = true
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        window.addSubview(view)
+        cover = view
+    }
+
+    private static func keyWindow() -> UIWindow? {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            if let key = windowScene.windows.first(where: { $0.isKeyWindow }) { return key }
+            if let first = windowScene.windows.first { return first }
+        }
+        return nil
     }
 }

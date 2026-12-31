@@ -37,6 +37,7 @@ import { widgetBridge } from './platform/widgets';
 import type { WidgetControlRequest } from './platform/widgets';
 import { deferred } from './ui/deferred';
 import { useIosRestoreSnapshot } from './ui/iosRestoreSnapshot';
+import { hideIosRestoreCover } from './ui/useIosGlassNavigation';
 
 const settings = () => import('./features/settings/pages');
 const vehicle = () => import('./features/vehicle/pages');
@@ -217,7 +218,7 @@ function Screen() {
       observer.disconnect();
       clearTimeout(timer);
       clearTimeout(settle);
-      requestAnimationFrame(() => requestAnimationFrame(dismiss));
+      requestAnimationFrame(() => requestAnimationFrame(() => { dismiss(); void hideIosRestoreCover(); }));
     };
     // Hold the snapshot until async readings, the 3D car surface and fonts have
     // actually painted; otherwise dismissing it exposes the bare theme background.
