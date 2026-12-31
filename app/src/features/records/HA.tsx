@@ -170,7 +170,7 @@ export function HAConnect() {
         </Section>
         {!pairing && model.mode === 'ha' && <Section>{backendLink}</Section>}
         <details className="inline-details"><summary>同步内容与授权</summary><p>{pairing ? '授权后还需在 LeapToHA 中批准这部手机的车辆和操作权限。' : '只读同步行程、充电与历史采样。零跑档案接口需要 HA 管理员授权。'}</p></details>
-        {pairing && !fixedUrl && <Link className="btn secondary sm" to={returnToPairing + '&transport=lan'}>使用局域网 HTTP 加密配对</Link>}
+        {pairing && !fixedUrl && <Link className="btn secondary sm" to={returnToPairing + '&transport=lan'}>使用 HTTP 加密配对</Link>}
         {manual && <Section title="怎么获取令牌"><p className="small">在 HA 网页版「个人资料 → 安全 → 长期访问令牌」创建，然后粘贴到这里。</p></Section>}
         {config && !model.ha.hasToken && <p className="tiny muted">本机配置已保留。{!Capacitor.isNativePlatform() &&
           (usesLocalSessionVault() ? '连接后会话加密保存于当前浏览器。' : '浏览器凭据仅保留于当前页面会话。')}</p>}

@@ -5,6 +5,7 @@ import { lanAddress, isLanDevice, isLanInvitation, pastedLanInvitation, probeLan
 import { completeAddress, pairingAddress, parseInvitation } from '../src/data/backend/pairing.ts';
 import { BackendError, loadBackend, pairBackend, requestBackend, saveBackend, clearBackend, usingBackendHistory,
   type BackendConnection } from '../src/data/ha/backend.ts';
+import { normalizeAddress } from '../src/data/ha/client.ts';
 import { HA_KEY } from '../src/data/ha/schema.ts';
 import { secureGet, secureRemove, secureSet } from '../src/platform/secure.ts';
 
@@ -31,22 +32,44 @@ test('forms supply the selected scheme without changing pasted schemes or invita
   assert.throws(() => pairingAddress('ha.example:8443'));
 });
 
-test('custom HTTP accepts canonical unicast IPv4 origins only through explicit LAN selection', () => {
+test('HTTP pairing accepts DNS names and canonical unicast IPv4 entry points', () => {
   for (const host of ['192.168.0.3','172.16.0.1','172.31.255.253','10.1.2.3',
     '100.64.0.1','100.127.255.254','100.128.0.1','172.15.1.1','172.32.0.1','192.167.1.1','203.0.113.8']) {
     assert.equal(lanAddress('HTTP://' + host + ':65535/'), 'http://' + host + ':65535');
     assert.equal(lanAddress('http://' + host + ':80'), 'http://' + host);
     assert.throws(() => pairingAddress('http://' + host));
   }
-  for (const address of ['https://10.0.0.1','http://localhost','http://127.0.0.1','http://[::1]','http://0.0.0.0',
-    'http://0.1.2.3','http://224.0.0.1','http://255.255.255.255','http://169.254.0.1',
+  assert.equal(lanAddress('http://homeassistant.local:8123'), 'http://homeassistant.local:8123');
+  for (const host of ['localhost','127.0.0.1','169.254.0.1','ha.local','home-assistant.internal','ha']) {
+    assert.equal(lanAddress('HTTP://' + host.toUpperCase() + ':80/'), 'http://' + host);
+  }
+  for (const address of ['https://10.0.0.1','http://ha..local','http://ha-','http://[::]','http://0.0.0.0',
+    'http://0.1.2.3','http://224.0.0.1','http://255.255.255.255','http://-example.com',
     'http://192.168.0.256','http://192.168.010.001','http://010.1.2.3','http://0xC0.168.0.2','http://10.2',
     'http://10.1.1.1:0','http://10.1.1.1:08123','http://10.1.1.1:65536','http://10.1.1.1:','http://10.1.1.1//',
-    'http://admin@10.1.1.1',base + '/path',base + '?a',base + '#',base + '/\n',base + '\\','http://homeassistant.local:8123']) {
-    assert.throws(() => lanAddress(address));
+    'http://admin@10.1.1.1',base + '/path',base + '?a',base + '#',base + '/\n',base + '\\','http://ha.local/redirect',
+    'http://ha.local@external.test','http://ha.0xff','http://'+ 'a'.repeat(64) + '.example']) {
+    assert.throws(() => lanAddress(address), address);
   }
   assert.equal(parseInvitation('com.leapmore.app://pair#kind=ha&url='+encodeURIComponent(base)+'&code='+code), null);
   assert.ok(isLanInvitation(code) && !isLanDevice(code) && isLanDevice(token) && !isLanInvitation(token));
+});
+
+test('IPv6 HTTP pairing, HTTPS backend and legacy HA have distinct address policies', () => {
+  for (const ip of ['::1','fd00::10','2001:db8::1','fd7a:115c:a1e0::12']) {
+    assert.equal(lanAddress(completeAddress('[' + ip + ']:80', 'http')), 'http://[' + ip + ']');
+    assert.equal(lanAddress('http://[' + ip + ']:8123'), 'http://[' + ip + ']:8123');
+    assert.equal(pairingAddress('https://[' + ip + ']:9443'), 'https://[' + ip + ']:9443');
+    assert.equal(normalizeAddress('https://[' + ip + ']:8123'), 'https://[' + ip + ']:8123');
+  }
+  assert.equal(lanAddress('http://[FD00:0:0:0:0:0:0:1]:80/'), 'http://[fd00::1]');
+  assert.equal(normalizeAddress('http://[fd00::10]:8123'), 'http://[fd00::10]:8123');
+  assert.throws(() => normalizeAddress('http://[2001:db8::10]'));
+  assert.throws(() => pairingAddress('http://[fd00::10]'));
+  for (const invalid of ['::1', '[::]', '[ff02::1]', '[fe80::1%25en0]', '[::ffff:7f00:1]',
+    '[::ffff:127.0.0.1]', '[fd00::1]:0', '[fd00::1]:65536', '[1::2::3]', '[fd00::1]@ha.local']) {
+    assert.throws(() => lanAddress('http://' + invalid), invalid);
+  }
 });
 
 test('HA copies preserve one exact LAN invitation without importing unrelated links or device keys', async () => {
@@ -62,7 +85,7 @@ test('HA copies preserve one exact LAN invitation without importing unrelated li
   }
   let sent = 0;
   globalThis.fetch = async () => { ++sent; throw new Error(); };
-  await assert.rejects(probeLan('http://127.0.0.1:8123'), {code:'lan_address'});
+  await assert.rejects(probeLan('http://127.1:8123'), {code:'lan_address'});
   await assert.rejects(probeLan(base), {code:'lan_plugin'});
   assert.equal(sent, 0);
 });

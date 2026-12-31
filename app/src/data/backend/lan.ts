@@ -65,20 +65,31 @@ function checkStatus(status: number) {
   if (status !== 200) throw new Error('unavailable');
 }
 
+// Retain canonical authority syntax across WebView and native transports. The
+// user chooses the network entry point. It can differ from HA's listening socket.
 export function lanAddress(value: string) {
-  // Validate the original authority before URL can normalize ambiguous hosts.
   const match = typeof value === 'string' && !/[\x00-\x1f\x7f]/.test(value)
-    && /^http:\/\/([0-9]{1,3}(?:\.[0-9]{1,3}){3})(?::([1-9][0-9]{0,4}))?\/?$/i.exec(value.trim());
+    && /^http:\/\/([a-z0-9.-]{1,253}|\[[a-f0-9:]{2,39}\])(?::([1-9][0-9]{0,4}))?\/?$/i.exec(value.trim());
   if (match && (!match[2] || Number(match[2]) <= 65535)) {
-    const octets = match[1]!.split('.');
-    // Virtual networks can use any unicast subnet. Keep non-server destinations out.
-    const [a, b] = octets.map(Number);
-    if (octets.every(n => String(Number(n)) === n && Number(n) <= 255) &&
-        a! > 0 && a! < 224 && a !== 127 && !(a === 169 && b === 254)) {
-      return new URL(value.trim()).origin;
+    const host = match[1]!.toLowerCase();
+    if (host.startsWith('[')) {
+      // Use the platform URL parser to validate and compress the literal.
+      // No scope identifiers, mapped IPv4, multicast or unspecified targets.
+      const url = new URL(value.trim());
+      if (!/^\[(?:::\]|::ffff:|ff[0-9a-f]{2}:)/.test(url.hostname)) return url.origin;
+    }
+    const labels = host.split('.');
+    const first = Number(labels[0]);
+    const ipv4 = labels.length === 4 && first > 0 && first < 224 &&
+      labels.every(n => /^(0|[1-9][0-9]{0,2})$/.test(n) && Number(n) <= 255);
+    const dns = /^[a-z]/.test(labels.at(-1)!) &&
+      labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+    if (ipv4 || dns) {
+      const url = new URL(value.trim());
+      if (url.hostname === host) return url.origin;
     }
   }
-  throw new Error('请使用 HA 的 IPv4 直连地址和实际端口。');
+  throw new Error('请填写手机可访问的 HA 地址，IPv6 地址请加方括号。');
 }
 
 function base64(bytes: Uint8Array) {

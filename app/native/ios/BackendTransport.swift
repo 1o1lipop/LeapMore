@@ -44,19 +44,41 @@ enum BackendTransport {
     // Validate the original spelling before URL parsing can normalize a short,
     // octal, escaped or otherwise ambiguous IPv4 address.
     static func isLANBase(_ base: String) -> Bool {
-        guard base.hasPrefix("http://"), base.utf8.count <= 28 else { return false }
+        guard base.hasPrefix("http://"), base.utf8.count <= 266 else { return false }
+        if base.hasPrefix("http://[") {
+            guard let end = base.firstIndex(of: "]") else { return false }
+            let suffix = base[base.index(after: end)...]
+            if !suffix.isEmpty {
+                guard suffix.first == ":", let port = UInt16(suffix.dropFirst()), port > 0,
+                      String(port) == suffix.dropFirst() else { return false }
+            }
+            let literal = String(base[..<end].dropFirst(8))
+            var address = in6_addr()
+            guard literal.range(of: #"\A[0-9a-f:]{2,39}\z"#, options: .regularExpression) != nil,
+                  inet_pton(AF_INET6, literal, &address) == 1 else { return false }
+            return withUnsafeBytes(of: address) { bytes in
+                bytes[0] != 0xff && bytes.contains { $0 != 0 } &&
+                    !(bytes.prefix(10).allSatisfy { $0 == 0 } && bytes[10] == 255 && bytes[11] == 255)
+            }
+        }
         let parts = base.dropFirst(7).split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 1 || parts.count == 2 else { return false }
         if parts.count == 2 {
             guard let port = UInt16(parts[1]), port > 0, String(port) == parts[1] else { return false }
         }
+        guard parts[0].utf8.count <= 253 else { return false }
         let octets = parts[0].split(separator: ".", omittingEmptySubsequences: false)
+        if let initial = octets.last?.utf8.first, (97...122).contains(initial) {
+            return octets.allSatisfy { label in
+                label.range(of: #"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z"#, options: .regularExpression) != nil
+            }
+        }
         guard octets.count == 4, octets.allSatisfy({ part in
             guard let value = UInt8(part) else { return false }
             return String(value) == part
         }) else { return false }
         guard let first = UInt8(octets[0]) else { return false }
-        return (1...223).contains(first) && first != 127 && !(first == 169 && octets[1] == "254")
+        return (1...223).contains(first)
     }
 
     private struct LAN {
@@ -324,6 +346,9 @@ enum BackendTransport {
 
     private static func checkError(_ response: Object?) throws {
         if let error = response?["error"] as? Object, let code = error["code"] as? String {
+            if code == "delivery_unknown", error["reason"] as? String == "bluetooth_signature" {
+                throw Failure("bluetooth_signature")
+            }
             throw Failure(errors.contains(code) ? code : "unavailable")
         }
     }

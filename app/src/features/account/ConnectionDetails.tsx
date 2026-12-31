@@ -50,7 +50,7 @@ export function ConnectionDetails({ connection, recordsOnly, busy, check, manage
           data-state={status.attention ? 'attention' : status.label === '已连接' ? 'ready' : 'pending'}>{status.label}</dd></div> :
           <div><dt>授权范围</dt><dd>仅同步记录 · 只读</dd></div>}
         <div><dt>后端地址</dt><dd><bdi>{new URL(connection.url).host}</bdi></dd></div>
-        {!!connection.lan && <div><dt>传输方式</dt><dd>局域网 HTTP · 应用内加密</dd></div>}
+        {!!connection.lan && <div><dt>传输方式</dt><dd>HTTP 加密配对</dd></div>}
         <div><dt>当前车辆</dt><dd>{m.vehicle ? m.name : '尚未选车'}</dd></div>
         {!recordsOnly && <div><dt>设备编号</dt><dd>{suffix ? <bdi>••••{suffix}</bdi> : '未知'}</dd></div>}
         {recordsOnly && (!m.usesHA || !m.ha.lastSync ?

@@ -61,13 +61,12 @@ export function BackendConnect() {
   const studio = kind === 'server' && (host === 'studio' || !!studioAddress(enteredAddress));
   const pairedStudio = current?.kind === 'server' && studioOrigin(current.url);
   const formNote = (lan || studio) && !connected && !pairedRecords && !review;
-  // An IP entered without a port still means port 80. Offer HA's usual
-  // direct port as an explicit edit, never follow a redirect or auto-retry.
+  // Port 80 is valid for HA OS. Offer 8123 only as an explicit edit.
   let suggestedAddress = '';
   if (lan && enteredAddress) {
     try {
       const parsed = new URL(lanAddress(enteredAddress));
-      if (!parsed.port) suggestedAddress = parsed.origin + ':8123';
+      if (!parsed.port && !/:80\/?$/.test(enteredAddress) && !reachable) suggestedAddress = parsed.origin + ':8123';
     } catch { /* The form validates incomplete input on submit. */ }
   }
   function changeAddress(value: string) {
@@ -200,7 +199,7 @@ export function BackendConnect() {
       pending.current = undefined;
       const consumed = error instanceof BackendError && error.invitationUsed;
       setReplaceCode(lan && error instanceof BackendError && (consumed || error.code === 'lan_rejected' || error.code === 'unauthorized'));
-      setNote(error instanceof BackendError ? error.message + (consumed && lan ? ' 本次长码已使用，请在 HA 重新生成。' : '') : lan ? '局域网配对未完成。请核对 HA 地址、端口和长码，再试一次。' : recordsOnly ? '配对失败，请确认后端为本车授予了只读历史权限。' :
+      setNote(error instanceof BackendError ? error.message + (consumed && lan ? ' 本次长码已使用，请在 HA 重新生成。' : '') : lan ? 'HTTP 加密配对未完成。请核对 HA 地址、端口和长码，再试一次。' : recordsOnly ? '配对失败，请确认后端为本车授予了只读历史权限。' :
         kind === 'ha' ? '无法配对，请检查 HA 授权并确认 LeapToHA 已升级。旧版仍可同步历史。' : '无法验证后端，请核对服务器地址和配对码。');
     } finally { request.current = undefined; setBusy(false); }
   }
@@ -315,7 +314,7 @@ export function BackendConnect() {
         <Section title="确认授权范围">
           <div className="ha-server"><Icon name="server" size={22} /><div><h2>{review.kind === 'ha' ? 'Home Assistant' : '个人后端'}</h2>
             <span>{new URL(review.url).host}</span></div></div>
-          {review.lan && <p className="small muted">局域网 HTTP · 应用内加密</p>}
+          {review.lan && <p className="small muted">HTTP 加密配对</p>}
           {review.vehicles.map(car => <div className="backend-grants" key={car.id}>
             <b>{car.nickname || car.model} · ••••{car.vin.slice(-4)}</b>
             <p>{car.shared ? '共享车辆' : '绑定车辆'} · {recordsOnly ? '仅同步记录' : '可看车况 · ' + (car.grants?.control ? '可控车' : '无车控权限')} · {car.grants?.location ? '可定位' : '无定位'} · {car.grants?.mileage ? '可读里程' : '无里程授权'}</p>
@@ -335,20 +334,20 @@ export function BackendConnect() {
             choose={next => { setPlatformToken(''); selectTransport('https', next); }} />
           {kind === 'ha' && <div className="backend-transport">
             <Seg label="HA 连接方式" current={lan ? 'lan' : 'https'} disabled={busy}
-              options={[[ 'https', 'HTTPS' ], [ 'lan', '局域网 HTTP' ]] as const} choose={selectTransport} />
+              options={[[ 'https', 'HTTPS' ], [ 'lan', 'HTTP 加密配对' ]] as const} choose={selectTransport} />
           </div>}
           <p className="small muted">{studio ? '先粘贴配对链接，再填写魔搭访问令牌。最后检查一次性配对码，已自动填好就不用再填。' :
             kind === 'server' ? '在后端管理台的「配对新手机」生成一次性配对码。' : lan ?
             '在 HA 的零跑汽车集成选项中开启 LeapMore，' + (recordsOnly ? '选择仅同步记录，' : '') +
-              '生成局域网加密配对码。先复制长码，再提交保存，5 分钟内完成配对。' :
+              '生成 HTTP 加密配对码。先复制长码，再提交保存，5 分钟内完成配对。' :
             '先完成 Home Assistant 授权，再在 LeapToHA 集成选项中生成 12 位配对码。'}</p>
         </Section>
-        {lan && <Hint kind="warn" icon="alert">仅连接可信的 HA。支持虚拟组网。App 加密车辆请求和回复，HTTP 网页中的登录信息和配对码仍可能被窃听。</Hint>}
+        {lan && <Hint kind="warn" icon="alert">仅连接可信的 HA。支持虚拟组网、端口映射和反向代理。App 加密车辆请求和回复，HTTP 网页中的登录信息和配对码仍可能被窃听。</Hint>}
         <Section>
           {kind === 'ha' && !lan && !haUrl ? <ChildPageLink className="btn accent" to={authorizeHA}>授权 Home Assistant</ChildPageLink> :
             <form className="ha-login-form" onSubmit={event => { event.preventDefault(); void pair(); }}>
               {kind === 'server' || lan ? <><div className="backend-field-label">
-                <label htmlFor="backend-address">{studio ? '创空间地址或配对链接' : lan ? 'HA 直连地址' : '服务器地址'}</label>
+                <label htmlFor="backend-address">{studio ? '创空间地址或配对链接' : lan ? 'HA 访问地址' : '服务器地址'}</label>
                 {lan && canProbeLan() && <button type="button" className="link" disabled={busy || !url.trim()}
                   onClick={() => void checkAddress()}>{checking ? '正在检查…' : '检查地址'}</button>}</div>
                 <div className="field server-address">
@@ -370,12 +369,12 @@ export function BackendConnect() {
                   onPaste={e => { if (lan) return; const invitation = parseInvitation(e.clipboardData.getData('text').trim()); if (invitation) { e.preventDefault(); prefill(invitation); } }} /></div>
                 {lan && reachable && <p role="status" className="backend-address-status">配对接口可达，尚未验证身份。检查不会消耗长码。</p>}
                 {suggestedAddress && <div className="backend-port">
-                  <span>当前使用端口 80。HA 通常使用 8123。</span>
+                  <span>当前使用 80。按手机访问端口填写。</span>
                   <button type="button" className="link" disabled={busy} onClick={useHaPort}>补上 :8123</button>
                 </div>}</> :
                 <div className="ha-server"><Icon name="home" size={20} /><div><b>Home Assistant</b><br /><span>{haUrl}</span></div></div>}
               {studio && tokenInput}
-              <div className="backend-field-label"><label htmlFor="backend-code">{lan ? '局域网加密配对码' : '一次性配对码'}</label>
+              <div className="backend-field-label"><label htmlFor="backend-code">{lan ? 'HTTP 加密配对码' : '一次性配对码'}</label>
                 {lan && !!code && <span role="status" className={isLanInvitation(code) ? 'muted' : 'backend-code-invalid'}>
                   {isLanInvitation(code) ? '格式完整' : '请检查长码'}</span>}</div>
               <div className="field"><input ref={codeField} id="backend-code" type="password" placeholder={lan ? '粘贴以 lmi1. 开头的完整长码' : '配对码或授权链接'}
@@ -420,12 +419,12 @@ export function BackendConnect() {
           <SheetButtons danger disabled={busy} label="断开连接" cancel={() => setDisconnect(false)} action={() => void leave()} />
         </Sheet>}
       </>}
-      {confirmLan && lan && !review && <Sheet title={busy ? '正在配对' : note ? '配对未完成' : '使用局域网 HTTP？'}
+      {confirmLan && lan && !review && <Sheet title={busy ? '正在配对' : note ? '配对未完成' : '使用 HTTP 加密配对？'}
         close={busy ? undefined : () => setConfirmLan('')}>
-        <p className="confirm-desc">请核对 HA 直连地址 <bdi>{confirmLan}</bdi>，并确认你信任该服务器和网络。</p>
+        <p className="confirm-desc">请核对 HA 访问地址 <bdi>{confirmLan}</bdi>，并确认你信任该服务器和网络。</p>
         {busy ? <p role="status">正在验证加密连接和车辆权限，请稍候…</p> : <>
           {note && <div role="alert"><Hint kind="err" icon="alert">{note}</Hint></div>}
-          {suggestedAddress && <button type="button" className="btn secondary sm" onClick={useHaPort}>改用 {suggestedAddress}</button>}
+          {suggestedAddress && note && !replaceCode && <button type="button" className="btn secondary sm" onClick={useHaPort}>改用 {suggestedAddress}</button>}
           <p className="small muted">App 加密车辆数据和操作，也不会发送 HA 管理员令牌。HTTP 网页中的账号和配对码仍有泄露风险，请勿在公共网络使用。推荐优先使用 HTTPS。</p>
           <SheetButtons label={note ? replaceCode ? '换新长码' : '重新配对' : '确认并配对'} cancelLabel={note ? '返回修改' : '取消'}
             cancel={() => setConfirmLan('')} action={() => replaceCode && note ? newCode() : void pair(confirmLan)} />
