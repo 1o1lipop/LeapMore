@@ -434,6 +434,10 @@ export function WidgetPreview() {
   const data = useWidgetData();
   const { current, range, state, model, commands, controls, rangeLabel, power, details } = data;
   const native = ['android', 'ios', 'openharmony'].includes(platform);
+  // iOS 16.x cannot render the Xcode 26 SwiftUI preview (Swift runtime crash);
+  // fall back to the DOM widget preview there while newer iOS keeps native pixels.
+  const iosLegacy = platform === 'ios' && /iPhone OS (?:1[0-6]|9)[_.]/i.test(navigator.userAgent);
+  const nativePreview = native && !iosLegacy;
   const summary = useWidgetSummary(data, false, native && !guide && size === 'large');
   const [scale, setScale] = useState(model.widgetScale);
   const sizing = useWidgetSizing(size, width, phone === 'android', !!guide);
@@ -481,7 +485,7 @@ export function WidgetPreview() {
   return <SettingsPage title={title} back={fromMine ? '/mine' : '/home'} className="widget-page">
     <figure className="widget-desktop" data-phone={phone} data-columns={size === 'small' ? 2 : columns}>
       <div className="widget-space" ref={sizing.container}>
-      {native && summary ? <NativeWidgetPreview space={sizing.space}
+      {nativePreview && summary ? <NativeWidgetPreview space={sizing.space}
         options={{ size, columns: small ? 2 : columns, width: Math.round(sizing.width), height: Math.round(sizing.height),
           custom: !!lab, fontScale: (lab?.font ?? 100) / 100,
           summary: { ...summary, vehicle: 'preview', upperScale: scale, colorScheme: theme,

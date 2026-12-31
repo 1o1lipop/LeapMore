@@ -23,6 +23,30 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
                            name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(appDidBecomeActive),
                            name: UIApplication.didBecomeActiveNotification, object: nil)
+        // Cold start: cover the window with the home background (matching the
+        // current theme) instead of exposing an empty black/white WebView.
+        // A static background never shows a stale page and never jumps after
+        // launch. Repeat briefly until the window exists.
+        DispatchQueue.main.async { RestoreCover.shared.restoreLaunchCover() }
+        for delay in [0.05, 0.15, 0.35, 0.7] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                RestoreCover.shared.restoreLaunchCover()
+            }
+        }
+        // iOS may show a circular text-loupe magnifier while scrolling or
+        // tapping a list on older systems. Disable those recognizers on the
+        // WebView, without touching scrolling or accessibility zoom settings.
+        for delay in [0.1, 0.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let webView = self?.bridge?.webView else { return }
+                for recognizer in webView.gestureRecognizers ?? [] {
+                    let name = String(describing: type(of: recognizer)).lowercased()
+                    if name.contains("loupe") || name.contains("magnif") {
+                        recognizer.isEnabled = false
+                    }
+                }
+            }
+        }
     }
 
     deinit {
@@ -248,6 +272,7 @@ private final class RestoreCover {
     private var image: UIImage?
     private var cover: UIImageView?
     private var backgroundedAt: Date?
+    private var launchCover = false
     private var generation = 0
     private var safetyHide: DispatchWorkItem?
 
@@ -266,6 +291,21 @@ private final class RestoreCover {
         cover?.image = image
     }
 
+    /// Cold start: show a static home background matching the system theme.
+    /// It only covers the gap before the first web frame; `hideRestoreCover`
+    /// fades it out as soon as the page is settled (2.5s safety net).
+    func restoreLaunchCover() {
+        guard cover == nil, image == nil else { return }
+        guard let window = Self.keyWindow() else { return }
+        let name = window.traitCollection.userInterfaceStyle == .dark ? "restore-bg-dark" : "restore-bg-light"
+        guard let url = Bundle.main.url(forResource: name, withExtension: "jpg"),
+              let bg = UIImage(contentsOfFile: url.path) else { return }
+        image = bg
+        launchCover = true
+        show(in: window)
+        scheduleSafetyHide()
+    }
+
     func didEnterBackground(in window: UIWindow?) {
         backgroundedAt = Date()
         if image == nil, let window = window ?? Self.keyWindow(), let shot = Self.capture(window) {
@@ -276,8 +316,9 @@ private final class RestoreCover {
 
     func didBecomeActive() {
         guard cover != nil else { return }
-        if backgroundedAt != nil {
-            // Really went to background: the web layer hides the cover as soon
+        if backgroundedAt != nil || launchCover {
+            // Really went to background (or the cold-start background is still
+            // up): the web layer hides the cover as soon
             // as the page is back on screen. A short timeout is the safety net.
             scheduleSafetyHide()
             return
@@ -296,6 +337,7 @@ private final class RestoreCover {
 
     func hide() {
         backgroundedAt = nil
+        launchCover = false
         guard let current = cover else { return }
         safetyHide?.cancel()
         generation += 1

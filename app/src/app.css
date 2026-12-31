@@ -8,7 +8,8 @@
 html[data-theme="dark"] { --icon-outline: #d4dfe9; }
 html, body, #root { height: 100%; overflow: hidden; }
 html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
-body { background: var(--bg); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html, body, #root { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body { background: var(--bg); }
 input, textarea, [contenteditable]:not([contenteditable="false" i]), .about-license-text, .privacy-page p {
   -webkit-touch-callout: default;
   -webkit-user-select: text;
