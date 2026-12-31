@@ -93,14 +93,14 @@ struct CardContent: View {
     }
 
     private var actions: some View {
-        let lockTitle = item.lockAction ?? "解锁"
+        // v32-86: 解锁 / 锁车 / 空调开关 / 后备箱（小尺寸仅前两枚）。
+        // 前端 directActions 使用 lock / lck / air / trk 四个槽位键。
         return HStack(spacing: 0) {
-            action(lockTitle, iconName: lockTitle == "解锁" ? "unlock" : "lock",
-                   key: "lock", permitted: item.canLock, active: lockTitle == "上锁")
-            action("空调", iconName: "fan", key: "climate", permitted: item.canControl, active: item.climateOn == true)
+            action("解锁", iconName: "unlock", key: "lock", permitted: item.canLock)
+            action("上锁", iconName: "lock", key: "lck", permitted: item.canFind)
             if !small {
-                action("后备箱", iconName: item.trunkOpen == true ? "tailgate_open" : "tailgate", key: "trunk", permitted: item.canTrunk ?? item.canControl, active: item.trunkOpen == true)
-                action("寻车", iconName: "find", key: "find", permitted: item.canFind ?? item.canControl)
+                action("空调", iconName: "fan", key: "air", permitted: item.canControl, active: item.climateOn == true)
+                action("后备箱", iconName: item.trunkOpen == true ? "tailgate_open" : "tailgate", key: "trk", permitted: item.canTrunk ?? item.canControl, active: item.trunkOpen == true)
             }
         }
     }
