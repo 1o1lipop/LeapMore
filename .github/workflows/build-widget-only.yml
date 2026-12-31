@@ -28,14 +28,14 @@ jobs:
       - name: Generate Xcode project
         run: pnpm native:ios
 
-      - name: Build LeapWidget scheme only
+      - name: Build LeapWidget target only
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme LeapWidget \
+          xcodebuild -project ios/App/App.xcodeproj -target LeapWidget \
             -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/widget \
+            SYMROOT="$PWD/build/sym" OBJROOT="$PWD/build/obj" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-          appex=build/widget/Build/Products/Release-iphoneos/LeapWidget.appex
+          appex="$PWD/build/sym/Release-iphoneos/LeapWidget.appex"
+          test -d "$appex"
           xcrun strip -S "$appex/LeapWidget"
           codesign --force --sign - \
             --entitlements ios/App/LeapWidget/LeapWidget.entitlements "$appex"
@@ -43,5 +43,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: LeapWidget-appex
-          path: app/build/widget/Build/Products/Release-iphoneos/LeapWidget.appex
+          path: app/build/sym/Release-iphoneos/LeapWidget.appex
           if-no-files-found: error
