@@ -19,13 +19,13 @@
 
 | 项目 | 值 |
 |---|---|
-| 应用内版本（`app/package.json`、`leapmore-build.json`） | `0.2.4` / Build `58` |
-| IPA 原生底包 | 官方 `v0.2.2` iOS 安装包（原生 `Info.plist`：`0.2.2` / `39`） |
-| 打包方式 | 不重编原生，只替换 `Payload/App.app/public` 前端资源 |
+| 应用内版本（`app/package.json`、`leapmore-build.json`） | `0.2.4` / Build `156` |
+| IPA 原生底包 | 官方 `v0.2.2` iOS 安装包（原生 `Info.plist`：`0.2.2` / `39`）；自 v32-100 起主 App 二进制由本分支原生源码经 GitHub Actions（Xcode 26.3 / iOS 26.2 SDK）重编，其余原生文件仍沿用原底包 |
+| 打包方式 | 替换 `Payload/App.app/public` 前端资源并重签；v32-100 起因同步上游 0.2.4 配对增强同时替换重编的 `Payload/App.app/App`（重新注入 Taptic） |
 | 产物命名 | `LeapMore-v0.2.4-ios-home-v32.ipa` / `.zip` |
 | 安装包下载 | [GitHub Releases · ios-home-v32](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v32)（`.ipa` 与 `.zip` 内容相同） |
 
-> 说明：应用内版本号对齐上游 0.2.4（对应已移植的充电显示修复）；原生二进制与签名保持官方 0.2.2 底包不变，因此系统设置中看到的原生版本仍为 0.2.2，上游 0.2.4 依赖原生的配对增强未包含在本包内。
+> 说明：应用内版本号对齐上游 0.2.4；自 v32-100（Build 156）起已同步上游 0.2.4（Build 42）的 HTTP 配对三项增强（虚拟组网/端口映射/反向代理、IPv6 与域名、配对提示），其中 IPv6/域名与失败提示需同时放宽原生 `BackendTransport.isLANBase`，因此主 App 二进制改为从本分支原生源码（v18-map023 + 0.2.4 `BackendTransport.swift`）重编后替换。
 
 ### 版本命名与同步节奏（自 v31 起）
 
@@ -230,6 +230,7 @@
 
 ## 验证
 
+- v32-100-http-pairing（Build 156）：同步上游 0.2.4（Build 42）HTTP 配对三项增强。① 前端：`lanAddress` 支持 IPv4 / IPv6（方括号，如 `[fd00::10]:8123`）/ 域名；`BackendConnect` 明确填写 `:80` 时不再建议 8123，失败与提示文案更新；`backend.ts`、`ConnectionDetails`、`HA` 文案同步；`backend-lan.test.ts` 增补 IPv6/域名断言；`npm test` 406 项通过。② 原生：主 App 二进制由 GitHub Actions（`macos-15-intel` / Xcode 26.3 / iOS 26.2 SDK，`Build LeapMore App binary`）从 `v18-map023` 分支原生源码（含 `LeapGlassNavigation.snapshot`）重编，`BackendTransport.isLANBase` 放宽到 266 字符并支持 IPv6/域名（含 `delivery_unknown/bluetooth_signature` 错误码）；随后按新布局重新注入 Taptic 补丁（hook `0x100016f00`、`_dlsym` GOT `0x100184418`、cave `0x100180100`，错误码 0x100180200 起 524 字节，保存 LR 修复保留）。③ 保留项：两份 `Assets.car`、Xcode 26.3 编译的 `LeapWidget` 与 App Intents 元数据、Frameworks、`Info.plist` 其余字段（含 `UILaunchScreen`）均与 v32-99 一致；仅 App/Appex `CFBundleVersion` 升 156，`public/` 换为新构建（69 文件，30 个变化）。双层 ad-hoc 重签，867 页 App + 364 页 Appex CodeDirectory 页哈希与两层 CodeResources 全通过；CI 产物未 `strip -S`，App 二进制 3,576,240 字节（较 v32-99 大约 345KB，功能不受影响）；产物 8,472,017 字节。已附 `v32-100-effect.png`。
 - v32-99-widget-xcode26（Build 155）：v32-98 的源码编译二进制在 iOS 26 深色模式下显示纯黑占位——该二进制由 `macos-15-intel` 默认的 Xcode 16.4 / iOS 18.5 SDK 编译（minOS 15.0），非 iOS 26 SDK 的 Widget extension 在 iOS 26 上渲染回退。改用镜像内预装的 Xcode 26.3（iOS 26.2 SDK，toolsVersion 17C529，LC_BUILD_VERSION sdk 26.2）重新 `Build LeapWidget only` 编译，仍只替换 `LeapWidget.appex/LeapWidget` 与配套 App Intents 元数据（`{"actions":...}` 结构与旧版一致），前端、两份 `Assets.car`、`Info.plist` 均沿用 v32-97；反汇编确认四枚按钮 unlock/lock、lock/lck、fan/air、tailgate(_open)/trk；781 页 App + 364 页 Appex 双层重签与页哈希、CodeResources 全通过。真机验证（iOS 26 深色模式）小组件正常显示，按钮栏为「解锁 / 上锁 / 空调 / 后备箱」，后备箱为关闭态新图标 —— v32-99 为当前稳定基线。
 - v32-98-widget-source-built（Build 154）：桌面小组件按钮栏「解锁 / 上锁 / 空调 / 后备箱」改由 GitHub Actions 从 `LeapWidget.swift` 源码编译产出。云端 `Build LeapWidget only`（run 52949347646，分支 widget-rebuild，Xcode 16.4 / iOS 18.5 SDK）仅编译 Widget target，绕开主 App 的 iOS 26 API 报错；逐个反汇编核对新二进制含 unlock / lock / lck / fan / air / tailgate / tailgate_open 与由 `lck+0xf08` 常量折叠得到的 trk，四个 action 调用的 title/icon/key/permitted/active 与 Swift 源码一致。合入时只替换 `LeapWidget.appex/LeapWidget` 与同名 App Intents 元数据（extract.actionsdata、version.json），前端、两份 `Assets.car`、`Info.plist` 字段均沿用 v32-97；重签后 App 781 页 + Appex 337 页 CodeDirectory 页哈希、两层 CodeResources 全通过，`App` 仅签名区变化、Appex 代码区与云端编译产物逐字节一致。
 - v32-97-resume-no-flash（Build 153）：修复长时间后台返回时闪白/闪黑（跟随主题）、像重新加载一样的问题。根因有三：① `saveRestoreSnapshot` 中 `document.hidden` 与 `!iosTabBarReady()` 门槛使 `pagehide` / `visibilitychange` 的 force 保存几乎必然失败，`MAX_BYTES=700000` 又会丢弃高清 JPEG；② 首帧遮罩位于 `<body>`、仅读单一 legacy key，且 `snap.dark !== dark` 时直接放弃、7 天过期；③ `App.tsx` 只要 DOM 容器出现即于 350ms 淡出（2s 兜底），异步车况、3D 车模与字体尚未绘完就露出 `#ffffff` / `#13191f` 主题底色。修复：深/浅双快照分别存 `leapmore.restoreSnapshot.dark` / `.light` 并保留 legacy 兼容；超限快照经 canvas 降采样重编码（上限 1600000 字符）；前台 3 秒刷新，移除 force 保存的 hidden/tabBar 阻断并加 `visibilitychange` 监听；首帧遮罩移到 `<head>`、挂到 `documentElement`、`z-index:2147483647`、有效期延至 30 天；内容就绪判定加可见文本/画布校核，稳定窗 700ms、兜底 3500ms、两帧同步后淡出。基于真机验证稳定的 v32-95，仅更新 `public/` 与 `CFBundleVersion`；两份 `Assets.car` 与 `LeapWidget` 代码段逐字节不变，`npm run build`、`npm test` 405 项、`browser-restore-snapshot`、`browser-home`、`browser-comfort` 全通过；781 页 App + 365 页 Appex CodeDirectory 哈希与两层 `CodeResources` 全通过；已附 `v32-97-effect.png` 浅/深主题改前改后三帧对照。
