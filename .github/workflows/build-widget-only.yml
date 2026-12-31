@@ -28,9 +28,9 @@ jobs:
       - name: Generate Xcode project
         run: pnpm native:ios
 
-      - name: Build LeapWidget target only
+      - name: Build LeapWidget scheme only
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+          xcodebuild -project ios/App/App.xcodeproj -scheme LeapWidget \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/widget \
