@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { ModelProvider } from './features/context';
 import { androidWidgetControl } from './platform/widgets';
-import { restoreLastRoute } from './ui/lastRoute';
 import './theme.css';
 import './app.css';
 import './ui/surfaces.css';
@@ -39,9 +38,6 @@ document.addEventListener('dragstart', event => { event.preventDefault(); }, tru
 const queries = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, refetchOnReconnect: 'always', retry: 1 } } });
 const widgetControl = androidWidgetControl();
 if (widgetControl) document.documentElement.classList.add('widget-control-window');
-// A killed process reopens at the last page instead of jumping back to /home;
-// widget control windows and explicit deep links keep their own target.
-if (!widgetControl && !new URLSearchParams(location.search).has('widget-control')) restoreLastRoute();
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={queries}><HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ModelProvider widgetControl={!!widgetControl}><App widgetControl={widgetControl} /></ModelProvider></HashRouter></QueryClientProvider>,
 );

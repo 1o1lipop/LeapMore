@@ -2,16 +2,13 @@ import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef } from 'react';
 import { captureIosNativeSnapshot, hideIosRestoreCover, iosTabBarReady, setIosRestoreCover } from './useIosGlassNavigation';
 
-const LEGACY_KEY = 'leapmore.restoreSnapshot';
+const LEGACY_KEYS = ['leapmore.restoreSnapshot', 'leapmore.restoreSnapshot.dark', 'leapmore.restoreSnapshot.light'];
 const MAX_BYTES = 1_000_000;
 const MIN_GAP = 800;
-
-type SavedSnapshot = { image: string; route: string; dark: boolean; at: number };
+let legacyCleared = false;
 
 let lastSaved = 0;
 let saving = false;
-
-const keyFor = (dark: boolean) => `leapmore.restoreSnapshot.${dark ? 'dark' : 'light'}`;
 
 /** Downscale a very large native snapshot instead of dropping it entirely. */
 async function fitSnapshot(image: string): Promise<string | undefined> {
@@ -46,21 +43,14 @@ export async function saveRestoreSnapshot(route: string, dark: boolean, force = 
     if (!raw || (!force && document.hidden)) return;
     const image = await fitSnapshot(raw);
     if (!image) return;
-    const payload: SavedSnapshot = { image, route, dark, at: Date.now() };
-    // Hand the image to the native window first: the disk mirror works even
-    // when localStorage is full (quota errors used to skip this call too).
+    // Hand the image to the native window; it lives in memory only, so a
+    // killed process always launches on the default vehicle page.
     void setIosRestoreCover(image, dark);
-    try {
-      localStorage.setItem(keyFor(dark), JSON.stringify(payload));
-    } catch {
-      // Quota exceeded: drop older theme snapshots and retry once.
-      try {
-        localStorage.removeItem(keyFor(!dark));
-        localStorage.removeItem(LEGACY_KEY);
-        localStorage.setItem(keyFor(dark), JSON.stringify(payload));
-      } catch {}
+    lastSaved = Date.now();
+    if (!legacyCleared) {
+      legacyCleared = true;
+      try { for (const k of LEGACY_KEYS) localStorage.removeItem(k); } catch {}
     }
-    lastSaved = payload.at;
   } catch {
     // A failed snapshot is harmless: the next visible frame can try again.
   } finally {
@@ -78,15 +68,14 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
   useEffect(() => {
     if (!ready) return;
     const save = (force = false) => void saveRestoreSnapshot(latest.current.route, latest.current.dark, force);
-    const timer = setTimeout(() => save(true), 250);
-    const interval = setInterval(() => save(), 3000);
+    // Start after the first screen has settled so capture never slows launch.
+    const timer = setTimeout(() => save(true), 1200);
+    const interval = setInterval(() => save(), 8000);
     const pageHide = () => save(true);
     // Returning from background with the page still in memory: the WebView has
     // its own DOM, so the native cover only needs two frames to be safe.
     const reveal = () => {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        setTimeout(() => void hideIosRestoreCover(), 600);
-      }));
+      requestAnimationFrame(() => requestAnimationFrame(() => void hideIosRestoreCover()));
     };
     const visibility = () => {
       if (document.hidden) {
