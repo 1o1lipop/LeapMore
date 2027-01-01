@@ -170,7 +170,7 @@ export function Mine({ showBack = true }: { showBack?: boolean }) {
   const navigate = useNavigate();
   const { key } = useAmapKey();
   const [search] = useSearchParams();
-  const [sheet, setSheet] = useState<'logout' | 'demo' | null>(null);
+  const [sheet, setSheet] = useState<'logout' | 'demo' | 'vehicle-test' | null>(null);
   const [note, setNote] = useState('');
   const close = () => { setSheet(null); setNote(''); };
   const ios = Capacitor.getPlatform() === 'ios';

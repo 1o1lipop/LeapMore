@@ -20,6 +20,7 @@ type Props = {
   home: boolean;
   visible: boolean;
   quality: string;
+  scale: number;
   motionLevel: number;
   tireView?: TireView;
   onTireProjection?: (position: TireProjection | null) => void;
@@ -175,7 +176,7 @@ export function ImportedModel(props: Props) {
         progress = target ? Math.min(1, progress + step) : Math.max(0, progress - step);
         previousFrame = progress === target ? undefined : now;
         turningLocked.current = progress > 0;
-        car.rotation.y = frameImported(camera, size, width, height, options.home, rotation.current, view, progress);
+        car.rotation.y = frameImported(camera, size, width, height, options.home, rotation.current, view, progress, options.scale);
         renderer.render(scene, camera);
         if (progress !== target || (!progress && !request && options.motionLevel && !driving && options.home && !reduced?.matches)) schedule();
         else if (request && options.onTireProjection) {
@@ -228,7 +229,7 @@ export function ImportedModel(props: Props) {
     return cleanup;
   }, [bytes, config, format, visible]);
 
-  useEffect(() => redraw.current(), [home, quality, paint, props.motionLevel, props.background]);
+  useEffect(() => redraw.current(), [home, quality, paint, props.scale, props.motionLevel, props.background]);
   useEffect(() => {
     pointer.current = null;
     if (!tireView) reported.current = '';

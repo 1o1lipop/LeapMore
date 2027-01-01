@@ -26,10 +26,11 @@ html[data-theme=dark] .charge-pool {
 .charge-pool[data-live=true] .uc-wave-front { animation: uc-pool-drift 6.5s -1.2s linear infinite; }
 .charge-pool[data-live=true] .uc-wave-back { animation: uc-pool-drift 9s -3.1s linear infinite reverse; }
 @keyframes uc-pool-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.charging-status[data-live=false] .uc-pool { --uc-liquid-top: #c6e4ce; --uc-liquid-base: #b3d8bc; }
-:root[data-theme=dark] .charging-status[data-live=false] .uc-pool { --uc-liquid-top: #3a5b45; --uc-liquid-base: #324e3d; }
-.charging-status[data-live=false] .uc-wave { display: none; }
-.charging-status[data-live=false] .uc-pool-body { top: 0; }
+.charging-status[data-live=false] .uc-pool { --uc-liquid-top: #c6e4ce; --uc-liquid-back: #b7ddc2; --uc-liquid-base: #b3d8bc; }
+:root[data-theme=dark] .charging-status[data-live=false] .uc-pool { --uc-liquid-top: #3a5b45; --uc-liquid-back: #355541; --uc-liquid-base: #324e3d; }
+/* Not charging still shows the real charge-level pool and its wave outline,
+   but as a crisp, static waterline: no dye-edge fade and no veil, so the
+   boundary stays sharp instead of turning into a hazy white band. */
 .charge-pool[data-fill=empty] .uc-liquid,.charge-pool[data-fill=full] .uc-wave { display: none; }
 .charge-pool[data-fill=full] .uc-liquid { top: -12px; height: auto; }
 .charge-pool[data-fill=full] .uc-pool-body { top: 0; }
@@ -47,7 +48,10 @@ html[data-theme=dark] .charge-pool {
 html:is([data-platform=android], [data-platform=ios]) .uc-veil {
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-html:is([data-platform=android], [data-platform=ios]) .charging-status[data-fill=partial] .uc-liquid::after {
+/* The dye-edge fade and veil soften a live crest only. A not-charging pool
+   keeps its crisp wave outline without either of them. */
+.charging-status[data-live=false] .uc-veil { display: none; }
+html:is([data-platform=android], [data-platform=ios]) .charging-status[data-live=true][data-fill=partial] .uc-liquid::after {
   content: ""; position: absolute; inset: -22px 0 auto; height: 44px;
   background: linear-gradient(var(--card) 12%, var(--uc-liquid-top) 82%);
   -webkit-mask-image: linear-gradient(90deg, #000 22%, #000d 54%, transparent 80%);

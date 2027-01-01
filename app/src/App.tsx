@@ -232,7 +232,12 @@ function Screen() {
   }, [m.booted]);
   const atEnergy = path === '/energy';
   const navigationHidden = usePageScroll(body, scrollingPage, {
-    hideNavigation: path === '/records', rebound: !atHome && path !== '/location', restoredTop, restoredHidden: savedView?.navigationHidden,
+    // On iOS, a live `translate` on the scrolling page promotes it to its own
+    // compositing layer; WKWebView then desynchronises its right-hand tiles
+    // during a vertical drag (half-screen tearing / jitter). Keep rebound
+    // pull-to-refresh only on pinned pages and avoid touching translate while
+    // plain list pages scroll.
+    hideNavigation: path === '/records', rebound: platform !== 'ios' && !atHome && path !== '/location', restoredTop, restoredHidden: savedView?.navigationHidden,
   });
   const compact = useSyncExternalStore(watchSize, compactSize);
   const tab = tabs.findIndex(t => t[0] === path);
@@ -428,10 +433,10 @@ function Screen() {
     </div>
     <SentryCheck allowed={!!main || (m.booted && path === '/control')} />
     <ScreenNotice checkUpdates={!!main && (atHome || path === '/mine') && !commandOpen && !expiredAccount} />
-    {main && (platform === 'ios'
-      ? <IosTabBar icons={tabIcons} selected={tab} dark={dark} concealed={navigationHidden} change={changeTab} />
-      : <SlidingSelector nav liquidGlass={liquidGlass} concealed={navigationHidden} label="主导航" selected={tab} change={changeTab}
-          dark={dark} optionLabels={tabLabels} options={tabIcons} />)}
+    {platform === 'ios'
+      ? <IosTabBar icons={tabIcons} selected={tab} dark={dark} concealed={navigationHidden || !main} change={changeTab} />
+      : main && <SlidingSelector nav liquidGlass={liquidGlass} concealed={navigationHidden} label="主导航" selected={tab} change={changeTab}
+          dark={dark} optionLabels={tabLabels} options={tabIcons} />}
     {m.booted && expiredAccount && <SessionExpiredPrompt key={expiredAccount === 'ha' ? 'ha:' + m.haUrl : 'cloud:' + m.profileScope} account={expiredAccount} />}
   </div>;
 }

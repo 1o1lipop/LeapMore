@@ -2,7 +2,7 @@ import { marketFamily, vehiclePicture } from '../../data/vehiclePicture';
 import type { PictureSource } from '../../data/vehiclePicture';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useVehicleFiles } from './useVehicleFiles';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { readDataset, readSetting, saveDataset, saveSetting, updateDataset } from '../../data/localDatabase';
 import { useSetting } from '../../data/preferences';
@@ -35,6 +35,11 @@ export function slotsOf(face: Wrap[Face]): (Decoration | null)[] {
 }
 const emptyWrap: Wrap = {};
 const sampleTextures = new Map<string, string>();
+export const modelScaleRange = { min: 70, max: 120 };
+type ModelScales = Record<string, Partial<Record<'2d' | '3d', number>>>;
+function scalePercent(value = 100) {
+  return Number.isFinite(value) ? Math.max(modelScaleRange.min, Math.min(modelScaleRange.max, Math.round(value))) : 100;
+}
 
 export function texture(face: Decoration) {
   if (face.image && face.kind === 'image') return face.image;
@@ -144,6 +149,11 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   const { mode: preferredMode, setMode, background, scene, setBackground, quality, setQuality, wrap, setWrap, marketByVehicle, setMarketByVehicle, trimByVehicle, setTrimByVehicle, trim3dByVehicle, setTrim3dByVehicle, sources, setSources } = useContext(Preferences)!;
   const mode = diagnostic ? '3d' : preferredMode;
   const pictureKey = JSON.stringify([m.profileScope, m.vehicleId, m.vehicle?.vin]);
+  const [scales, setScales] = useSetting<ModelScales>('visualScale', {});
+  const scale = diagnostic ? 100 : scalePercent(scales[pictureKey]?.[mode]);
+  function setScale(value: number) {
+    setScales(previous => ({ ...previous, [pictureKey]: { ...previous[pictureKey], [mode]: scalePercent(value) } }));
+  }
   const plateKey = 'model-plate:' + pictureKey;
   const canReadPlate = !!m.vehicleId && !m.expired && !diagnostic && mode === '3d';
   const savedPlate = useQuery({ queryKey: [plateKey], enabled: canReadPlate, staleTime: Infinity,
@@ -187,7 +197,7 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
     (m.current.charging === 'unplugged' || m.current.charging === 'unknown');
   const demo = m.simulated && current ? controls.settings : undefined;
   const report = current && !m.simulated ? m.modelReport : undefined;
-  const pose = useMemo(() => modelPose(report, demo, m.current.charging), [report, demo, m.current.charging]);
+  const basePose = useMemo(() => modelPose(report, demo, m.current.charging), [report, demo, m.current.charging]);
   useEffect(() => {
     if (!mediaDenied || !m.cloudKey) return;
     for (const part of ['3d', 'picture-manifest', 'car-picture-urls']) {
@@ -275,8 +285,8 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
   }
   const family = marketFamily(m.vehicle?.carType, modelName);
   // Send a bounded visual hint to the sandbox, never the live speed or vehicle payload.
-  const motionLevel = moving && speedKmh != null &&
-    Number.isFinite(speedKmh) && speedKmh > 0 ? Math.max(1, Math.round(20 * speedKmh / (speedKmh + 42))) : 0;
+  const motionLevel = moving && speedKmh != null && Number.isFinite(speedKmh) && speedKmh > 0
+    ? Math.max(1, Math.round(20 * speedKmh / (speedKmh + 42))) : 0;
   const demoC10 = m.simulated && family === 'C10';
   const night = mode === '2d' ? m.colorScheme === 'dark' : scene === 'night' || scene === 'aurora';
   const sample = reviewC10 ? asset(night ? 'hero-night.png' : 'hero-day.png') :
@@ -317,7 +327,7 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
     window.addEventListener('online', reset);
     return () => window.removeEventListener('online', reset);
   }, [failureKey]);
-  return { mode, setMode, demoC10: demoC10 && picture?.[0] === 'local', background, scene, setBackground, quality, setQuality, wrap, setWrap, market, modelName, queryKey,
+  return { mode, setMode, scale, setScale, demoC10: demoC10 && picture?.[0] === 'local', background, scene, setBackground, quality, setQuality, wrap, setWrap, market, modelName, queryKey,
     source: usesPhoto ? 'imported' as const : source, setSource, manifestKey, files, setPaint,
     setMarket: (next: MarketSelection) => setMarketByVehicle(previous => ({ ...previous, [pictureKey]: next })),
     setMarketTrim: (trim: string) => setTrimByVehicle(previous => {
@@ -331,7 +341,7 @@ export function useVehicleVisual(paused = false, visible = true, diagnostic = fa
     cacheId, mediaDenied, noModel, retryingModel, backendPreview, phase, setPhase, fallback, canRetryModel: read3D && !diagnostic,
     retryModel,
     modelRetryFailed: matchingRetry && modelRetry.isError,
-    reviewC10, pose, motionLevel, plate, setPlate,
+    reviewC10, pose: basePose, motionLevel, plate, setPlate,
     paintOverride: m.hasCustomPaint || m.simulated || reviewC10 ? m.paint.hex : '',
     viewer: !usesModel && !files.pending && !mediaDenied && mode === '3d' && !paused ? cloud.data?.url ?? localViewer : '' };
 }
@@ -484,6 +494,8 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
   const surface = home ? 'home' : editingWrap ? 'wrap' : 'appearance';
   const latestSurface = useRef(surface);
   latestSurface.current = surface;
+  const latestScale = useRef(visual.scale);
+  latestScale.current = visual.scale;
   const sendPresentation = useCallback(() => {
     const target = frame.current?.contentWindow;
     const origin = isolated ? '*' : location.origin;
@@ -491,6 +503,7 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
       // The night panorama can also be chosen while the rest of the app is light.
       const floor = getComputedStyle(document.documentElement).getPropertyValue('--night-floor').trim();
       target.postMessage({ t: 'surface', view: latestSurface.current }, origin);
+      target.postMessage({ t: 'model-scale', percent: latestScale.current }, origin);
       target.postMessage({ ...latestAppearance.current, floor }, origin);
       target.postMessage({ t: 'motion', level: latestSurface.current === 'home' ? latestMotion.current : 0 }, origin);
       target.postMessage(latestPose.current, origin);
@@ -548,6 +561,11 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
   useEffect(() => {
     if (viewer) sendPresentation();
   }, [viewer, appearance, visible, surface, sendPresentation]);
+  // Dragging the slider must not transfer the wrap textures or rebuild the viewer.
+  useEffect(() => {
+    if (viewer && visible)
+      frame.current?.contentWindow?.postMessage({ t: 'model-scale', percent: visual.scale }, isolated ? '*' : location.origin);
+  }, [viewer, visible, isolated, visual.scale]);
   useEffect(() => {
     if (viewer && visible && home && phase === 'full')
       frame.current?.contentWindow?.postMessage({ t: 'motion', level: visual.motionLevel }, isolated ? '*' : location.origin);
@@ -588,12 +606,22 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     url.searchParams.set('shared', '1');
     nativeUrl = url.href;
   }
+  const landscape = visual.demoC10 || prototypePhoto;
+  const scaleStyle = { '--model-scale': visual.scale / 100 } as CSSProperties;
+  const carImage = image && <img className="static3d contain" data-landscape={landscape || undefined}
+    style={landscape ? undefined : scaleStyle} src={image} referrerPolicy="no-referrer"
+    alt={status === 'loading' ? '车辆外观，正在加载 3D 车模' : '车辆外观'} onError={() => visual.failPicture(image)} />;
+  const photo = landscape && image ? <div className="model-landscape">
+    <picture data-prototype={prototypePhoto || undefined} style={{ ...scaleStyle, borderImageSource: 'url("' + image + '")' }}>
+      {carImage}
+    </picture>
+  </div> : carImage;
   return <div className={(home ? 'home-model' : 'c3d-stage') + ' bg-' + background} data-model-status={status}
     data-model-fallback={status === '2d' && visual.fallback || undefined}>
     {files.model && status !== 'unavailable' && <Suspense fallback={null}>
       <ImportedModel key={files.selection.model?.revision} format={files.model.format} bytes={files.model.bytes}
         config={files.model.config} paint={files.selection.model?.paint?.hex ?? files.model.defaultColor} home={home}
-        visible={visible} quality={quality} background={background} motionLevel={visual.motionLevel} onReady={loaded} onError={failed}
+        visible={visible} quality={quality} scale={visual.scale / 100} background={background} motionLevel={visual.motionLevel} onReady={loaded} onError={failed}
         tireView={tireView} onTireProjection={onTireProjection} />
     </Suspense>}
     {viewer && (status === 'loading' || status === 'full') &&
@@ -611,8 +639,7 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
             if (frame.current?.contentWindow === target) { trace?.('transferError'); setPhase('unavailable'); }
           });
         }} />}
-    {status === 'loading' && (home && (visual.demoC10 || prototypePhoto) && image ?
-      <img className="static3d contain" data-landscape data-prototype={prototypePhoto || undefined} src={image} alt="车辆外观，正在加载 3D 车模" /> :
+    {status === 'loading' && (home && landscape && photo ? photo :
       <div className="c3d-loader" role="status" aria-label="加载 3D 车模" />)}
     {(status === 'missing' || status === 'unavailable') && <div className="car-image-missing">
       <Icon name="car" size={48} />
@@ -623,8 +650,7 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     </div>}
     {viewer && visible && status === 'full' && !tireView && <OrbitSurface key={String(home)} home={home} send={sendOrbit} />}
     {status === '2d' && <>
-      {image ? <img className="static3d contain" data-landscape={visual.demoC10 || prototypePhoto || undefined} data-prototype={prototypePhoto || undefined} src={image} alt="车辆外观" referrerPolicy="no-referrer" onError={() => visual.failPicture(image)} /> :
-        <div className="car-image-missing"><Icon name="car" size={72} />{!home && <><span role="status">{visual.pictureNote}</span>
+      {photo || <div className="car-image-missing"><Icon name="car" size={72} />{!home && <><span role="status">{visual.pictureNote}</span>
           {visual.canRetryPicture && <button className="link" onClick={visual.retryPicture}>重新加载外观图</button>}</>}</div>}
       {visual.fallback ? <div className="model-fallback">
         <span role="status">{visual.modelRetryFailed ? '无法重新加载车模' : '3D 车模暂不可用'}</span>

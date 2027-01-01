@@ -33,7 +33,7 @@ button:disabled { cursor: default; }
 .with-nav[data-nav-concealed] > .app-view { padding-bottom: var(--safe-bottom); }
 .with-nav > .app-view > .app-scroll-content { touch-action: pan-y; touch-action: pan-y pinch-zoom; }
 .swipe-back-snapshot { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.swipe-back-previewing > .app-view { position: relative; z-index: 1; background: var(--bg); box-shadow: -6px 0 24px #0003; }
+.swipe-back-previewing > .app-view { position: relative; z-index: 1; background: var(--bg); box-shadow: -1px 0 0 rgba(0, 0, 0, .07); }
 .tab-swipe-snapshot { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .tab-swipe-active > .app-view { position: relative; z-index: 1; }
 .tab-swipe-active:not(.home-screen) > .app-view { background: var(--bg); }
@@ -150,6 +150,8 @@ button:disabled { cursor: default; }
   /* Cover the fractional device pixel at the safe-area edge during compositing. */
   box-shadow: 0 2px 0 var(--card), var(--shadow-dialog);
 }
+.app-dialog.anchored-dialog { z-index: 1001; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 20, 28, .30); }
 .app-dialog + .backdrop, ._dialog_overlay { position: fixed; inset: 0; }
 .app-dialog + .backdrop { background: rgba(10, 20, 28, .30); }
 html.widget-control-window, .widget-control-window body, .widget-control-window #root { background: transparent; }
@@ -447,7 +449,8 @@ html[data-theme='dark'] :is(.record-detail-content .amap-view, .trip-thumbnail) 
 .apple-map-error { position: absolute; bottom: 7px; right: 9px; font-size: 11px; color: var(--muted); }
 .is-dark > .amap-tiles:not(.apple-tiles) { filter: invert(.86) hue-rotate(170deg) saturate(.75); }
 .is-dark > .amap-tiles.amap-paper { filter: url(#amap-paper-dark); }
-.is-dark > .amap-tiles.amap-baked { filter: none; }
+/* iOS bakes the palette into the raster and removes the live filter. */
+.amap-tiles.amap-baked, .is-dark > .amap-tiles.amap-baked { filter: none; }
 .amap-car { position: absolute; z-index: 2; border: solid 2px white; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--on-accent); transform: translate(-50%, -50%); box-shadow: var(--shadow-float); }
 .amap-ctl { position: absolute; z-index: 3; right: 6px; top: 8px; display: grid; gap: 4px; }
 .amap-ctl button { border: 0; border-radius: 8px; min-width: 35px; height: 31px; background: var(--card); color: var(--text); }
@@ -932,12 +935,12 @@ html[data-theme="dark"] .cabin-stage::before {
 .cabin-seat[data-side=right] { left: calc(50% + var(--seat-offset)); }
 .cabin-seat[data-row="2"], .cabin-fridge[data-place=rear] { top: var(--second-seat); }
 .cabin-seat[data-row="3"] { top: var(--third-seat); }
-.cabin-seat-actions { display: grid; overflow: hidden; }
+.cabin-seat-actions { display: grid; overflow: hidden; contain: layout style; }
 .cabin-level { position: relative; display: grid; place-items: center; width: 54px; height: 44px; background: transparent; }
 .cabin-level + .cabin-level { border-top: 1px solid var(--line); }
 /* Two-row climate map: side-by-side seat controls centered on the upholstery, no seat captions. */
 .climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-label { display: none; }
-.climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-actions { grid-auto-flow: column; grid-auto-columns: 48px; }
+.climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-actions { grid-auto-flow: column; grid-template-columns: repeat(2, 48px); width: max-content; justify-content: start; }
 .climate-cabin .cabin-map:not([data-layout=three]) .cabin-level { width: 48px; }
 .climate-cabin .cabin-map:not([data-layout=three]) .cabin-level + .cabin-level { border-top: 0; border-left: 1px solid var(--line); }
 .cabin-level span { position: absolute; right: 4px; bottom: 3px; font-size: 9px; line-height: 1; }
@@ -1090,7 +1093,7 @@ html[data-theme="dark"] .cabin-stage::before {
     --seat-offset: 25%; --wheel-x: 30%; --wheel-center: 20%; --first-seat: 38%;
   }
   .climate-cabin .cabin-switch { width: 40px; height: 40px; }
-  .climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-actions { grid-auto-columns: 42px; }
+  .climate-cabin .cabin-map:not([data-layout=three]) .cabin-seat-actions { grid-template-columns: repeat(2, 42px); }
   .climate-cabin .cabin-map:not([data-layout=three]) .cabin-level { width: 42px; min-width: 0; }
 }
 .scene-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
@@ -1105,4 +1108,14 @@ html[data-theme="dark"] .cabin-stage::before {
 .haptic-wave {
   position: absolute; inset: 2px; border-radius: inherit; pointer-events: none;
   border: 1.5px solid var(--accent); opacity: .55;
+}
+
+/* iOS WKWebView can desynchronise tiled scroll layers when a plain list page
+   carries a live `translate` transition or a pinch-zoom gesture layer, showing
+   a vertical seam with the right-hand tiles lagging behind during a drag.
+   Keep plain list pages on one synchronous compositing layer; pinned pages
+   still keep their damped pull-to-refresh rebound. */
+html[data-platform="ios"] .with-nav > .app-view > .app-scroll-content { touch-action: pan-y; }
+html[data-platform="ios"] .app-scroll-content > .page:not(.home):not(.energy-screen) {
+  transition: none;
 }

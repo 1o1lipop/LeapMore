@@ -48,6 +48,28 @@ test('Local wheels roll about their own axle without moving the body or guessing
   assert.equal(importedRollers(car, centers).length, 0);
 });
 
+test('Vehicle scale changes the local projection without moving the orbit or the tire labels', () => {
+  const { camera, size } = fixture();
+  const view = { top: 103, bottom: 362 };
+  for (const home of [false, true]) {
+    const frame = (scale: number, progress: number) => {
+      const yaw = frameImported(camera, size, 390, 469, home, 1.12, view, progress, scale);
+      camera.updateMatrixWorld();
+      const span = new Vector3(2, 1, 0).project(camera).x - new Vector3(-2, 1, 0).project(camera).x;
+      return { yaw, span, position: camera.position.toArray(), projection: camera.projectionMatrix.toArray() };
+    };
+    const original = frame(1, 0), tires = frame(1, 1);
+    for (const scale of [.7, .92, 1.2]) {
+      const scaled = frame(scale, 0);
+      near(scaled.span, original.span * scale);
+      near(scaled.yaw, original.yaw);
+      assert.deepEqual(scaled.position, original.position);
+      assert.deepEqual(frame(scale, 1), tires);
+      assert.deepEqual(frame(scale, 0), scaled);
+    }
+  }
+});
+
 test('Local tire view follows actual unnamed axles and the CSS viewport from every initial yaw', () => {
   const { car, size, camera } = fixture();
   const wheels = importedWheels(car, size);

@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { requestCenter, staticMapUrl } from './mapSources';
 import { project } from './amapProjection';
-import { darkenMapPixels } from './mapDarkTone';
+import type { MapTone } from './mapDarkTone';
+import { bakeMapTone, tonedMapImage } from './mapToneRaster';
 
 export type Viewport = { zoom: number; x: number; y: number; width: number; height: number };
 const padding = 192;
@@ -24,46 +24,22 @@ function covers(image: ReturnType<typeof imagePlacement>, view: Viewport) {
 
 const imageKey = (image: Viewport) => `${image.zoom}/${image.x}/${image.y}/${image.width}/${image.height}`;
 
-function imageSource(base64: string) {
-  // CapacitorHttp returns array buffers base64-encoded. Sniff the magic bytes
-  // so JPEG responses are not mislabelled as PNG.
-  const head = atob(base64.slice(0, 8));
-  const jpeg = head.charCodeAt(0) === 0xff && head.charCodeAt(1) === 0xd8;
-  return (jpeg ? 'data:image/jpeg;base64,' : 'data:image/png;base64,') + base64;
-}
-
-// WebKit drops the dark CSS filter on tiles while the page is translated, so
-// the home preview swaps the AMap raster for a pre-toned copy fetched through
-// the native bridge. Falls back to the filtered <img> when that request fails.
-async function bakedDarkMap(url: string, width: number, height: number, soft: boolean) {
-  const reply = await CapacitorHttp.get({ url, responseType: 'arraybuffer', connectTimeout: 5000, readTimeout: 6000 });
-  if (reply.status !== 200 || typeof reply.data !== 'string') throw new Error('地图暂不可用');
-  const image = new Image();
-  image.src = imageSource(reply.data);
-  await image.decode();
-  if (image.naturalWidth !== width || image.naturalHeight !== height) throw new Error('地图尺寸异常');
-  const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('画布不可用');
-  context.drawImage(image, 0, 0);
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  darkenMapPixels(pixels.data, soft);
-  context.putImageData(pixels, 0, 0);
-  return canvas.toDataURL('image/jpeg', .88);
-}
-
-export function AmapWebMap({ apiKey, view, preview, dragging, fallback, dark = false, soft = false, onDarkBaked }: {
-  apiKey: string; view: Viewport; preview: boolean; dragging: boolean; fallback: () => ReactNode;
-  dark?: boolean; soft?: boolean; onDarkBaked?: (baked: boolean) => void;
+// On iOS the tone is baked into the raster (see mapToneRaster.ts) instead of a
+// live CSS filter, which WebKit drops when the tile layer is promoted or moved.
+// `tone: 'none'` (original day palette) keeps the plain AMap image.
+export function AmapWebMap({ apiKey, view, preview, dragging, fallback, tone }: {
+  apiKey: string; view: Viewport; preview: boolean; dragging: boolean; fallback: () => ReactNode; tone: MapTone;
 }) {
   const [loaded, setLoaded] = useState<Viewport>();
+  // A cached preview bitmap keeps its original tone until the new tone is baked;
+  // otherwise switching theme leaves the mini map light on a dark detail page.
+  const [loadedTone, setLoadedTone] = useState<MapTone>(tone);
   const [pending, setPending] = useState<Viewport>();
   const [retryAt, setRetryAt] = useState(0);
   const [baked, setBaked] = useState<{ key: string; url: string }>();
   const [bakeOff, setBakeOff] = useState(false);
-  const bake = preview && dark && Capacitor.getPlatform() === 'ios' && !bakeOff;
+  const toneWanted = tone !== 'none' && bakeMapTone();
+  const bake = toneWanted && !bakeOff;
   // Small zoom increases keep the same source level so the street labels get larger too.
   const zoom = Math.min(maxImageZoom, Math.round(view.zoom));
   const scale = 2 ** (zoom - view.zoom);
@@ -73,16 +49,20 @@ export function AmapWebMap({ apiKey, view, preview, dragging, fallback, dark = f
   const centerX = view.x * scale + w / 2, centerY = view.y * scale + h / 2;
   const x = (width - w >= grid ? Math.round(centerX / grid) * grid : centerX) - width / 2;
   const y = (height - h >= grid ? Math.round(centerY / grid) * grid : centerY) - height / 2;
-  const visible = !!loaded && Math.abs(loaded.zoom - view.zoom) <= 1 && covers(imagePlacement(loaded, view), view);
+  const toneMismatch = !!loaded && loadedTone !== tone;
+  const visible = !!loaded && !toneMismatch && Math.abs(loaded.zoom - view.zoom) <= 1 && covers(imagePlacement(loaded, view), view);
   const awaitingViewport = !visible || loaded?.zoom !== zoom;
   const canRequest = view.width > 0 && view.height > 0 && view.zoom - zoom <= .5 && w <= imageLimit && h <= imageLimit;
-  const showFallback = !visible && (!canRequest || retryAt > 0 || (!preview && !!loaded));
+  // When the toned copy cannot be produced on iOS, show the toned tile grid
+  // instead of falling back to a live filter that WebKit may ignore.
+  const showFallback = (toneMismatch && !bake) ||
+    (!visible && (!canRequest || retryAt > 0 || (!preview && !!loaded))) || (toneWanted && bakeOff);
 
   useEffect(() => {
-    if (dragging || !canRequest || !awaitingViewport || pending || (preview && retryAt)) return;
+    if (dragging || !canRequest || !awaitingViewport || pending || (preview && retryAt) || (toneWanted && bakeOff)) return;
     const timer = window.setTimeout(() => setPending({ zoom, x, y, width, height }), Math.max(300, retryAt - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [dragging, canRequest, awaitingViewport, pending, preview, retryAt, zoom, x, y, width, height]);
+  }, [dragging, canRequest, awaitingViewport, pending, preview, retryAt, toneWanted, bakeOff, zoom, x, y, width, height]);
 
   useEffect(() => {
     if (!pending) return;
@@ -95,17 +75,16 @@ export function AmapWebMap({ apiKey, view, preview, dragging, fallback, dark = f
     let active = true;
     const image = pending;
     setBaked(undefined);
-    void bakedDarkMap(staticMapUrl(image, apiKey), image.width * 2, image.height * 2, soft).then(url => {
+    void tonedMapImage(staticMapUrl(image, apiKey), tone, 'jpeg').then(reply => {
+      if (reply.width !== image.width * 2 || reply.height !== image.height * 2) throw new Error('地图尺寸异常');
       if (!active) return;
-      setBaked({ key: imageKey(image), url });
+      setBaked({ key: imageKey(image), url: reply.url });
       setLoaded(image);
+      setLoadedTone(tone);
       setPending(undefined);
     }).catch(() => { if (active) setBakeOff(true); });
     return () => { active = false; };
-  }, [pending, bake, soft, apiKey]);
-
-  const toned = bake && !!loaded && !!baked && baked.key === imageKey(loaded);
-  useLayoutEffect(() => { onDarkBaked?.(toned); }, [toned, onDarkBaked]);
+  }, [pending, bake, tone, apiKey]);
 
   function retryLater() {
     setPending(undefined);
@@ -124,7 +103,7 @@ export function AmapWebMap({ apiKey, view, preview, dragging, fallback, dark = f
 
   return <>
     {showFallback && fallback()}
-    {[loaded, pending].map(image => {
+    {toneWanted && bakeOff ? null : [loaded, pending].map(image => {
       if (!image) return null;
       const key = imageKey(image);
       if (bake) {
@@ -139,7 +118,7 @@ export function AmapWebMap({ apiKey, view, preview, dragging, fallback, dark = f
           const { naturalWidth, naturalHeight } = event.currentTarget;
           if (naturalWidth !== image.width * 2 || naturalHeight !== image.height * 2) { retryLater(); return; }
           // A response from before a drag must not replace a better frame.
-          if (covers(imagePlacement(image, view), view)) setLoaded(image);
+          if (covers(imagePlacement(image, view), view)) { setLoaded(image); setLoadedTone(tone); }
           setPending(undefined);
         }} onError={() => { if (image === pending) retryLater(); }} />;
     })}

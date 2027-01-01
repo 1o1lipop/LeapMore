@@ -2,7 +2,7 @@
   position: relative;
   z-index: 1;
   background: var(--bg);
-  box-shadow: -6px 0 24px #0003;
+  box-shadow: -1px 0 0 rgba(0, 0, 0, .07);
 }
 
 /* The climate screen paints its base with card-2. Match it while the page
@@ -13,7 +13,7 @@
 
 .swipe-back-snapshot.page-leaving {
   z-index: 40;
-  box-shadow: -6px 0 24px #0003;
+  box-shadow: -1px 0 0 rgba(0, 0, 0, .07);
 }
 
 /* Keep the measuring tab bar hidden when iOS owns the system bar. */

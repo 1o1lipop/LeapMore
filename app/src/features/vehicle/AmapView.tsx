@@ -1,5 +1,4 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import type { ComponentProps, CSSProperties, RefObject } from 'react';
 import { favoriteIcon, useSetting } from '../../data/preferences';
 import { kmBetween } from '../../data/ha/measurements';
@@ -9,9 +8,10 @@ import { useAmapKey } from './AmapKey';
 import type { Favorite } from '../../data/preferences';
 import { AppleMap } from './AppleMap';
 import { AmapWebMap } from './AmapWebMap';
-import { DemoRoads } from './DemoRoads';
+import { DemoRoads, demoRoadsDataUri } from './DemoRoads';
 import { maxTileZoom, project, tileSize as TILE, tileZoomFor, unproject } from './amapProjection';
-
+import type { MapTone } from './mapDarkTone';
+import { bakeMapTone, mapToneFor, tonedMapImage } from './mapToneRaster';
 import { mapTiles } from './mapSources';
 
 export type MapStyle = 'vector' | 'satellite' | 'dark';
@@ -56,8 +56,26 @@ function fitBounds(bounds: ReturnType<typeof routeBounds>, w: number, h: number,
   return { center: unproject((left + right) / 2, (top + bottom) / 2, 0), zoom };
 }
 
-function MapTile({ tile, style }: { tile: ReturnType<typeof mapTiles>[number]; style: CSSProperties }) {
-  return <img src={tile.src} alt="" draggable={false} referrerPolicy="no-referrer" style={style} onError={e => {
+// On iOS the palette is baked into each tile so no live CSS filter is needed.
+// Everywhere else the tone stays a filter on `.amap-tiles.amap-paper`.
+function MapTile({ tile, style, tone }: { tile: ReturnType<typeof mapTiles>[number]; style: CSSProperties; tone: MapTone }) {
+  const toned = tone !== 'none' && bakeMapTone();
+  const [retuned, setRetuned] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!toned) { setRetuned(undefined); return; }
+    let active = true;
+    setRetuned(undefined);
+    // Showing the untoned day tile after a baking error leaks a warm/light
+    // patch into the dark theme; retry once and then let the card background
+    // show rather than displaying the wrong palette.
+    void tonedMapImage(tile.src, tone, 'png').then(reply => { if (active) setRetuned(reply.url); })
+      .catch(() => { if (active) setAttempt(n => n < 1 ? n + 1 : n); if (active && attempt >= 1) setRetuned(''); });
+    return () => { active = false; };
+  }, [tile.src, tone, toned, attempt]);
+  const src = toned ? retuned : tile.src;
+  if (!src) return null;
+  return <img src={src} alt="" draggable={false} referrerPolicy="no-referrer" style={style} onError={e => {
     const img = e.currentTarget;
     if (img.dataset.fallback) {
       img.dataset.failed = '1';
@@ -71,11 +89,11 @@ function MapTile({ tile, style }: { tile: ReturnType<typeof mapTiles>[number]; s
 
 // Only re-render tiles when a grid edge is crossed. Fractional panning and
 // zooming move their shared layer, keeping neighbouring edges contiguous.
-const TileGrid = memo(function TileGrid({ style, zoom, left, top, right, bottom }: {
-  style: MapStyle; zoom: number; left: number; top: number; right: number; bottom: number;
+const TileGrid = memo(function TileGrid({ style, zoom, left, top, right, bottom, tone }: {
+  style: MapStyle; zoom: number; left: number; top: number; right: number; bottom: number; tone: MapTone;
 }) {
   return mapTiles(style, zoom, left, top, right - left - 1, bottom - top - 1).map(tile =>
-    <MapTile key={tile.src} tile={tile} style={{ left: tile.left, top: tile.top }} />);
+    <MapTile key={tile.src} tile={tile} style={{ left: tile.left, top: tile.top }} tone={tone} />);
 });
 
 function tileClass(style: MapStyle, apple: boolean, illustrated: boolean, soft: boolean) {
@@ -109,6 +127,8 @@ function RoutePreview({ runs, mapStyle, illustrated, w, h }: {
 }) {
   const { key, useKeyForMap, appleMaps, ready, revision, palette } = useAmapKey();
   const demo = !!illustrated && !key && mapStyle !== 'satellite';
+  const soft = !useKeyForMap || palette === 'soft';
+  const tone = mapToneFor(mapStyle, soft);
   const pad = Math.max(5, Math.min(12, Math.min(w, h) * .12));
   const { center, zoom } = fitBounds(routeBounds(runs.flat()), w, h, { padX: pad, padY: pad, zoomOffset: 1 });
   const p = project(...center, zoom);
@@ -121,16 +141,16 @@ function RoutePreview({ runs, mapStyle, illustrated, w, h }: {
   }).join('')).join('');
   const view = { x, y, width: w, height: h, zoom };
   const tiles = () => mapTiles(mapStyle, tileZoom, x / scale, y / scale, w / scale, h / scale).map(tile =>
-    <MapTile key={tile.src} tile={tile} style={{
+    <MapTile key={tile.src} tile={tile} tone={tone} style={{
       left: 100 * tile.left * scale / w + '%', top: 100 * tile.top * scale / h + '%',
       width: 100 * TILE * scale / w + '%', height: 100 * TILE * scale / h + '%',
     }} />);
   return <>
-    <div className={tileClass(mapStyle, appleMaps, demo, !useKeyForMap || palette === 'soft')}>
+    <div className={tileClass(mapStyle, appleMaps, demo, soft) + (bakeMapTone() && tone !== 'none' ? ' amap-baked' : '')}>
       {demo ? <DemoRoads /> : !ready ? null :
         appleMaps ? <AppleMap thumbnail view={view} dark={mapStyle === 'dark'} satellite={mapStyle === 'satellite'} /> :
         key && useKeyForMap && mapStyle !== 'satellite' ?
-          <AmapWebMap key={revision} preview dragging={false} view={view} apiKey={key} fallback={tiles} /> : tiles()}
+          <AmapWebMap key={revision} preview dragging={false} view={view} apiKey={key} fallback={tiles} tone={tone} /> : tiles()}
     </div>
     <svg className="amap-route trip-thumbnail-route" preserveAspectRatio="xMidYMid meet" viewBox={`0 0 ${w} ${h}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path d={paths} stroke="white" strokeWidth="5" />
@@ -171,7 +191,6 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   const supportsKeyMap = !illustrated && mapStyle !== 'satellite';
   const [dragging, setDragging] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [bakedDark, setBakedDark] = useState(false);
   const toolsId = useId();
   const routeMaskId = useId().replace(/:/g, '');
   const [routeIntro, setRouteIntro] = useState(() => animateRoute && !matchMedia(reducedMotionQuery).matches);
@@ -230,9 +249,12 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   }, [lat, lon, follow, fit, focused]);
 
   const isDark = mapStyle === 'dark';
-  // The home preview bakes the dark tone into its raster: WebKit drops the
-  // descendant CSS filter while a tab swipe translates the page.
-  const bakeDark = preview && isDark && !appleMaps && Capacitor.getPlatform() === 'ios';
+  // AMap only ships a warm day raster. Soft ("跟随 App") and dark tones need a
+  // colour transform; iOS bakes it into the rasters because WebKit drops a live
+  // SVG/CSS filter as soon as the tile layer is promoted or moved.
+  const softMap = !useKeyForMap || palette === 'soft';
+  const tone = mapToneFor(mapStyle, softMap);
+  const bakedTone = bakeMapTone() && tone !== 'none';
   const { zoom: z, center } = view;
   const p = project(center[0], center[1], z);
   const originX = p.x - size.w * (preview ? previewAnchor.x : .5);
@@ -247,7 +269,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
     const right = Math.ceil((originX + size.w) / edge) * TILE, bottom = Math.ceil((originY + size.h) / edge) * TILE;
     return <div className="amap-grid" style={{ transformOrigin: '0 0',
       transform: `translate3d(${left * tileScale - originX}px, ${top * tileScale - originY}px, 0) scale(${tileScale})` }}>
-      <TileGrid style={mapStyle} zoom={tileZoom} left={left} top={top} right={right} bottom={bottom} />
+      <TileGrid style={mapStyle} zoom={tileZoom} left={left} top={top} right={right} bottom={bottom} tone={tone} />
     </div>;
   }
   const trajectory = useMemo(() => {
@@ -409,12 +431,15 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
   }
 
   return (
-    preview && illustrated ? <div className="amap-preview" data-map-zoom={z.toFixed(3)}><DemoRoads /></div> :
+    preview && illustrated ? <div className="amap-preview" data-map-zoom={z.toFixed(3)} data-map-style={mapChoice}
+      style={{ '--demo-bg-light': `url("${demoRoadsDataUri(false)}")`, '--demo-bg-dark': `url("${demoRoadsDataUri(true)}")`,
+        '--demo-preview-bg': `url("${demoRoadsDataUri(isDark)}")` } as CSSProperties}>
+      <DemoRoads /></div> :
     <div className={'amap-view' + (isDark ? ' is-dark' : '') + (preview ? ' amap-preview' : '') + (preview ? '' : ' amap-record') + (route ? ' amap-trip' : '')}
       data-map-style={mapChoice} data-map-zoom={z.toFixed(3)}
       onPointerDownCapture={drawingRoute ? finishRouteIntro : undefined} onKeyDownCapture={drawingRoute ? finishRouteIntro : undefined}
       style={{ height, '--map-bottom': size.bottom + 'px', '--map-visible-height': visibleHeight + 'px' } as CSSProperties} ref={box}>
-      <div className={tileClass(mapStyle, appleMaps, illustrated, !useKeyForMap || palette === 'soft') + (bakeDark && bakedDark ? ' amap-baked' : '')}>
+      <div className={tileClass(mapStyle, appleMaps, illustrated, softMap) + (bakedTone ? ' amap-baked' : '')}>
         {illustrated && <div className="illustrated-map" style={preview ? undefined : {
           transform: `translate(${illustrationCenter.x - p.x}px, ${illustrationCenter.y - originY - size.h / 2}px) scale(${Math.max(.55, 2 ** (z - (fit?.zoom ?? defaultLocationZoom)))})`,
         }}><DemoRoads /></div>}
@@ -422,7 +447,7 @@ export const AmapView = memo(function AmapView({ lat, lon, height = 240, marker 
           dark={isDark} satellite={mapStyle === 'satellite'} dragging={dragging} /> :
         apiKey && useKeyForMap && supportsKeyMap ? <AmapWebMap key={keyRevision} apiKey={apiKey}
           view={{ zoom: z, x: originX, y: originY, width: size.w, height: size.h }} preview={preview} dragging={dragging} fallback={publicMap}
-          dark={bakeDark} soft={palette === 'soft'} onDarkBaked={setBakedDark} />
+          tone={tone} />
           : keyReady && publicMap()}
       </div>
       <div className="amap-tint" />

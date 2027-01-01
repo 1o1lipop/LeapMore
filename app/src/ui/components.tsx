@@ -9,6 +9,7 @@ import { nativeSettings } from '../platform/settings';
 import { ChildPageLink, ParentPageLink } from './pageNavigation';
 import { visibleBackLink } from './useSwipeBack';
 import { useSheetSwipe } from './useSheetSwipe';
+import { syncIosTabBarNow } from './useIosGlassNavigation';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
@@ -128,28 +129,38 @@ export function useAndroidBack(rootTab: boolean) {
   }, []);
 }
 
-export function Sheet({ title, titleBadge, sub, children, close, back, showClose, className = '', decorated = true, dismissOnBackdrop = true, swipeToClose = true, state, anchor, preferBelow }: {
+export function Sheet({ title, titleBadge, sub, children, close, back, showClose, className = '', decorated = true, dismissOnBackdrop = true, swipeToClose = true, state, anchor, preferBelow, modal = true }: {
   title: string; titleBadge?: string; sub?: string; children: ReactNode; close?: () => void; back?: () => void; showClose?: boolean; className?: string;
   decorated?: boolean; dismissOnBackdrop?: boolean; swipeToClose?: boolean; state?: string; anchor?: HTMLElement; preferBelow?: boolean;
+  modal?: boolean;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLElement>(null);
   const canSwipe = swipeToClose && !anchor && !!close;
-  const swipe = useSheetSwipe(panel, canSwipe ? close : undefined);
+  const swipe = useSheetSwipe(panel, canSwipe ? close : undefined, dialog);
   const pressedBackdrop = useRef(false);
   useLayoutEffect(() => {
     const node = dialog.current!;
     dialogPolyfill.registerDialog(node);
-    node.showModal();
+    // Anchored bubbles use a non-modal dialog plus an explicit backdrop:
+    // showModal() puts the page in the top layer and can trigger a 1–2px
+    // visual-viewport reflow on iOS WKWebView, shifting adjacent grid buttons.
+    if (modal) node.showModal(); else node.show();
     // Start at the sheet, so touch users don't see an unsolicited focus ring
     // on the first action. Tab still moves to the first control.
     panel.current?.focus({ preventScroll: true });
     // Older WebViews without overflow:clip may scroll to the translated panel on showModal.
     if (node.scrollTop) node.scrollTop = 0;
     if (Capacitor.getPlatform() === 'android') androidDialogs.add(node);
-    return () => { androidDialogs.delete(node); if (node.open) node.close(); };
-  }, []);
+    return () => {
+      androidDialogs.delete(node);
+      // A close button, backdrop tap or form submit unmounts the dialog without
+      // passing through useSheetSwipe. Restore the native tab bar in the same
+      // layout commit so it never lags the disappearing sheet.
+      if (node.open) { node.close(); syncIosTabBarNow(); }
+    };
+  }, [modal]);
   useLayoutEffect(() => {
     if (!anchor) return;
     const box = panel.current!, container = dialog.current!;
@@ -192,9 +203,12 @@ export function Sheet({ title, titleBadge, sub, children, close, back, showClose
       </>}{children}
     </section>
   </dialog>;
+  const backdrop = modal ? null : createPortal(<div className="sheet-backdrop" aria-hidden="true"
+    onPointerDown={() => { pressedBackdrop.current = true; }}
+    onClick={() => { if (dismissOnBackdrop && pressedBackdrop.current) close?.(); pressedBackdrop.current = false; }} />, document.body);
   // A polyfilled modal needs to sit outside the screen's scrolling and stacking contexts.
-  return typeof HTMLDialogElement === 'undefined' || typeof HTMLDialogElement.prototype.showModal !== 'function'
-    ? createPortal(sheet, document.body) : sheet;
+  return <>{backdrop}{typeof HTMLDialogElement === 'undefined' || typeof HTMLDialogElement.prototype.showModal !== 'function'
+    ? createPortal(sheet, document.body) : sheet}</>;
 }
 export function SheetButtons({ cancel, action, label, cancelLabel = '取消', disabled, danger }: {
   cancel: () => void; action: () => void; label: string; cancelLabel?: string; disabled?: boolean; danger?: boolean;

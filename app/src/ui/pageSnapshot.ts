@@ -24,22 +24,38 @@ export function capturePage(root: HTMLElement, viewport: HTMLElement, className:
 
 // Overlay a real native screenshot on a cloned snapshot so WebGL canvases
 // (3D car model, maps) and the UIKit tab bar appear instead of empty boxes.
-export function applyNativeSnapshot(page: HTMLElement, image: string) {
-  if (page.querySelector('.swipe-back-native-image')) return;
+export function applyNativeSnapshot(page: HTMLElement, image: string, skipTabBar = false) {
   const bounds = page.getBoundingClientRect();
+  // The same cloned page is reused for a push and the later swipe-back preview:
+  // push needs the baked UIKit tab bar excluded, while the returning preview
+  // needs it painted so the tabs reappear with the sliding home instead of
+  // waiting for the native bar bridge. Repaint when the clip state changes.
+  const cut = skipTabBar ? Math.round(bounds.height * .12) : 0;
+  const crop = `${image}|${cut}`;
+  if (page.querySelector('.swipe-back-native-image')) {
+    if (page.dataset.nativeSnapshotCrop === crop) return;
+    page.querySelectorAll('.swipe-back-native-image').forEach(node => node.remove());
+  }
+  page.dataset.nativeSnapshotCrop = crop;
   const map = page.querySelector<HTMLElement>('.home-mini-map');
   const hole = map?.getBoundingClientRect();
   // WKWebView.takeSnapshot can composite the mini map's CSS theme variables in
   // light mode. Leave that tile to the cloned DOM so its dark/light appearance
   // matches the live page instead of flashing between the two.
-  const slices = hole && hole.width > 0 && hole.height > 0 && bounds.width > 0
+  // On a push away from a tab page the native bar is hidden in the same frame,
+  // so the cloned page must not show the bar pixels baked into the bitmap:
+  // they reappear as stray icons in the uncovered strip while the incoming
+  // page slides over the clone, then disappear again (a bottom-tab blink).
+  const slices = (hole && hole.width > 0 && hole.height > 0 && bounds.width > 0
     ? [
         { x: 0, y: 0, w: bounds.width, h: hole.top - bounds.top },
         { x: 0, y: hole.bottom - bounds.top, w: bounds.width, h: bounds.bottom - hole.bottom },
         { x: 0, y: hole.top - bounds.top, w: hole.left - bounds.left, h: hole.height },
         { x: hole.right - bounds.left, y: hole.top - bounds.top, w: bounds.right - hole.right, h: hole.height },
-      ].filter(slice => slice.w > 0 && slice.h > 0)
-    : [{ x: 0, y: 0, w: bounds.width, h: bounds.height }];
+      ]
+    : [{ x: 0, y: 0, w: bounds.width, h: bounds.height }])
+    .map(slice => ({ ...slice, h: slice.h - (slice.y + slice.h >= bounds.height ? cut : 0) }))
+    .filter(slice => slice.w > 0 && slice.h > 0);
   for (const slice of slices) {
     const tile = document.createElement('div');
     tile.className = 'swipe-back-native-image';

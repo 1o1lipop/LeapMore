@@ -58,6 +58,7 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
     // iOS captures the app switcher card at this point and must see the real
     // current page, not an older snapshot.
     @objc private func appWillResignActive() {
+        RestoreCover.shared.beginRefresh()
         DispatchQueue.main.async { [weak self] in
             self?.captureComposed { image in
                 guard let image else { return }
@@ -221,14 +222,20 @@ private final class SystemGlassTabBar: NSObject, UITabBarControllerDelegate {
         }
         controller.delegate = self
         parent.addChild(controller)
-        overlay.frame = webView.bounds
+        overlay.frame = webView.frame
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.tabBar = controller.tabBar
         controller.view.backgroundColor = .clear
         controller.view.frame = overlay.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.addSubview(controller.view)
-        webView.addSubview(overlay)
+        // Never embed a UIKit view inside WKWebView. Doing so couples WebKit's
+        // tiled backing store to an overlapping UIKit layer, which shows up as
+        // vertical half-screen tearing while scrolling and stale left-edge
+        // tiles after push/pop transitions. Place the tab bar alongside the
+        // WebView in the host view so WKWebView keeps its own compositor tree.
+        parent.view.addSubview(overlay)
+        parent.view.bringSubviewToFront(overlay)
         controller.didMove(toParent: parent)
     }
 
@@ -275,6 +282,8 @@ private final class RestoreCover {
     private var launchCover = false
     private var generation = 0
     private var safetyHide: DispatchWorkItem?
+    private var awaitingFreshFrame = false
+    private var backgroundShow: DispatchWorkItem?
 
     static func decode(_ dataURL: String) -> UIImage? {
         guard let comma = dataURL.firstIndex(of: ",") else { return nil }
@@ -283,12 +292,29 @@ private final class RestoreCover {
         return UIImage(data: data)
     }
 
+    /// A fresh composed capture is in flight while the window is still live.
+    /// Entering the background waits briefly for it instead of covering the
+    /// app switcher card with a snapshot from the last periodic refresh.
+    func beginRefresh() {
+        awaitingFreshFrame = true
+    }
+
     func update(image: UIImage) {
         self.image = image
-        // A fresher frame arrived while the cover is up (for example the
-        // pagehide snapshot): refresh it in place so the return shows the
-        // latest state.
-        cover?.image = image
+        let wasAwaiting = awaitingFreshFrame
+        awaitingFreshFrame = false
+        if wasAwaiting {
+            backgroundShow?.cancel()
+            backgroundShow = nil
+            if backgroundedAt != nil {
+                if !launchCover { cover?.image = image }
+                show(in: nil)
+                return
+            }
+        }
+        // A cold-start static background must stay static until it is
+        // dismissed; it never shows a stale page.
+        if !launchCover { cover?.image = image }
     }
 
     /// Cold start: show a static home background matching the system theme.
@@ -308,13 +334,35 @@ private final class RestoreCover {
 
     func didEnterBackground(in window: UIWindow?) {
         backgroundedAt = Date()
-        if image == nil, let window = window ?? Self.keyWindow(), let shot = Self.capture(window) {
+        if awaitingFreshFrame {
+            // Give the willResignActive WebView snapshot a short window to
+            // land, then take a synchronous window capture before covering.
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.awaitingFreshFrame = false
+                self.backgroundShow = nil
+                if let window = window ?? Self.keyWindow(), let shot = Self.capture(window) {
+                    self.image = shot
+                }
+                self.show(in: window)
+            }
+            backgroundShow?.cancel()
+            backgroundShow = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
+            return
+        }
+        // Never cover the window with a periodic snapshot that may be seconds
+        // old while the live window is still drawable.
+        if let window = window ?? Self.keyWindow(), let shot = Self.capture(window) {
             image = shot
         }
         show(in: window)
     }
 
     func didBecomeActive() {
+        awaitingFreshFrame = false
+        backgroundShow?.cancel()
+        backgroundShow = nil
         guard cover != nil else { return }
         if backgroundedAt != nil || launchCover {
             // Really went to background (or the cold-start background is still
@@ -338,6 +386,9 @@ private final class RestoreCover {
     func hide() {
         backgroundedAt = nil
         launchCover = false
+        awaitingFreshFrame = false
+        backgroundShow?.cancel()
+        backgroundShow = nil
         guard let current = cover else { return }
         safetyHide?.cancel()
         generation += 1

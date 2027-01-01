@@ -89,7 +89,9 @@
 .illustrated-map { position: absolute; inset: -12%; }
 .amap-tiles .demo-roads { z-index: 0; inset: 0; width: 100%; height: 100%; opacity: .87; }
 .illustrated-map .demo-roads { filter: saturate(.67); }
-html[data-theme=dark] .amap-tiles .demo-roads { --map-land: #e8edf1; --map-park: #cfe5d8; --map-park-light: #d6e8dd; --map-water: #b4deef; --map-minor: white; --map-major: white; --map-arterial: #f7f3e6; }
+/* The light values exist only to be inverted by the live CSS filter; iOS bakes
+   the tone into rasters and removes that filter, so use the dark palette there. */
+html[data-theme=dark] .amap-tiles:not(.amap-baked) .demo-roads { --map-land: #e8edf1; --map-park: #cfe5d8; --map-park-light: #d6e8dd; --map-water: #b4deef; --map-minor: white; --map-major: white; --map-arterial: #f7f3e6; }
 .map-sample-time {
   position: absolute; transform: translate(-50%,calc(-100% - 12px)); pointer-events: none; border: 1.5px solid white;
   padding: 3px 8px; border-radius: 9px; background: #235e7d; color: white; font: 550 11px/15px var(--numeric);

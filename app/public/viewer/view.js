@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 45;
+const WRAPPER_VERSION = 50;
 const q = new URLSearchParams(window.viewerParams||location.search);
 const year = q.get("year");
 let homeView = q.has('home');
@@ -125,10 +125,10 @@ function frameHomeSky(){
   }
   const pad=v.viewportSetter?.__cur_offset__||0;
   const height=innerHeight+pad, base=innerWidth+pad;
-  homeLens??={zoom:camera.zoom};
+  homeLens??={zoom:camera.zoom,pan:0};
   camera.zoom=homeLens.zoom*base/height;
   const shift=(height-base)/2+.13*innerWidth;
-  camera.setViewOffset(innerWidth,height,0,-shift,innerWidth,height);
+  camera.setViewOffset(innerWidth,height,homeLens.pan*innerWidth/2,-shift,innerWidth,height);
 }
 const images=new Map(), originals=new WeakMap();
 // Night environment. Coordinates here are in panorama pixels.
@@ -516,8 +516,35 @@ function wheelNodes(){
   return ['LF','RF','LR','RR'].map(key=>car?.['wheel'+key+'2']||
     car?.getObjectByName?.('Wheel_'+key+'_Main2')||car?.['wheel'+key]||car?.getObjectByName?.('Wheel_'+key+'_Main'));
 }
+// SDK inner rolling pivots (wheelLF2 etc.) sit off the real wheel centers.
+// Measure the visible tire bounding boxes so wheel rotation, lane alignment,
+// tire labels and wraps all share the same physical axle geometry.
+function measuredWheelCenters(){
+  const nodes=wheelNodes();
+  const groups=['LF','RF','LR','RR'].map((key,i)=>window.car?.['wheel'+key]||nodes[i]);
+  const centers=groups.map(group=>{
+    group?.updateWorldMatrix?.(true,true);
+    let center=null,height=0;
+    group?.traverseVisible?.(part=>{
+      const geometry=part.geometry;if(!geometry)return;
+      if(!geometry.boundingBox)geometry.computeBoundingBox?.();
+      const box=geometry.boundingBox?.clone().applyMatrix4(part.matrixWorld);
+      if(!box||box.isEmpty())return;
+      const size=box.getSize(part.position.clone());
+      // A rim and the tire can be separate meshes. Prefer the larger round tire.
+      if(size.y>height&&Math.abs(Math.max(size.x,size.z)-size.y)<size.y*.35){
+        height=size.y;center=box.getCenter(part.position.clone());
+      }
+    });
+    return center;
+  });
+  if(centers.some(p=>!p||!(p.y>.2&&p.y<.6)))return null;
+  const forward=centers[0].clone().add(centers[1]).sub(centers[2]).sub(centers[3]);
+  if(!(forward.length()>2&&forward.length()<10))return null;
+  return centers;
+}
 function wheelPoints(nodes=wheelNodes()){
-  return nodes.map(node=>node?.getWorldPosition?.(node.position.clone())||null);
+  return measuredWheelCenters()||nodes.map(node=>node?.getWorldPosition?.(node.position.clone())||null);
 }
 function wrapFrame(side,box){
   const points=wheelPoints(),up=box.min.clone().set(0,1,0);
@@ -848,16 +875,18 @@ function projectTires(){
 }
 function cameraState(c){return {theta:c.getAzimuthalAngle?.(),phi:c.getPolarAngle?.(),radius:c.getDistance?.()||window.viewer?.camera?.position?.distanceTo?.(c.target)||radius,target:c.target?.clone?.(),enabled:c.enabled};}
 function cameraAt(c,s){if(Number.isFinite(s.theta))c.setThetaImmediately?.(s.theta);if(Number.isFinite(s.phi))c.setPhiImmediately?.(s.phi);c.setRadiusImmediately?.(s.radius);if(s.target)c.target?.copy?.(s.target);c.update?.();}
-function projectedCarScale(camera,xLimit,yLimit){
-  const box=carBounds();if(!box)return 1;
+function projectedCarFrame(camera,xLimit,yLimit){
+  const box=carBounds();if(!box)return {scale:1,center:0};
   camera.updateMatrixWorld();
-  let scale=0;
+  let scale=0,left=Infinity,right=-Infinity;
   for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
     const point=box.min.clone().set(x,y,z).project(camera);
+    const xInFrame=point.x+(homeLens?.pan??0);
     const yInFrame=homeLens?(point.y+camera.projectionMatrix.elements[9])*homeLens.zoom/camera.zoom:point.y;
-    scale=Math.max(scale,Math.abs(point.x)/xLimit,Math.abs(yInFrame)/yLimit);
+    left=Math.min(left,xInFrame);right=Math.max(right,xInFrame);
+    scale=Math.max(scale,Math.abs(xInFrame)/xLimit,Math.abs(yInFrame)/yLimit);
   }
-  return Number.isFinite(scale)&&scale>0?scale:1;
+  return Number.isFinite(scale)&&scale>0?{scale,center:(left+right)/2}:{scale:1,center:0};
 }
 function fitPreviewCamera(){
   const v=window.viewer,c=v?.controls;
@@ -869,15 +898,28 @@ function fitPreviewCamera(){
   }
   // 车身边缘随车型和取景宽高比变化，两次投影为左右与顶部留出余量。
   for(let i=0;i<2;i++){
-    // The home scene fills the hero on its own, so the car is framed a little smaller inside it.
-    const scale=projectedCarScale(v.camera,editing ? .94 : homeView ? .75 : .78,editing ? .79 : homeView ? .54 : .63);
+    const {scale}=projectedCarFrame(v.camera,editing ? .94 : homeView ? .91 : .78,editing ? .79 : homeView ? .65 : .63);
     if(Math.abs(scale-1)<.04)break;
-    radius=bound(radius*scale,editing ? (c.minDistance??7) : homeView ? 8 : 9.75,homeView?30:28);
+    radius=bound(radius*scale,editing ? (c.minDistance??7) : homeView ? 8 : 9.75,homeView?22:28);
     c.setRadiusImmediately(radius);commitCamera(c);
   }
 }
-let defaultOrbit=null, orbitZoom=1, orbitFrame=0, motionIdle=0;
+let defaultOrbit=null, orbitZoom=1, preferredZoom=1, orbitFrame=0, motionIdle=0;
 const surfaceOrbits=new Map();
+const maxScalePercent=120;
+function setModelScale(percent){
+  // Orbit zoom is a distance multiplier. Keep the fitted radius and the current angles.
+  const zoom=100/bound(percent,70,maxScalePercent);
+  if(zoom===preferredZoom)return;
+  preferredZoom=zoom;
+  for(const memory of surfaceOrbits.values())memory.zoom=zoom;
+  const v=window.viewer,c=v?.controls;
+  if(!c||!defaultOrbit||configuredSurface==='wrap'||savedView)return;
+  stopOrbit();
+  orbitZoom=zoom;
+  if(released&&canDraw())markMoving();
+  placeOrbit(v,c,cameraState(c));
+}
 function configureCamera(){
   const controls=window.viewer?.controls;
   if(!controls)return;
@@ -896,12 +938,11 @@ function configureCamera(){
   const view=cameraState(controls);
   if(view.phi>controls.maxPolarAngle)cameraAt(controls,{...view,phi:controls.maxPolarAngle});
   if(homeView||appearanceView)fitPreviewCamera();
-  defaultOrbit=cameraState(controls);orbitZoom=1;
+  defaultOrbit=cameraState(controls);
   const memory=surfaceOrbits.get(configuredSurface);
-  if(memory){
-    orbitZoom=memory.zoom;
-    placeOrbit(window.viewer,controls,{...defaultOrbit,theta:memory.view.theta,phi:memory.view.phi});
-  }
+  orbitZoom=memory?.zoom??(configuredSurface==='wrap'?1:preferredZoom);
+  if(memory||orbitZoom!==1)placeOrbit(window.viewer,controls,memory?
+    {...defaultOrbit,theta:memory.view.theta,phi:memory.view.phi}:defaultOrbit);
 }
 function scheduleSurface(){
   if(!shared||!released||desiredSurface===configuredSurface)return;
@@ -918,10 +959,16 @@ function placeOrbit(v,c,view){
   if(homeView){
     cameraAt(c,next);
     // 俯视时车身投影会变长，先留出完整取景，再应用缩放比例。
-    fit*=Math.max(1,projectedCarScale(v.camera,.92,.78));
+    const {scale,center}=projectedCarFrame(v.camera,.92,.78);
+    fit*=Math.max(1,scale);
+    // At a three-quarter angle the nearer bumper projects farther than the rear.
+    // Ease the framing toward the projected center as the saved car size grows.
+    const pan=center*Math.max(0,100/Math.max(preferredZoom,orbitZoom)-100)/(maxScalePercent-100);
+    if(homeLens&&homeLens.pan!==pan){homeLens.pan=pan;frameHomeSky();}
   }
   const distance=bound(fit*orbitZoom,min,max);
   if(!homeView||Math.abs(distance-base)>.01)cameraAt(c,{...next,radius:distance});
+  if(driveFrame)driveOrbit=cameraState(c);
   redraw();
 }
 function orbitCamera(azimuth,pitch,zoom=1){
@@ -965,6 +1012,10 @@ function resetOrbit(animate,face){
   const v=window.viewer,c=v?.controls;
   if(!released||!c||!defaultOrbit||savedView||!canDraw())return;
   const end={...defaultOrbit},start=cameraState(c),zoom=orbitZoom;
+  if(configuredSurface!=='wrap'&&preferredZoom!==1){
+    const {min,max}=orbitDistanceLimits(c);
+    end.radius=bound(defaultOrbit.radius*preferredZoom,min,max);
+  }
   if(face){
     const bounds=carBounds(),frame=bounds&&wrapFrame(face,bounds);
     if(!appearanceView||!frame)return;
@@ -974,13 +1025,17 @@ function resetOrbit(animate,face){
     if(configuredSurface==='wrap'){
       cameraAt(c,end);
       const {min,max}=orbitDistanceLimits(c);
-      end.radius=bound(end.radius*projectedCarScale(v.camera,.93,.79),min,max);
+      end.radius=bound(end.radius*projectedCarFrame(v.camera,.93,.79).scale,min,max);
       cameraAt(c,start);
     }
   }
   const turn=Math.atan2(Math.sin(end.theta-start.theta),Math.cos(end.theta-start.theta));
   const tilt=end.phi-start.phi;
-  function finish(){orbitFrame=0;orbitZoom=end.radius/defaultOrbit.radius;cameraAt(c,end);redraw();}
+  function finish(){
+    orbitFrame=0;orbitZoom=end.radius/defaultOrbit.radius;
+    if(homeView&&preferredZoom<1)placeOrbit(v,c,end);
+    else{cameraAt(c,end);if(driveFrame)driveOrbit=cameraState(c);redraw();}
+  }
   if(!animate||reduced?.matches||Math.abs(turn)+Math.abs(tilt)+Math.abs(end.radius-start.radius)<.01){finish();return;}
   markMoving(315);
   const began=performance.now();
@@ -1060,26 +1115,66 @@ function setTireView(on,force=false){
   tireView=true;tireLayoutKey=key;
   transitionCamera(c,start,end,()=>{redraw();projectTires();},labels);
 }
-// Rotate only the SDK's inner rolling pivots. Steering, brake calipers and
-// the shadow remain attached to the body. Skip unfamiliar model hierarchies.
+// Rotate visible tire meshes around their measured wheel centers. Some SDK
+// exports attach the inner rolling pivots (wheelLF2 etc.) off-center, so
+// rotateOnAxis() on those nodes makes the entire wheel orbit out of the arch.
+// Rebuild each tire mesh from its bind pose with
+// T(center) * R(axle, angle) * T(-center), the same way importedRollers()
+// handles local models; steering pivots and calipers stay on the body.
 function rollingWheels(){
   const nodes=wheelNodes();
-  if(nodes.some(node=>!node?.rotateOnAxis)||new Set(nodes).size!==4)return null;
-  const points=wheelPoints(nodes);
-  if(points.some(p=>!p||!(p.y>.2&&p.y<.6)))return null;
-  const forward=points[0].clone().add(points[1]).sub(points[2]).sub(points[3]);
+  if(nodes.some(node=>!node?.matrixWorld)||new Set(nodes).size!==4)return null;
+  const groups=['LF','RF','LR','RR'].map((key,i)=>window.car?.['wheel'+key]||nodes[i]);
+  const centers=measuredWheelCenters();
+  if(!centers)return null;
+  const forward=centers[0].clone().add(centers[1]).sub(centers[2]).sub(centers[3]);
   if(!(forward.length()>2&&forward.length()<10))return null;
   forward.normalize();
   const axle=forward.clone().set(0,1,0).cross(forward).normalize();
-  const result=nodes.map((node,i)=>{
-    // Transform the same axle into each wheel's local frame, including mirrored exports.
-    const axis=axle.clone().transformDirection(node.matrixWorld.clone().invert());
-    const sign=Math.sign(node.matrixWorld.determinant());
-    return {node,axis,rate:sign/points[i].y};
-  });
-  return result.every(w=>w.axis.lengthSq()>.99&&w.rate)?result:null;
+  const result=[];
+  for(let i=0;i<4;i++){
+    const center=centers[i],radius=center.y,parts=[];
+    groups[i]?.traverseVisible?.(part=>{
+      if(!part?.geometry||!part?.material||!part.parent)return;
+      if(/brake|caliper|卡钳|刹车|arch|fender|挡泥/i.test(part.name))return;
+      if(!part.geometry.boundingBox)part.geometry.computeBoundingBox?.();
+      const box=part.geometry.boundingBox?.clone().applyMatrix4(part.matrixWorld);
+      if(!box||box.isEmpty())return;
+      const c=box.getCenter(center.clone()),size=box.getSize(center.clone());
+      if(size.y<radius*.45||Math.abs(Math.max(size.x,size.z)-size.y)>size.y*.35)return;
+      if(Math.hypot(c.x-center.x,c.y-center.y,c.z-center.z)>radius*.5)return;
+      const pivot=part.matrix.clone().makeTranslation(center.x,center.y,center.z);
+      parts.push({part,local:pivot,bind:pivot.clone().invert().multiply(part.matrixWorld)});
+    });
+    if(!parts.length)return null;
+    let angle=0;
+    const sign=Math.sign(nodes[i].matrixWorld.determinant())||1;
+    result.push({rate:sign/radius,turn:step=>{
+      angle+=step;
+      const turn=parts[0].part.matrix.clone().makeRotationAxis(axle,angle);
+      for(const item of parts){
+        item.part.matrixAutoUpdate=false;
+        item.part.matrix.copy(item.part.parent.matrixWorld.clone().invert()).multiply(item.local)
+          .multiply(turn).multiply(item.bind);
+        item.part.matrixWorldNeedsUpdate=true;
+      }
+    }});
+  }
+  return result;
 }
-let driveLevel=0,driveFrame=0,driveTime=0,driveSpeed=0,driveDistance=0,wheels;
+let driveLevel=0,driveFrame=0,driveTime=0,driveSpeed=0,driveDistance=0,wheels,driveOrbit=null;
+// Re-anchor the lane direction to the measured axles when motion starts, in
+// case the background plate was installed before the 3D model finished loading.
+function syncTrackFrame(){
+  const u=skyNode()?.material?.uniforms;
+  if(!u?.trackFrame)return;
+  const [lf,rf,lr,rr]=wheelPoints();
+  if(!lf||!rf||!lr||!rr)return;
+  const front=lf.clone().lerp(rf,.5),rear=lr.clone().lerp(rr,.5);
+  const dx=rear.x-front.x,dz=rear.z-front.z,base=Math.hypot(dx,dz);
+  if(!(base>1&&base<5))return;
+  u.trackFrame.value.set([rear.x,rear.z,dx/base,dz/base]);
+}
 function updateTrackScroll(u){
   if(!u?.trackScroll)return;
   const scroll=u.trackScroll.value;
@@ -1094,6 +1189,18 @@ function updateTrackScroll(u){
 }
 function driveTick(now){
   driveFrame=requestAnimationFrame(driveTick);
+  // The vendor SDK may keep auto-rotating its orbit controls while the render
+  // loop is active, which turns the whole scene (car + road + horizon) during
+  // driving and makes the car look like it drives sideways. Hold the camera at
+  // the angle captured when motion began; explicit user drags / resets update
+  // driveOrbit through placeOrbit() / resetOrbit().
+  const controls=window.viewer?.controls;
+  if(driveOrbit&&controls&&!orbitFrame){
+    const view=cameraState(controls);
+    if(Math.abs(view.theta-driveOrbit.theta)>1e-4||Math.abs(view.phi-driveOrbit.phi)>1e-4||
+       view.target&&driveOrbit.target&&view.target.distanceTo(driveOrbit.target)>1e-4)
+      cameraAt(controls,driveOrbit);
+  }
   const elapsed=now-driveTime;
   if(elapsed<1000/(quality==='power'?15:30)-1)return;
   driveTime=now;
@@ -1101,7 +1208,7 @@ function driveTick(now){
   driveSpeed+=(driveLevel*.09-driveSpeed)*(1-Math.exp(-dt*6));
   const step=driveSpeed*dt;
   driveDistance+=step;
-  for(const wheel of wheels)wheel.node.rotateOnAxis(wheel.axis,step*wheel.rate);
+  for(const wheel of wheels)wheel.turn(step*wheel.rate);
   updateTrackScroll(skyNode()?.material?.uniforms);
   redraw();
 }
@@ -1110,11 +1217,17 @@ function syncMotion(){
   if(driveLevel&&full&&released&&canDraw()&&inView&&!reduced?.matches&&
      (shared?desiredSurface==='home':homeView)&&!savedView&&!dashboardTires&&!tireView){
     if(wheels===undefined)wheels=rollingWheels()||[];
-    if(!driveFrame){driveTime=performance.now();driveFrame=requestAnimationFrame(driveTick);}
+    if(!driveFrame){
+      syncTrackFrame();
+      const controls=window.viewer?.controls;
+      if(controls?.autoRotate)controls.autoRotate=false;
+      driveOrbit=controls?cameraState(controls):null;
+      driveTime=performance.now();driveFrame=requestAnimationFrame(driveTick);
+    }
     return;
   }
   if(!driveFrame)return;
-  cancelAnimationFrame(driveFrame);driveFrame=0;driveSpeed=0;
+  cancelAnimationFrame(driveFrame);driveFrame=0;driveSpeed=0;driveOrbit=null;
   updateTrackScroll(skyNode()?.material?.uniforms);
   if(canDraw()&&inView)redraw();
 }
@@ -1132,7 +1245,12 @@ window.addEventListener('resize',()=>{
     tireResizeFrame=0;
     syncMotion();
     if(savedView&&canDraw()){frameHomeSky();setTireView(tireView,true);}
-    else if(shared&&released&&canDraw()){frameHomeSky();scheduleSurface();redraw();}
+    else if(shared&&released&&canDraw()){
+      // Opening or closing the settings panel changes the preview's aspect ratio.
+      if(configuredSurface==='appearance'&&desiredSurface===configuredSurface){
+        stopOrbit();configureCamera();
+      }else{frameHomeSky();scheduleSurface();redraw();}
+    }
   });
 });
 if(typeof IntersectionObserver==='function')new IntersectionObserver(entries=>{inView=entries.some(e=>e.isIntersecting);syncMotion()}).observe(document.documentElement);
@@ -1285,6 +1403,7 @@ async function reveal(){
   do{applied=appearance;await applyAppearance(applied,true)}while(applied!==appearance);
   applyPose();
   configureCamera();
+  if(appViewer&&window.viewer?.controls?.autoRotate)window.viewer.controls.autoRotate=false;
   setTireView(pose.tires===1);await nextFrame();await nextFrame();redraw();projectTires();
   document.documentElement.classList.remove("pending");released=true;syncMotion();scheduleSurface();
   post({t:"ready",full,ms:performance.now()-started});
@@ -1311,6 +1430,8 @@ window.addEventListener("message",ev=>{
       if(savedView)finishTireView(window.viewer.controls);
     }
     desiredSurface=d.view;scheduleSurface();syncMotion();
+  }else if(d.t==='model-scale'&&appViewer&&shared&&Number.isFinite(d.percent)){
+    setModelScale(d.percent);
   }else if(d.t==='motion'&&appViewer&&Number.isInteger(d.level)&&d.level>=0&&d.level<=20){
     driveLevel=d.level;syncMotion();
   }else if(d.t==='tire-view'&&shared&&appViewer&&Number.isSafeInteger(d.id)){

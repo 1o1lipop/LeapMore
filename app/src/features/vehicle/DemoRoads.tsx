@@ -10,3 +10,19 @@ export function DemoRoads() {
     })}
   </svg>;
 }
+
+// A pre-decoded raster backing for the home mini map. When the vehicle tab is
+// restored from `hidden`, WebKit repaints this inline SVG's long road paths on
+// the main thread (visible as a ~0.45s blank card). A cached data-URI image
+// composites from the image cache on the first frame instead.
+const rasterCache: Record<'light' | 'dark', string> = { light: '', dark: '' };
+export function demoRoadsDataUri(dark: boolean) {
+  const key = dark ? 'dark' : 'light';
+  if (rasterCache[key]) return rasterCache[key];
+  const paths = roads.map(({ width, light, dark: night, path }) => {
+    const color = dark ? night : light;
+    return `<path d="${path}" fill="${width ? 'none' : color}" stroke="${width ? color : 'none'}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="354" height="198" viewBox="0 0 354 198">${paths}</svg>`;
+  return rasterCache[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}

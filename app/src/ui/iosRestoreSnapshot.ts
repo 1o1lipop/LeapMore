@@ -9,6 +9,7 @@ let legacyCleared = false;
 
 let lastSaved = 0;
 let saving = false;
+let captureTicket = 0;
 
 /** Downscale a very large native snapshot instead of dropping it entirely. */
 async function fitSnapshot(image: string): Promise<string | undefined> {
@@ -38,11 +39,14 @@ export async function saveRestoreSnapshot(route: string, dark: boolean, force = 
   if (!force && Date.now() - lastSaved < MIN_GAP) return;
   if (saving || (!force && document.hidden) || document.querySelector('dialog[open]') || (!force && !iosTabBarReady())) return;
   saving = true;
+  const ticket = ++captureTicket;
   try {
     const raw = await captureIosNativeSnapshot();
-    if (!raw || (!force && document.hidden)) return;
+    if (!raw || ticket !== captureTicket || (!force && document.hidden)) return;
     const image = await fitSnapshot(raw);
-    if (!image) return;
+    // A newer capture started while this one was decoding; never let a late
+    // frame overwrite the cover with an older route, theme or scroll state.
+    if (!image || ticket !== captureTicket) return;
     // Hand the image to the native window; it lives in memory only, so a
     // killed process always launches on the default vehicle page.
     void setIosRestoreCover(image, dark);
@@ -71,25 +75,19 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
     // Start after the first screen has settled so capture never slows launch.
     const timer = setTimeout(() => save(true), 1200);
     const interval = setInterval(() => save(), 8000);
-    const pageHide = () => save(true);
     // Returning from background with the page still in memory: the WebView has
     // its own DOM, so the native cover only needs two frames to be safe.
+    // Background captures belong to the native willResignActive hook, which
+    // runs while WebView layers are intact; capturing after hidden/pagehide
+    // could overwrite the cover with a stale or purged frame.
     const reveal = () => {
       requestAnimationFrame(() => requestAnimationFrame(() => void hideIosRestoreCover()));
     };
-    const visibility = () => {
-      if (document.hidden) {
-        save(true);
-        return;
-      }
-      reveal();
-    };
-    window.addEventListener('pagehide', pageHide);
+    const visibility = () => { if (!document.hidden) reveal(); };
     document.addEventListener('visibilitychange', visibility);
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
-      window.removeEventListener('pagehide', pageHide);
       document.removeEventListener('visibilitychange', visibility);
     };
   }, [ready, route, dark]);

@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { focusManager, useQuery, useQueryClient, type QueryObserverResult } from '@tanstack/react-query';
 import { VehicleRefresh } from '../data/cloud/vehicleRefresh';
 import { useLocation } from 'react-router-dom';
-import { demoActiveTrip, demoCabin, demoCapacityKwh, demoChargePowerKw, demoEnergy, demoInitialSoc, demoLocation, demoRecords, demoTires, demoVehicles, haVehicle } from '../data/demo';
+import { demoActiveTrip, demoCabin, demoCapacityKwh, demoChargeCurrent, demoChargePowerKw, demoChargeVoltage, demoEnergy, demoInitialSoc, demoLocation, demoRecords, demoTires, demoVehicles, haVehicle } from '../data/demo';
 import { dailyEnergy, drivingOf, numberOf } from '../data/ha/measurements';
 import type { Charge, Trip } from '../data/ha/measurements';
 import { normalizeRecordPeriod, type RecordPeriod } from '../data/recordPeriod';
@@ -777,6 +777,8 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     chargeType: simulated ? 'ac' as const : liveState?.chargeType,
     chargeConnectorLocked: simulated ? !debug.chargeUnlocked && debug.charging !== 'unplugged' : liveState?.chargeConnectorLocked,
     power: simulated ? debug.charging === 'charging' ? demoChargePowerKw : 0 : liveState?.chargingPowerKw ?? null,
+    chargeVoltage: simulated ? debug.charging === 'charging' ? demoChargeVoltage : null : liveState?.chargingVoltageV ?? null,
+    chargeCurrent: simulated ? debug.charging === 'charging' ? demoChargeCurrent : null : liveState?.chargingCurrentA ?? null,
     healthCharging: liveState?.healthCharging ?? null,
     climateOn: simulated ? false : liveState?.climateOn ?? null,
     climateTemp: liveState?.climateTempC ?? null,

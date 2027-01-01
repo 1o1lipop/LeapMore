@@ -122,8 +122,11 @@ html[data-theme=dark] .home-battery { background: rgba(190, 210, 230, .28); }
    full size so its sky and ground cover the hero; the viewer frames the car
    itself smaller so no seam or halo shows around it. */
 .home-model :is(img.static3d, .car-image-missing) {
-  transform: translateY(-4%) scale(.84); transform-origin: 50% 70%;
+  transform: translateY(-4%) scale(calc(.84 * var(--model-scale, 1))); transform-origin: 50% 72%;
 }
+.vehicle-scene img.static3d:not([data-landscape]), .home-model .model-landscape picture { transform: scale(var(--model-scale, 1)); }
+.home-model img.static3d:not([data-landscape]) { transform-origin: 50% 72%; }
+.vehicle-scene .c3d-stage[data-model-status="2d"] { background: #e8eff5; }
 .home-model .model-orbit, .home-model button { pointer-events: auto; }
 /* Keep the rotate/drag surface on the car now that it sits lower in the hero. */
 .home-model .home-model-orbit { inset: 38% 4% calc(var(--car-foot) - 18px); }
@@ -137,7 +140,16 @@ html[data-theme=dark] .home-battery { background: rgba(190, 210, 230, .28); }
   -webkit-mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
   mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
 }
-.home-model img.static3d[data-landscape] {
+/* Android WebView clips border images on img. Extend the bundled scenery
+   on its picture instead, leaving the home fade fixed to the viewport. */
+.model-landscape { position: absolute; inset: 0; overflow: hidden; }
+.model-landscape picture {
+  display: block; position: absolute; border-image-slice: 8;
+  border-image-outset: 50vh 30vw; border-image-width: calc(50vh + 2px) calc(30vw + 2px);
+  transform-origin: 50% 63%;
+}
+.home-model .model-landscape picture { inset: 0; width: 100%; height: 100%; }
+.home-model .model-landscape {
   -webkit-mask-image: linear-gradient(transparent 0%, transparent 8%, black 26%, black 80%, transparent 100%),
     linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
   -webkit-mask-composite: source-in;
@@ -156,18 +168,12 @@ html[data-platform=android] .home-model[data-model-status=full]::before {
 }
 [data-night-sky] .home-model { --bar-edge: #0d1728; }
 .home-model .c3d-loader { inset: 40% 0 14%; }
-.home-model img[data-landscape] {
-  -webkit-mask-image: linear-gradient(transparent 0%, transparent 8%, black 26%, black 80%, transparent 100%),
-    linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(transparent 0%, transparent 8%, black 26%, black 80%, transparent 100%),
-    linear-gradient(90deg, transparent 0%, black 10%, black 90%, transparent 100%);
-  mask-composite: intersect;
-}
 /* The prototype's day/night frames include more sky than the square paint previews. */
-.home-model img.static3d[data-prototype] { width: 142%; left: -21%; object-fit: cover; object-position: 50% 23%; }
-.vehicle-scene .c3d-stage img.static3d[data-prototype] {
-  width: 142%; margin-left: -21%; object-fit: cover; object-position: 50% 44%; padding: 0;
+.home-model .model-landscape picture[data-prototype] { width: 142%; left: -21%; }
+.home-model picture[data-prototype] img.static3d { object-fit: cover; object-position: 50% 23%; }
+.vehicle-scene .c3d-stage .model-landscape picture[data-prototype] {
+  width: min(142%, 81dvh); transform-origin: 50% 48%;
+  transform: translate(-50%, -48%) scale(var(--model-scale, 1));
 }
 [data-night-sky] .vehicle-scene img.static3d[data-prototype] { filter: none; }
 [data-night-sky] img[data-landscape] { filter: brightness(.62) saturate(.84); }
@@ -178,7 +184,7 @@ html[data-platform=android] .home-model[data-model-status=full]::before {
 }
 /* The day studio plate is much brighter than the night sky. Keep only the car
    and its contact shadow so no grey plate shows through behind it. */
-[data-night-sky] .home-model img.static3d[data-landscape] {
+[data-night-sky] .home-model .model-landscape {
   -webkit-mask-image: radial-gradient(ellipse 50% 32% at 50% 62%, black 74%, transparent 100%);
   -webkit-mask-composite: source-over;
   mask-image: radial-gradient(ellipse 50% 32% at 50% 62%, black 74%, transparent 100%);
@@ -269,7 +275,28 @@ html[data-theme=dark] .temp-grip { background: #f4f8fc; border-color: #8ca5bb; }
 .tile-actions button[data-warm] span { background: #ffefe6; color: #a34b28; }
 html[data-theme=dark] .tile-actions button[data-on] span { color: #b8dbff; background: #294860; border-color: #5480a6; }
 html[data-theme=dark] .tile-actions button[data-warm] span { color: #ffc3a2; background: #4a322b; border-color: #825a49; }
-.home .map-card { background: var(--card-2); }
+.home .map-card { --map-land: #e8edf1; background: var(--map-land); }
+html[data-theme=dark] .home .map-card { --map-land: #29343b; }
+/* Give the mini map its own composited layer and a cached raster backing so
+   WebKit can paint the roads on the first frame back from a hidden tab instead
+   of waiting for the inline SVG's long paths to be rasterised again. */
+.home-mini-map .amap-preview { position: absolute; inset: 0; transform: translateZ(0); }
+.home-mini-map .amap-preview::before {
+  content: ""; position: absolute; z-index: -1; top: -9px; right: -30px;
+  width: 354px; height: 198px; pointer-events: none;
+  background: var(--demo-preview-bg, var(--demo-bg-light)) no-repeat;
+}
+.home-mini-map .demo-roads { z-index: 0; transform: translateZ(0); }
+/* The mini map preview follows the chosen map palette, not just the app theme,
+   so an explicit day/dark map style stays in sync with the location detail map. */
+.amap-preview[data-map-style=vector] .demo-roads {
+  --map-land: #e8edf1; --map-park: #cfe5d8; --map-park-light: #d6e8dd; --map-water: #beddee;
+  --map-minor: #ffffff; --map-major: #ffffff; --map-arterial: #f6f3e8;
+}
+.amap-preview[data-map-style=dark] .demo-roads {
+  --map-land: #29343b; --map-park: #233d36; --map-park-light: #2a4138; --map-water: #254a61;
+  --map-minor: #40505a; --map-major: #536777; --map-arterial: #687783;
+}
 .home-map-link { padding: 16px 17px; }
 .home-map-title {
   position: relative; z-index: 1; align-self: flex-start; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--tile-ink);
@@ -325,12 +352,13 @@ html[data-theme=dark] .tire-car-glass { fill: rgba(190, 210, 230, .24); }
 html[data-theme=dark] .tire-car-wheel { fill: rgba(195, 212, 228, .58); }
 html[data-theme=dark] .tire-car-line { stroke: rgba(190, 210, 230, .38); }
 .home-entries .home-mileage {
-  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px;
-  min-height: 62px; height: auto; margin: 0; padding: 6px 14px 7px; border-radius: var(--tile-radius); color: var(--tile-ink);
+  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--metric-gap);
+  min-height: 62px; height: auto; margin: 0; padding: 6px var(--metric-side) 7px;
+  border-radius: var(--tile-radius); color: var(--tile-ink);
   background: var(--tile-surface); box-shadow: none;
 }
 .mileage-cell { min-width: 0; display: grid; grid-template-rows: 14px 24px; align-content: center; row-gap: 2px; }
-.mileage-cell + .mileage-cell { padding-left: 10px; box-shadow: inset 1px 0 0 rgba(120, 145, 170, .18); }
+.mileage-cell + .mileage-cell { padding-left: var(--metric-pad); box-shadow: inset 1px 0 0 rgba(120, 145, 170, .18); }
 html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 rgba(190, 214, 238, .14); }
 .mileage-label { display: flex; align-items: center; height: 14px;
   font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
@@ -338,6 +366,36 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mileage-value b { font-size: clamp(17px, 4.8vw, 21px); line-height: 1.12; font-weight: 600; letter-spacing: .2px; }
 .mileage-value i { font-style: normal; font-size: 11px; line-height: 1; font-weight: 500; color: var(--text2); }
+.home-entries { position: relative; }
+/* Charge detail and the mileage strip share one card with no gap between them.
+   Shared column metrics keep the upper and lower vertical dividers aligned. */
+.home-mileage-wrap {
+  --metric-side: 14px; --metric-gap: 8px; --metric-pad: 10px;
+  grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: column;
+  border-radius: var(--tile-radius); overflow: hidden;
+  background: var(--tile-surface);
+}
+.home-entries .home-mileage { flex: 1; background: none; }
+.home-mileage-wrap.is-open > .home-mileage { border-radius: 0; }
+.charge-detail {
+  position: relative; z-index: 20; padding: 9px var(--metric-side) 10px;
+  color: var(--tile-ink);
+  box-shadow: inset 0 -1px 0 rgba(120, 145, 170, .18);
+}
+html[data-theme=dark] .charge-detail { box-shadow: inset 0 -1px 0 rgba(190, 214, 238, .14); }
+.charge-detail-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--metric-gap); margin: 0;
+}
+.charge-detail-grid > div { min-width: 0; padding-left: var(--metric-pad); }
+.charge-detail-grid > div:first-child { padding-left: 0; }
+.charge-detail-grid > div + div { box-shadow: inset 1px 0 0 rgba(120, 145, 170, .18); }
+html[data-theme=dark] .charge-detail-grid > div + div { box-shadow: inset 1px 0 0 rgba(190, 214, 238, .14); }
+.charge-detail-grid dt { height: 14px; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text2); letter-spacing: -.15px; white-space: nowrap; }
+.charge-detail-grid dd { display: flex; align-items: baseline; gap: 3px; margin: 2px 0 0; height: 22px;
+  font-family: var(--numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.charge-detail-grid dd b { font-size: clamp(16px, 4.4vw, 19px); line-height: 1.15; font-weight: 600; letter-spacing: .2px; }
+.charge-detail-grid dd i { font-style: normal; font-size: 10px; line-height: 1; font-weight: 500; color: var(--text2); }
 /* The wave centre is measured from the bottom of the entire tile. */
 .home-entries .uc-pool { z-index: -1; inset: 0; opacity: .19; }
 .home-entries .uc-wave { top: -5px; height: 10px; }
@@ -358,7 +416,8 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .tire-quad { grid-template-columns: minmax(0, 1fr) 25px minmax(0, 1fr); row-gap: 1px; }
   .tire-corner b { font-size: 13.5px; }
   .tire-car-icon { width: 23px; height: 50px; }
-  .home-entries .home-mileage { min-height: 50px; padding: 5px 11px 6px; }
+  .home-mileage-wrap { --metric-side: 11px; }
+  .home-entries .home-mileage { min-height: 50px; padding-top: 5px; padding-bottom: 6px; }
   .mileage-cell { grid-template-rows: 13px 24px; }
   .mileage-label { height: 13px; font-size: 10px; line-height: 13px; }
   .mileage-value b { font-size: 17px; }
@@ -367,7 +426,8 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .home-entries .entry { height: clamp(72px, 10vh, 82px); }
   .home-entries .entry-title { font-size: 13px; }
   .tire-corner b { font-size: 15.5px; }
-  .home-entries .home-mileage { min-height: 60px; padding: 6px 11px 7px; }
+  .home-mileage-wrap { --metric-side: 11px; }
+  .home-entries .home-mileage { min-height: 60px; padding-top: 6px; padding-bottom: 7px; }
 }
 @media (max-width: 359px) {
   .home-entries { --tile-gap: 9px; }
@@ -377,9 +437,9 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
   .tire-corner b { font-size: 13px; letter-spacing: .2px; }
   .tire-corner small { font-size: 8.5px; margin-top: 1px; }
   .tire-car-icon { width: 21px; height: 48px; }
-  .home-entries .home-mileage { min-height: 46px; padding: 5px 9px 6px; column-gap: 4px; }
+  .home-mileage-wrap { --metric-side: 9px; --metric-gap: 4px; --metric-pad: 5px; }
+  .home-entries .home-mileage { min-height: 46px; padding-top: 5px; padding-bottom: 6px; }
   .mileage-cell { grid-template-rows: 14px 20px; }
-  .mileage-cell + .mileage-cell { padding-left: 5px; }
   .mileage-label { font-size: 9.5px; letter-spacing: -.3px; }
   .mileage-value { gap: 2px; height: 20px; }
   .mileage-value b { font-size: 15px; letter-spacing: .2px; }
@@ -449,11 +509,11 @@ html[data-theme=dark] .mileage-cell + .mileage-cell { box-shadow: inset 1px 0 0 
 /* Keep room for all three lines above the car on shorter displays. */
 @media (max-height: 740px) {
   .hero:not([data-basic-state]) {
-    --stage-height: calc(var(--sw) * .42 + var(--page-top) + 89px);
+    --stage-height: calc(var(--sw) * .42 + var(--page-top) + 89px + var(--model-extra, 0px));
     --action-space: 80px;
   }
   .hero-title > .name { font-size: 20px; }
-  .home-model img.static3d[data-landscape]:not([data-prototype]) { top: 9px; }
+  .home-model .model-landscape picture:not([data-prototype]) { top: calc(9px - var(--model-extra, 0px) * .5); }
   .hero-actions .act { gap: 4px; }
   .hero-actions .act .circ { width: 48px; height: 48px; }
 }

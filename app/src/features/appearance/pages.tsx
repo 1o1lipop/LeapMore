@@ -2,14 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clearCloud3DCache } from '../../data/cloud/modelCache';
 import { marketFamily, modelYear } from '../../data/vehiclePicture';
 import { useEffect, useState } from 'react';
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import type { CSSProperties, Dispatch, RefObject, SetStateAction } from 'react';
 import { useModelContext } from '../context';
 import { paints, paintHSV } from './demoPaints';
 import { MarketPicker, marketSnapshotQuery } from './MarketPicker';
 import { WrapEditor } from './WrapEditor';
 import { AppearanceFiles } from './AppearanceFiles';
 import { DemoParts, PlateSetting } from './ModelSettings';
-import type { Face, ModelStatus, useVehicleVisual } from './VehicleModel';
+import { modelScaleRange, type Face, type ModelStatus, type useVehicleVisual } from './VehicleModel';
 import { ParentPageLink } from '../../ui/pageNavigation';
 import { Seg } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
@@ -37,7 +37,7 @@ export function AppearancePage({ active, show, setShow, visual, setPaused, model
     // online catalogue may return model names before this chunk is ready.
     void qc.prefetchQuery(marketSnapshotQuery);
   }, [active, qc, setShow]);
-  const { mode, setMode, background, setBackground, quality, setQuality, wrap, setWrap, market, cloud, paint: shownPaint } = visual;
+  const { mode, setMode, scale, setScale, background, setBackground, quality, setQuality, wrap, setWrap, market, cloud, paint: shownPaint } = visual;
   const cachedModel = new URLSearchParams(cloud.data?.params);
   const knownYear = modelYear(m.vehicle?.year, cachedModel.get('year'));
   const picking = active && show === 'settings' && mode === '2d' && visual.source === 'market';
@@ -105,6 +105,17 @@ export function AppearancePage({ active, show, setShow, visual, setPaused, model
       <div className="c3d-sec appearance-choice"><div className="c3d-sec-h">显示模式</div>
         <Seg options={[[ '3d', '3D 车模'], ['2d', '2D 车图']]} current={mode}
           choose={next => { setPaused(false); setMode(next); }} label="显示模式" /></div>
+      <div className="c3d-sec appearance-choice">
+        <label className="c3d-sec-h" htmlFor="vehicle-scale">缩放比例</label>
+        <div className="vehicle-scale">
+          <input id="vehicle-scale" type="range" {...modelScaleRange} step={1} value={scale} aria-valuetext={scale + '%'}
+            style={{ '--fill': (scale - modelScaleRange.min) * 100 / (modelScaleRange.max - modelScaleRange.min) + '%' } as CSSProperties}
+            onChange={event => setScale(event.currentTarget.valueAsNumber)} />
+          <button type="button" aria-label="恢复默认缩放" title="恢复到 100%" disabled={scale === 100} onClick={() => setScale(100)}>
+            {scale}%<Icon name="refresh" size={15} />
+          </button>
+        </div>
+      </div>
       {show3DSettings && <details className="model-option">
       <summary className="paint-heading">车漆<span role="status"><i style={{ backgroundColor: shownPaint.hex }} />{shownPaint.name}</span></summary>
       <div className="swatches" role="group" aria-label="原厂车漆">{paintList.map(([name, hex]) => <button key={name} className="swatch" title={name} aria-label={name}

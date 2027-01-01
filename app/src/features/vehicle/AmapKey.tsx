@@ -12,7 +12,7 @@ const storageKey = 'amap-key';
 const mapSetting = 'amapUseKeyForMap';
 const paletteSetting = 'amapPalette';
 type Palette = 'soft' | 'original';
-const savedPalette = (): Palette => readSetting<string>(paletteSetting, 'original') === 'soft' ? 'soft' : 'original';
+const savedPalette = (): Palette => readSetting<string>(paletteSetting, 'soft') === 'original' ? 'original' : 'soft';
 const android = Capacitor.getPlatform() === 'android';
 const changed = 'leapmore-amap-key-changed';
 let revision = 0;
@@ -101,11 +101,11 @@ export function AmapKeyForm() {
     {mapEnabled && <div className="amap-palette">
       <div className="key-status">底图配色</div>
       <div className="amap-example" aria-hidden="true">
-        <div className={'amap-tiles' + (palette === 'soft' ? ' amap-paper' : '')}><DemoRoads /></div>
+        <div className={'amap-tiles' + (palette === 'soft' ? ' amap-follow' : '')}><DemoRoads /></div>
         <Icon name="map" size={22} /><small>日间效果示意</small>
       </div>
       <Seg label="高德底图配色" current={palette} disabled={!ready || saving} choose={next => { setPalette(next); saveSetting(paletteSetting, next); publish(false); }}
-        options={[['original', '高德原色'], ['soft', '清浅']]} />
+        options={[['original', '高德原色'], ['soft', '跟随 App']]} />
     </div>}
     {notice && <p role="status">{notice}</p>}
     {key && <button className="btn ghost" disabled={saving} onClick={() => setConfirmClear(true)}>清除自填 Key</button>}

@@ -64,7 +64,7 @@ html[data-theme=dark] .app-screen {
 }
 /* Home tool tiles use one opaque surface sampled from the vehicle-control tile,
    so backdrop sampling of the varying page wash cannot tint one tile differently. */
-.with-nav .home-entries > :is(.entry, .home-mileage) {
+.with-nav .home-entries > :is(.entry, .home-mileage-wrap) {
   background: var(--tile-surface);
   box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -298,8 +298,10 @@ html[data-platform=android] .app-screen.with-nav:not([data-nav-concealed]):has(>
   :is(.iconbtn,.link,.tap,.btn):not(:disabled):active, .tabbar[data-dragging] .tab[data-highlighted=true] svg { transform: none; }
 }
 .app-screen[data-route=climate], .appbar.climate-bar { background: var(--card-2); }
+/* Reserve the space under the floating buttons before a drag, so the slider never moves under the finger. */
+.vehicle-surfaces[data-view="appearance"] { --photo-inset: max(0px, calc(var(--safe-top) - 16px)); }
 .appearance-route .appearance-layout[data-settings-open=true]:not([data-wrap-editor]) {
-  grid-template-rows: clamp(210px, 37dvh, 380px) minmax(0, 1fr);
+  grid-template-rows: clamp(min(calc(76vw + var(--photo-inset) * .5), 46dvh), 37dvh, 380px) minmax(0, 1fr);
 }
 .appearance-preview .hud { top: max(15px, calc(var(--safe-top) + 6px)); left: 17px; right: 17px; }
 .appearance-preview .hud .iconbtn { width: var(--tap-size); height: var(--tap-size); font-size: 15px; font-weight: 600; }
@@ -320,7 +322,14 @@ html[data-platform=android] .app-screen.with-nav:not([data-nav-concealed]):has(>
 .appearance-sheet .swatch { min-height: var(--tap-size); }
 .appearance-sheet .swatch i { width: min(34px, 8.8vw); height: min(34px, 8.8vw); border-radius: 11px; }
 .swatch[aria-pressed=true] span { background: var(--accent); color: var(--on-accent); border: 1px solid var(--card); }
-.c3d-stage img.static3d.contain[data-landscape] { object-fit: cover; padding: 0; object-position: center 92%; }
+.vehicle-scene .c3d-stage img.static3d.contain:not([data-landscape]) {
+  padding-top: calc(20px + var(--photo-inset, 0px));
+}
+.c3d-stage .model-landscape picture {
+  left: 50%; top: calc(50% + var(--photo-inset, 0px) * .5);
+  width: min(100%, 57dvh); transform: translate(-50%, -63%) scale(var(--model-scale, 1));
+}
+.c3d-stage img.static3d.contain[data-landscape] { height: auto; padding: 0; }
 .appearance-sheet .paint-channel { display: grid; grid-template-columns: 50px minmax(0,1fr) 42px; }
 .paint-channel output { font: 14px var(--numeric); font-variant-numeric: tabular-nums; color: var(--text2); text-align: end; }
 .appearance-sheet output.c3d-chip { font-size: 14px; cursor: auto; }

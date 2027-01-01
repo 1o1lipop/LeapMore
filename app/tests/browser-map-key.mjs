@@ -213,7 +213,8 @@ try {
     return zoom > 13 && zoom <= 13.35 && x >= 41 && y >= 30 &&
       x + width <= route.clientWidth - 41 && y + height <= route.clientHeight - 30;
   })()`));
-  assert.ok(await tab.run('(() => { const view = document.querySelector(".amap-view"); const tile = view.querySelector("img"); ' +
+  // Home stays mounted behind the record page, so target the visible trip map.
+  assert.ok(await tab.run('(() => { const view = document.querySelector(".amap-view.amap-trip"); const tile = view.querySelector("img"); ' +
     'return Number(new URL(tile.src).searchParams.get("z")) === Math.floor(Number(view.dataset.mapZoom)) + 1 ' +
     '&& tile.getBoundingClientRect().width > 0 && tile.getBoundingClientRect().width < 256 && !!view.querySelector(".amap-route"); })()'));
   assert.deepEqual(requests, []);
@@ -235,7 +236,9 @@ try {
   await tab.send('Animation.setPlaybackRate', { playbackRate: 0 });
   await route('/trips/demo-trip-0');
   await until('document.querySelector(' + JSON.stringify(keyedMap) + ')?.style.visibility === "visible"');
-  assert.deepEqual(requests, [goodKey]);
+  // The hidden home mini map stays mounted and requests its own preview with
+  // the same key; every request must still be the configured key.
+  assert.ok(requests.length >= 1 && requests.every(key => key === goodKey));
   assert.equal(await tab.run('document.querySelectorAll(' + JSON.stringify(publicTile) + ').length'), 0);
   assert.equal(await tab.run('!!document.querySelector(".amap-route")'), true);
   await expectAligned();
@@ -243,6 +246,7 @@ try {
     'area.scrollIntoView({ block:"center" }); const box = area.getBoundingClientRect(); return { x: box.x + 32, y: box.y + 30 }; })()');
   const imageLeft = () => tab.run('document.querySelector(' + JSON.stringify(keyedMap) + ').getBoundingClientRect().left');
   const previousLeft = await imageLeft();
+  const openedRequests = requests.length;
   const touch = (type, offset) => tab.send('Input.dispatchTouchEvent', { type,
     touchPoints: offset === undefined ? [] : [{ x: point.x + offset, y: point.y }] });
   assert.equal(await tab.run('!!document.querySelector(".amap-route-trace")'), true);
@@ -253,7 +257,7 @@ try {
   await touch('touchEnd');
   await wait(450);
   assert.ok(Math.abs(await imageLeft() - previousLeft - 24) < 1);
-  assert.deepEqual(requests, [goodKey]);
+  assert.equal(requests.length, openedRequests);
   await expectAligned();
 
   await tab.click('[aria-label="地图设置"]');
@@ -346,7 +350,11 @@ try {
   assert.equal(await tab.run('document.querySelector("[aria-label=高德底图配色] button:first-child").ariaPressed'), 'true');
   assert.equal(await tab.run('getComputedStyle(document.querySelector(".amap-example .amap-tiles")).filter'), 'none');
   await tab.click('[aria-label=高德底图配色] button:last-child');
-  await until('getComputedStyle(document.querySelector(".amap-example .amap-tiles")).filter.includes("amap-paper-light")');
+  // The swatch paints the cool palette with CSS variables; no live SVG filter
+  // reference is kept in the document for it.
+  await until('document.querySelector(".amap-example .amap-tiles.amap-follow .demo-roads") && ' +
+    'getComputedStyle(document.querySelector(".amap-example .amap-tiles .demo-roads")).getPropertyValue("--map-land").trim() === "#eef3f8"');
+  assert.equal(await tab.run('getComputedStyle(document.querySelector(".amap-example .amap-tiles")).filter'), 'none');
   await until('localStorage.getItem("leapmore.amapPalette") === JSON.stringify("soft")');
   await route('/home');
   await until('!!document.querySelector(".home-mini-map .amap-paper .amap-key-image")');

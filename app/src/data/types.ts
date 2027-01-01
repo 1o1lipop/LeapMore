@@ -100,6 +100,9 @@ export interface CarState {
   odometer?: number | null;
   speedKmh?: number | null;
   chargingPowerKw?: number | null;
+  /** Charge voltage (V) and current (A) reported while charging. */
+  chargingVoltageV?: number | null;
+  chargingCurrentA?: number | null;
   batteryMinTempC?: number | null;
   batteryHeating?: boolean | null;
   chargeType?: 'ac' | 'dc';

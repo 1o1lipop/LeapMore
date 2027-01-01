@@ -27,10 +27,9 @@ export function ChargePool({ level }: { level: number }) {
   </div>;
 }
 
-export function ChargeDisplay({ action }: { action?: ReactNode }) {
+export function useChargeDetails() {
   const m = useModelContext();
-  const { batteryTemperature: temp, power, soc, electricRange, fuelRange, powertrain, charging, at } = m.current;
-  const level = chargeLevel(soc);
+  const { power, soc, charging, at, chargeVoltage, chargeCurrent } = m.current;
   const live = charging === 'charging';
   const demo = m.simulated && m.canSee('mileage') && soc != null && live
     ? demoChargeMetrics(soc, m.energySettings.capacityKwh ?? undefined) : null;
@@ -38,6 +37,16 @@ export function ChargeDisplay({ action }: { action?: ReactNode }) {
   const session = !m.simulated && live && m.canSee('mileage') && recording ? m.findCharge(recording.id) : null;
   const elapsed = demo?.elapsed ?? (session && at ? minutes(session.startedAt, at) : null);
   const added = demo?.kwh ?? session?.kwh ?? (recording && live && m.canSee('mileage') ? recording.kwh : null);
+  return { live, power: live ? power : null, elapsed, added,
+    volts: live && chargeVoltage != null && chargeVoltage > 0 ? chargeVoltage : null,
+    amps: live && chargeCurrent != null && chargeCurrent > 0 ? chargeCurrent : null };
+}
+
+export function ChargeDisplay({ action }: { action?: ReactNode }) {
+  const m = useModelContext();
+  const { batteryTemperature: temp, soc, electricRange, fuelRange, powertrain, at } = m.current;
+  const level = chargeLevel(soc);
+  const { live, power, elapsed, added } = useChargeDetails();
   const reading = (n: number | null | undefined, unit: string, digits = 1) => <>{value(n, digits)} <small>{unit}</small></>;
   return <>
     <section className="charging-status charge-pool" aria-label="电量与充电数据" data-live={live} data-fill={!level ? 'empty' : level === 100 ? 'full' : 'partial'}>

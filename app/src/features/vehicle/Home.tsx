@@ -1,7 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import type { RefObject } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useModelContext, useVehicleRefreshing } from '../context';
 import { ControlNotice } from './commands';
 import { VehicleShortcuts, useVehicleControls } from './controls';
@@ -11,11 +10,13 @@ import { clock, stamp, value } from '../../ui/components';
 import { ChildPageLink } from '../../ui/pageNavigation';
 import { Icon } from '../../ui/Icon';
 import { PullToRefresh } from '../../ui/PullToRefresh';
-import { ChargePool, chargeLevel } from './ChargeDisplay';
+import { ChargePool, chargeLevel, useChargeDetails } from './ChargeDisplay';
+import { chargeDetailRows } from './chargeDetail';
 import { isToday } from './homeSummary';
 import { mapPoint } from './Location';
 import { ParkingPhoto, useParkingPhotoAvailable, useVehicleLidar } from './ParkingPhoto';
-import { VehicleMap, homeMapAnchor } from './AmapView';
+import { VehicleMap, homeMapAnchor, useMapStyle } from './AmapView';
+import { useAmapKey } from './AmapKey';
 import { useChargingConfig, usePreheatSchedules } from './chargeSchedules';
 import { SentryIndicator } from './Sentry';
 
@@ -97,42 +98,62 @@ function TireTile({ tires, range }: {
 function MileageStrip({ active }: { active: boolean }) {
   const { mileage, totalKm, totalPending, sinceChargeKm, sinceChargePending } = useMileageOverview(active);
   const { current } = useModelContext();
-  const charging = current.charging === 'charging';
-  const power = charging ? current.power : null;
+  const { live, power, elapsed, added, volts, amps } = useChargeDetails();
   const temp = current.batteryTemperature?.celsius ?? null;
+  // The detail row is driven purely by the plug state: shown while plugged in
+  // (including charging), hidden and back to the plain strip when unplugged or
+  // once charging is complete. There is no tap toggle any more.
+  const pluggedIn = current.charging === 'charging' || current.charging === 'plugged';
   if (!mileage) return null;
-  return <section className="home-mileage" aria-label="里程与充电概览"
-    aria-busy={totalPending || sinceChargePending || undefined}>
-    <div className="mileage-cell">
-      <span className="mileage-label">总里程</span>
-      <span className="mileage-value"><b>{totalKm === null ? '—' : statNumber(totalKm, 0)}</b>{totalKm !== null && <i>km</i>}</span>
-    </div>
-    <div className="mileage-cell">
-      <span className="mileage-label">充电功率</span>
-      {power !== null
-        ? <span className="mileage-value"><b>{value(power, 1)}</b><i>kW</i></span>
-        : <span className="mileage-value"><b>—</b></span>}
-    </div>
-    <div className="mileage-cell">
-      <span className="mileage-label">电池最低温</span>
-      <span className="mileage-value"><b>{temp === null ? '—' : value(temp, 1)}</b><i>°C</i></span>
-    </div>
-    <div className="mileage-cell">
-      <span className="mileage-label">充电后行驶</span>
-      <span className="mileage-value"><b>{sinceChargeKm === null ? '—' : statNumber(sinceChargeKm, 1)}</b>{sinceChargeKm !== null && <i>km</i>}</span>
-    </div>
-  </section>;
+  const open = pluggedIn;
+  const rows = chargeDetailRows({ volts, amps, elapsed, added });
+  return <div className={'home-mileage-wrap' + (open ? ' is-open' : '')}>
+    {open && <aside id="home-charge-detail" className="charge-detail" role="region" aria-label="充电详情">
+      <dl className="charge-detail-grid" data-count={rows.length}>
+        {rows.map(row => <div key={row.label}>
+          <dt>{row.label}</dt>
+          <dd><b>{row.value}</b>{row.unit && <i>{row.unit}</i>}</dd>
+        </div>)}
+      </dl>
+    </aside>}
+    <section className="home-mileage" aria-label="里程与充电概览"
+      aria-busy={totalPending || sinceChargePending || undefined}>
+      <div className="mileage-cell">
+        <span className="mileage-label">总里程</span>
+        <span className="mileage-value"><b>{totalKm === null ? '—' : statNumber(totalKm, 0)}</b>{totalKm !== null && <i>km</i>}</span>
+      </div>
+      <div className="mileage-cell">
+        <span className="mileage-label">充电功率</span>
+        {power !== null
+          ? <span className="mileage-value"><b>{value(power, 1)}</b><i>kW</i></span>
+          : <span className="mileage-value"><b>—</b></span>}
+      </div>
+      <div className="mileage-cell">
+        <span className="mileage-label">电池最低温</span>
+        <span className="mileage-value"><b>{temp === null ? '—' : value(temp, 1)}</b><i>°C</i></span>
+      </div>
+      <div className="mileage-cell">
+        <span className="mileage-label">充电后行驶</span>
+        <span className="mileage-value"><b>{sinceChargeKm === null ? '—' : statNumber(sinceChargeKm, 1)}</b>{sinceChargeKm !== null && <i>km</i>}</span>
+      </div>
+    </section>
+  </div>;
 }
 
-const HomeMap = memo(function HomeMap({ active, lat, lon, illustrated }: { active: boolean; lat: number; lon: number; illustrated: boolean }) {
-  const { pathname } = useLocation();
-  const keep = pathname === '/location' || active || Capacitor.getPlatform() === 'android' && ['/home', '/records', '/energy', '/mine'].includes(pathname);
-  const [retained, setRetained] = useState(false);
-  useEffect(() => {
-    if (active || !keep) setRetained(active && keep);
-  }, [active, keep]);
-  if (!active && !(keep && retained)) return null;
-  return <div className="home-mini-map"><VehicleMap active={active} lat={lat} lon={lon} height="100%" preview illustrated={illustrated} /></div>;
+// Home itself stays mounted (hidden) across tabs and child pages. Keep the
+// mini map DOM and its decoded tiles alive for the whole vehicle session so
+// returning to Home never re-requests the static map or flashes an empty card.
+// HomeMap stays mounted for the whole vehicle session so its decoded map tiles
+// survive tab switches. Memoising it on position alone would freeze the map's
+// tone at the first paint: a later theme, map-style, palette or AMap-key change
+// would never reach AmapView, leaving the mini map light while the location
+// detail page renders dark. Carry a visual key so those changes re-render the
+// mini map without unmounting it.
+const HomeMap = memo(function HomeMap({ active, lat, lon, illustrated, visualKey }: { active: boolean; lat: number; lon: number; illustrated: boolean; visualKey: string }) {
+  const [mounted, setMounted] = useState(active);
+  useEffect(() => { if (active) setMounted(true); }, [active]);
+  if (!mounted) return null;
+  return <div className="home-mini-map" data-map-visual={visualKey}><VehicleMap active={active} lat={lat} lon={lon} height="100%" preview illustrated={illustrated} /></div>;
 });
 
 export function Home({ active, modelSlot, basicState, driveReview }: {
@@ -141,6 +162,9 @@ export function Home({ active, modelSlot, basicState, driveReview }: {
 }) {
   const model = useModelContext();
   const c = useVehicleControls();
+  const { style: mapStyle, choice: mapChoice } = useMapStyle();
+  const { key: amapKey, useKeyForMap, palette } = useAmapKey();
+  const miniMapVisualKey = JSON.stringify([mapStyle, mapChoice, amapKey ? 1 : 0, useKeyForMap, palette]);
   const chargePlan = useChargingConfig(active);
   const { schedules: preheat } = usePreheatSchedules(active);
   const scheduled = model.canSee('control') && ((model.simulated ? c.settings.schedule : chargePlan.data?.enabled) || preheat.data?.some(plan => plan.enabled));
@@ -231,7 +255,7 @@ export function Home({ active, modelSlot, basicState, driveReview }: {
         {model.canSee('location') ? <div className="card map-card">
           <Link to="/location" className="home-map-link" aria-label="查看车辆位置">
             {point ? <HomeMap active={active} lat={point.lat} lon={point.lon}
-              illustrated={model.simulated} /> : active && <div className="map-bg" />}
+              illustrated={model.simulated} visualKey={miniMapVisualKey} /> : active && <div className="map-bg" />}
             <span className="home-map-title">车辆位置</span>
             {!point && <span className="map-missing">暂无定位</span>}
             {point && <span className="map-pin" aria-hidden="true" style={{ left: 100 * homeMapAnchor.x + '%', top: 100 * homeMapAnchor.y + '%' }}><Icon name="carFill" size={19} /></span>}

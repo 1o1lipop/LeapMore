@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Sheet } from './components';
 import { lockGestures } from './gestureLock';
 import { hapticPulse, hapticVibrate } from './haptics';
@@ -51,7 +52,10 @@ export function LevelBubble({ anchor, title, min, max, value, disabled, preferBe
     onCommit(level);
   }
   const edgeLabel = (n: number) => n === 0 ? '关' : String(n);
-  return <Sheet title={title} anchor={anchor ?? undefined} preferBelow={preferBelow} className="preset-bubble fan-bubble" decorated={false} close={onClose}>
+  // Portal to body and avoid showModal(): the top-layer transition on iOS
+  // WKWebView reflows the visual viewport by a subpixel, shifting the nearby
+  // vent button while the bubble is open.
+  return createPortal(<Sheet title={title} anchor={anchor ?? undefined} preferBelow={preferBelow} className="preset-bubble fan-bubble" decorated={false} modal={false} close={onClose}>
     <div className="fan-sheet-head">
       <span>{title}</span>
       <span className="fan-sheet-value" data-off={zero || undefined}>
@@ -92,7 +96,7 @@ export function LevelBubble({ anchor, title, min, max, value, disabled, preferBe
       </div>
       <button type="button" className="fan-sheet-end" disabled={disabled}
         aria-label={max + ' 档'} aria-pressed={shownLevel === max}
-        onClick={() => commit(max)}>{edgeLabel(max)}</button>
+        onClick={() => commit(max)}>{edgeLabel(max)}      </button>
     </div>
-  </Sheet>;
+  </Sheet>, document.body);
 }

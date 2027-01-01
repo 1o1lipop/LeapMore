@@ -87,6 +87,13 @@ html .amap-example .amap-tiles .demo-roads {
   --map-land: #f8f5ef; --map-park: #c7e297; --map-park-light: #d7e9ad; --map-water: #a0cbff;
   --map-minor: white; --map-major: white; --map-arterial: #ffdc78; opacity: 1;
 }
+/* "跟随 App": same cool palette as the baked map raster. Painted with CSS
+   variables instead of an SVG filter so iOS WebKit never has to keep a live
+   filter reference just to preview this swatch. */
+html .amap-example .amap-tiles.amap-follow .demo-roads {
+  --map-land: #eef3f8; --map-park: #a3ddac; --map-park-light: #bae5c0; --map-water: #8ebee6;
+  --map-minor: #f6fdff; --map-major: #f6fdff; --map-arterial: #eedfa5;
+}
 .amap-example small { position: absolute; right: 6px; bottom: 6px; background: var(--card); border-radius: 5px; padding: 2px 5px; color: var(--text2); font-size: 10px; }
 .amap-example > svg:not(.demo-roads) { box-sizing: content-box; padding: 7px; background: var(--card); border-radius: 50%; box-shadow: var(--shadow-card); }
 .settings-detail .theme-modes { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-top: 7px; }

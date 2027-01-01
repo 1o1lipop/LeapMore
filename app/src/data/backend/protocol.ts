@@ -93,7 +93,7 @@ export function backendState(state: BackendState, vehicle: Pick<Vehicle, 'id' | 
       !Array.isArray(state.tirePressureKpa) || !optionalNumbers(state.tirePressureKpa) || !optionalNumbers(state.windowPercent) ||
       ![state.soc, state.rangeKm, state.fuelPercent, state.fuelRangeKm, state.latitude, state.longitude, state.insideTempC,
         state.outsideTempC, state.odometer, state.speedKmh, state.climateTempC, state.climateFan, state.batteryMinTempC,
-        state.chargingPowerKw, state.chargeStatusCode, state.remainingChargeMinutes, state.sunshadePercent, state.gear,
+        state.chargingPowerKw, state.chargingVoltageV, state.chargingCurrentA, state.chargeStatusCode, state.remainingChargeMinutes, state.sunshadePercent, state.gear,
         state.seatHeat, state.seatVent].every(optionalNumber) ||
       state.rangeReadings != null && (!record(state.rangeReadings) || ![state.rangeReadings.live, state.rangeReadings.ev,
         state.rangeReadings.total, state.rangeReadings.fuel, state.rangeReadings.combined].every(optionalNumber)) ||

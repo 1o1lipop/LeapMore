@@ -18,6 +18,7 @@ import { socPercent } from '../vehicleEnergy';
 import type { Charge } from '../ha/measurements';
 import { readDataset, updateDataset } from '../localDatabase';
 import { cloudDay, dayStart, energyParts, officialCharge, vehicleTimestamp } from './records';
+import { chargeSignals } from './chargeSignals';
 import { CloudRateLimited, vehicleRateLimited } from './polling';
 import { ACCOUNT_BASE, APP_SUBVERSION, APP_VERSION, GLOBAL_HOST, GLOBAL_BASE, CAR_BASE, b64urlToBytes, deriveHkdfKeyHex, hmacSha256Hex, randomDeviceId, rsaEncryptPhone, sha256Hex, sortAndConcat } from './liveCrypto';
 import { requestBinary, requestJson, vehicleServiceOrigin } from './liveHttp';
@@ -533,6 +534,7 @@ export function mapState(vehicleId: string, vin: string, payload: Record<string,
     tirePressureKpa,
     charging: [plug, connection, dc, chargeConnectorLocked].every(x => x === null) ? 'unknown' : charging,
     chargingPowerKw: charging === 'charging' && chargePower !== null && chargePower > 0 && chargePower <= 400 ? chargePower : null,
+    ...chargeSignals(charging, voltage, current),
     chargeType: dc === true ? 'dc' : plug === true ? 'ac' : undefined,
     chargeStatusCode: connection, chargeConnectorLocked,
     remainingChargeMinutes: rawNum(raw, '1200'),

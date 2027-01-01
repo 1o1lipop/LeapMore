@@ -38,7 +38,7 @@ const tilt = Math.acos(direction.y / direction.length());
 const facing = Math.atan2(-direction.z, direction.x);
 
 export function frameImported(camera: PerspectiveCamera, size: Vector3, width: number, height: number,
-  home: boolean, rotation: number, view: TireView | undefined, progress: number) {
+  home: boolean, rotation: number, view: TireView | undefined, progress: number, modelScale = 1) {
   // Bound every horizontal orientation, including a turn while in portrait.
   const radius = Math.hypot(size.x, size.z) / 2;
   const tangent = Math.tan(camera.fov * Math.PI / 360);
@@ -49,16 +49,19 @@ export function frameImported(camera: PerspectiveCamera, size: Vector3, width: n
   camera.lookAt(0, size.y * .5, 0);
   camera.near = .05;
   camera.far = distance * 2 + 10;
-  camera.zoom = 1;
-  let offset = home ? -.13 * height : 0;
+  camera.zoom = modelScale;
+  // As the wheels grow, leave a gap above the row of quick actions.
+  let offset = home ? (-.13 + .1 * Math.max(0, modelScale - 1)) * height : 0;
   if (view && progress > 0) {
     const t = progress * progress * (3 - 2 * progress);
     const scale = Math.min(.96 * (view.bottom - view.top) / size.x, .39 * width / size.z);
     // Dolly back and zoom together for a near-orthographic top view. Pitch
     // around local X so looking straight down never hits lookAt's up singularity.
-    camera.zoom += 5 * t;
+    const lens = 1 + 5 * t;
+    // Fade out the personal framing as the tires move to the fixed dashboard labels.
+    camera.zoom = lens * (1 + (modelScale - 1) * (1 - t));
     const topDistance = height / (2 * tangent * scale);
-    const depth = ((1 - t) * distance * direction.length() + t * topDistance) * camera.zoom + t * size.y / 2;
+    const depth = ((1 - t) * distance * direction.length() + t * topDistance) * lens + t * size.y / 2;
     camera.rotateX(-tilt * t);
     camera.position.set(0, 0, depth).applyQuaternion(camera.quaternion);
     camera.position.y += size.y * .5;

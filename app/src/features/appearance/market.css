@@ -1,6 +1,6 @@
 /* Keep the car visible while the controls below it scroll independently. */
 .appearance-route .appearance-layout[data-settings-open=true][data-static-settings]:not([data-wrap-editor]) {
-  grid-template-rows: clamp(182px, 33dvh, 350px) minmax(0, 1fr);
+  grid-template-rows: min(49dvh, calc(clamp(min(72vw, 44dvh), 33dvh, 350px) + var(--photo-inset))) minmax(0, 1fr);
 }
 [data-static-settings] .appearance-preview .c3d-tip {
   padding-inline: var(--page-side); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -16,6 +16,26 @@
   min-height: var(--tap-size); font-size: 14px; border-radius: 11px; min-width: 0;
 }
 .appearance-sheet .appearance-choice .seg button.on { box-shadow: var(--shadow-small); }
+.vehicle-scale { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vehicle-scale input {
+  flex: 1; min-width: 0; height: var(--tap-size); margin: 0; appearance: none; background: transparent;
+  accent-color: var(--accent); cursor: pointer; touch-action: pan-y;
+}
+.vehicle-scale input::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 6px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line-strong) var(--fill));
+}
+.vehicle-scale input::-webkit-slider-thumb {
+  appearance: none; width: 20px; height: 20px; margin-top: -7.5px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--card); box-shadow: var(--shadow-small);
+}
+.vehicle-scale button {
+  display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 64px; min-height: var(--tap-size);
+  appearance: none; background: transparent; padding: 0; border: 0; border-radius: 10px;
+  font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--accent);
+}
+.vehicle-scale button:disabled { color: var(--text2); opacity: 1; }
+.vehicle-scale button svg { transform: scaleX(-1); }
 
 .appearance-advanced { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
 .appearance-advanced .vehicle-files { margin-top: 0; }

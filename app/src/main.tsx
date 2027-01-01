@@ -44,4 +44,13 @@ createRoot(document.getElementById('root')!).render(
 );
 // The cold-start background only bridges the first empty WebView frame. Release
 // it right after React mounts so page data loading never sits behind the cover.
-requestAnimationFrame(() => requestAnimationFrame(() => void hideIosRestoreCover()));
+// The native plugin may only be able to add that cover once the key window is
+// ready, which can be later than the first JS bridge call. Repeating the
+// idempotent dismiss for a short window prevents falling back to the native
+// 2.5s safety timer (which made launch feel ~1.4s slower on some cold starts).
+const dismissLaunchCover = () => { void hideIosRestoreCover(); };
+dismissLaunchCover();
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  dismissLaunchCover();
+  for (const delay of [120, 350, 700]) window.setTimeout(dismissLaunchCover, delay);
+}));

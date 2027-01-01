@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Home } from '../vehicle/Home';
 import { AppearancePage } from './pages';
 import type { AppearancePanel } from './pages';
@@ -44,6 +44,7 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
   }, [view, basicState]);
 
   return <div className="vehicle-surfaces" data-view={view} data-night-sky={nightSky || undefined}
+    style={atHome && visual.scale > 100 ? { '--model-extra': visual.scale - 100 + 'px' } as CSSProperties : undefined}
     data-icons={iconsOnly || undefined} ref={root} hidden={!view}>
     <div hidden={!atHome}><Home active={atHome} modelSlot={homeSlot} basicState={basicState}
       driveReview={__LEAPMORE_DRIVE_REVIEW__ ? visual : undefined} /></div>
