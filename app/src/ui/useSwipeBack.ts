@@ -127,14 +127,16 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
   const images = useRef({
     entries: new Map<string, { url: string; ready: boolean; carOk: boolean; scrollTop: number; at: number }>(),
     urls: new Set<string>(),
-    // Latest composed bitmap of a tab-bar page. The live cache entry is
+    // Latest composed bitmap per tab-bar route key. The live cache entry is
     // deleted whenever content refreshes; this fallback keeps the real UIKit
     // tab bar available for a push that starts during that recapture window.
-    lastBar: undefined as { url: string; scrollTop: number } | undefined,
+    // Keyed by route/theme/tab state so a home bitmap can never be painted
+    // under another tab's page (e.g. home flashing behind Mine -> Appearance).
+    lastBars: new Map<string, { url: string; scrollTop: number }>(),
   });
   const imageReferenced = (url: string) => showingImage.current === url || pending.current?.image === url ||
     stack.current.some(snapshot => snapshot.image === url) ||
-    images.current.lastBar?.url === url ||
+    Array.from(images.current.lastBars.values()).some(bar => bar.url === url) ||
     Array.from(images.current.entries.values()).some(entry => entry.url === url);
   const pruneImages = () => {
     const store = images.current;
@@ -144,12 +146,15 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (url.startsWith('blob:')) URL.revokeObjectURL(url);
       store.urls.delete(url);
     }
+    for (const [barKey, bar] of store.lastBars) {
+      if (!store.urls.has(bar.url)) store.lastBars.delete(barKey);
+    }
   };
   const cacheImage = (key: string, url: string, ready: boolean, carOk: boolean, scrollTop: number) => {
     const store = images.current;
     const at = Date.now();
     warmSnapshot(url);
-    if (carOk && key.endsWith('|bar')) store.lastBar = { url, scrollTop };
+    if (carOk && key.endsWith('|bar')) store.lastBars.set(key, { url, scrollTop });
     const previous = store.entries.get(key);
     if (previous?.url === url) { previous.ready = ready; previous.carOk = carOk; previous.scrollTop = scrollTop; previous.at = at; return; }
     store.entries.delete(key);
@@ -171,7 +176,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     }
     store.urls.clear();
     store.entries.clear();
-    store.lastBar = undefined;
+    store.lastBars.clear();
   }, []);
 
   // Capture the native snapshot while the page is idle, once its car model
@@ -295,6 +300,9 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (!changed) return;
       const current = keyAt();
       if (store.entries.delete(current)) pruneImages();
+      // Drop the fallback for this route too: after a content refresh the old
+      // bitmap no longer matches the live page and must not be painted over it.
+      store.lastBars.delete(current);
       window.clearTimeout(recapture);
       recapture = window.setTimeout(() => queue(160, true), 120);
     });
@@ -491,7 +499,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       // competes with the transition's first frames on the main thread.
       const key = swipeImageKey(visualScope);
       const cached = images.current.entries.get(key);
-      const lastBar = key.endsWith('|bar') ? images.current.lastBar : undefined;
+      const lastBar = images.current.lastBars.get(key);
       // Reuse the native bitmap whenever it was taken at the current scroll
       // offset. It carries the real UIKit tab bar, which the route change
       // immediately hides, so skipping it would leave the bottom bare while
