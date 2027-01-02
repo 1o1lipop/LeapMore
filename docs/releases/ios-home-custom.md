@@ -20,21 +20,21 @@
 
 | 项目 | 值 |
 |---|---|
-| 应用内版本（`app/package.json`、`leapmore-build.json`） | `0.2.6` / Build `210` |
-| IPA 原生底包 | 官方 `v0.2.2` iOS 安装包；自 v32-100 起主 App 二进制由本分支原生源码经 GitHub Actions 重编，自 v37 起 Widget 扩展亦随上游 0.2.6 由本分支重编（Xcode 26.3 / iOS 26.2 SDK）；App 与 Widget 的 `CFBundleShortVersionString` 均为 `0.2.6`，`CFBundleVersion` 均为 `210` |
+| 应用内版本（`app/package.json`、`leapmore-build.json`） | `0.2.6` / Build `212` |
+| IPA 原生底包 | 官方 `v0.2.2` iOS 安装包；自 v32-100 起主 App 二进制由本分支原生源码经 GitHub Actions 重编，自 v37 起 Widget 扩展亦随上游 0.2.6 由本分支重编（Xcode 26.3 / iOS 26.2 SDK）；App 与 Widget 的 `CFBundleShortVersionString` 均为 `0.2.6`，`CFBundleVersion` 均为 `212` |
 | 打包方式 | 替换 `Payload/App.app/public` 前端资源与 App / `LeapWidget.appex` 二进制，对齐两层 `Info.plist` 营销版本后按 appex → App 顺序 ad-hoc 重签并逐页校验 |
-| 产物命名 | `LeapMore-v0.2.6-v37-release.ipa` / `.zip` |
-| 安装包下载 | [GitHub Releases · ios-home-v37](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v37)（`.ipa` 与 `.zip` 内容相同） |
+| 产物命名 | `LeapMore-v0.2.6-v39-release.ipa` / `.zip` |
+| 安装包下载 | [GitHub Releases · ios-home-v39](https://github.com/1o1lipop/LeapMore/releases/tag/ios-home-v39)（`.ipa` 与 `.zip` 内容相同） |
 
 > 说明：应用内版本号对齐上游 0.2.6；自 v32-100（Build 156）起已同步上游 0.2.4（Build 42）的 HTTP 配对三项增强（虚拟组网/端口映射/反向代理、IPv6 与域名、配对提示），其中 IPv6/域名与失败提示需同时放宽原生 `BackendTransport.isLANBase`，因此主 App 二进制从本分支原生源码重编后替换。
 
 ### 版本命名与同步节奏（自 v31 起）
 
-- 已正式同步到 GitHub 并发布 Release 的版本使用整数序号：`v31`、`v32`、`v33`、`v34`、`v36`、`v37`……（标签 `ios-home-vN`），当前正式版为 `ios-home-v37` / `LeapMore-v0.2.6-v37-release.ipa`（`v35` 为同步前的本地修复验证包，未发布 Release）。
+- 已正式同步到 GitHub 并发布 Release 的版本使用整数序号：`v31`、`v32`、`v33`、`v34`、`v36`、`v37`、`v39`……（标签 `ios-home-vN`），当前正式版为 `ios-home-v39` / `LeapMore-v0.2.6-v39-release.ipa`（`v35`、`v38` 为同步前的本地修复验证包，未发布 Release）。
 - 在用户明确确认同步之前，对当前正式版本的每次本地修改或新增按 `v37-1`、`v37-2`…… 命名（产物 `LeapMore-v0.2.6-v37-1-<slug>.ipa` 等）；**只生成 `/workspace/` 下的本地安装包，不推送 GitHub、不发布 Release、不更新公开的下载链接与版本表**。
 - 用户确认同步时，才将这一批本地迭代合并为一个正式新版本并递增整数序号（下一次同步为 `v38`），推送代码、发布对应 Release 并更新文档；之后新的本地迭代从 `v38-1` 开始。
 - 应用内 `buildNumber` 可随每次本地改动递增以免缓存混淆，但与公开版本号的整数递增解耦。
-- **产物命名（自 v32-139 起）**：用户要求文件名去掉 `home`、`ios` 以免过长、看不到末尾版本号，格式统一为 `LeapMore-<应用内版本>-vN-<slug>.ipa` / `.zip`（正式版为 `LeapMore-v0.2.6-v37-release.ipa`，本地迭代如 `LeapMore-v0.2.5-v35-release.ipa`），效果图仍为 `vN-effect.png`；此前已交付的历史文件保留旧名，不做批量重命名。
+- **产物命名（自 v32-139 起）**：用户要求文件名去掉 `home`、`ios` 以免过长、看不到末尾版本号，格式统一为 `LeapMore-<应用内版本>-vN-<slug>.ipa` / `.zip`（正式版为 `LeapMore-v0.2.6-v39-release.ipa`，本地迭代如 `LeapMore-v0.2.6-v38-fix.ipa`），效果图仍为 `vN-effect.png`；此前已交付的历史文件保留旧名，不做批量重命名。
 
 ### 本地迭代记录
 
@@ -230,6 +230,17 @@
 - Build 67（`Assets.car` Zip 渐变）与 Build 68（`bytesPerRow=5472` 16 字节对齐）真机录屏均为整屏均匀纯白 `[255,254,255]`，无淡蓝灰渐变，说明 iOS CoreUI 拒绝加载由 `Deepmap2`（MLEC version=3、compression=11）改写为 `Zip` 的 `Splash` 图像并回退 `systemBackgroundColor`。
 - 结论：不改系统编译资源，正式交付回退 `v32-5-signed`（Build 63），保留 v32-1～v32-5 全部前端改动与跟随系统主题的启动屏行为；Build 66/67/68 启动图实验包归档，不作为交付版本。
 
+## v39 正式同步（0.2.6 / Build 212 / ios-home-v39）
+
+合并本地迭代 `v38`（Build 211，未发布）与 `v39`（Build 212），应用内与 App / Widget 两层 `CFBundleShortVersionString` 对齐 `0.2.6`、`CFBundleVersion` 均为 `212`，代码同步至 GitHub `v18-map023` 并发布 Release `ios-home-v39`。本版本仅改前端，沿用 v38 已由 Xcode 26.3 重编并校验的 App / `LeapWidget.appex` 二进制，代码段逐字节未变。
+
+- **首页提醒**：隐藏行驶中的常驻提醒条「行驶中，部分远程操作需停车挂 P 后执行 查看原因」；行驶中执行受限远程操作仍由原有逻辑拦截并弹出提示，不影响安全限制。
+- **哨兵模式**：图标重绘为图二样式的红色双环靶心（实心圆点 + 外环，`Icon.tsx` 新增 `sentry`），首页 / 小组件状态指示、车辆控制页图标与淡红底、哨兵滑块（单次开启 / 保持哨兵）统一为参考红 `#FF3D31`；状态文字按参考图保持深色，暗夜天空下图标改用 `#FF6B5E`。
+- **长按反馈**：在 `LeapPlugins.swift` 源码内恢复 `UIImpactFeedbackGenerator` 轻触 / 中触反馈（v37 重编覆盖了旧机器码注入），不触发蓝牙。
+- **后台恢复**：`RestoreCover` 原生快照仅冷启动撤下，后台唤醒保持至真实页面首帧就绪（`main.tsx` / `useIosGlassNavigation.ts` / `iosRestoreSnapshot.ts` / `App.tsx`），原生安全兜底延至 5s，不再闪现「正在载入…」。
+- **首页车模**：首页 2D / 3D 取景缩放上限收敛至 108%（`home.css`、`viewer/view.js` wrapper 51），车辆外观页仍保留 70%～120% 完整缩放；120% 时车顶不压电量条、车轮不压状态行。
+- **打包校验**：替换 `public` 前端资源、递增 App / Widget `Info.plist` 版本号后按 appex → App 顺序 ad-hoc 重签；879 App + 398 Appex 代码页哈希与两层 `CodeResources` 全匹配，App / Widget 代码段与 `Assets.car` 逐字节未变。产物 `LeapMore-v0.2.6-v39-release.ipa` / `.zip`（内容相同），8,527,251 字节，SHA-256 `e6dd716ccc4f33dae322c61b3e1e5e3e4fee66a5367f39d9b325bb00bfc1ed20`，附 `v39-screenshots.png`（首页行驶提醒隐藏 + 哨兵红色靶心与车辆控制页）。
+
 ## v37 正式同步（0.2.6 / Build 210 / ios-home-v37）
 
 同步上游 `v0.2.6`（31 个文件，提交 `61487f8`），应用内与 App / Widget 两层 `CFBundleShortVersionString` 对齐 `0.2.6`、`CFBundleVersion` 均为 `210`；本分支 iOS 原生 App / Widget 二进制由 GitHub Actions（Xcode 26.3 / iOS 26.2 SDK）重编后一并替换，发布 Release `ios-home-v37`。本改版全部定制（底部四 tab 恢复、转场快照按路由隔离、充电详情与地图深浅色、行驶联动实测轮心与锁相机）均保留；上游 0.2.6 的 Android / 鸿蒙原生改动不涉及 iOS 安装包。
@@ -259,6 +270,7 @@
 
 ## 验证
 
+- v39-release（Build 212）：`npm run build`、`npm run typecheck` 与 `npm test` 426 项全过；基于 v38 原生二进制重签并替换 `public` 32 个条目并更新两层 Info.plist / 签名，879 App + 398 Appex 代码页哈希与两层 `CodeResources` 全匹配，代码段逐字节未变；CDP 实际渲染验证首页行驶中无提醒条、哨兵状态图标与车辆控制页红色靶心 / 滑块 / 小组件预览，生成 `v39-screenshots.png`。
 - v37-release（Build 210）：`npm run build` 与 `npm test` 426 项全过；GitHub Actions `Build LeapMore App binary`（run `53240757944`）成功产出本分支 Xcode 26.3 重编的 App 与 `LeapWidget.appex`，替换后两层 ad-hoc 签名、CodeResources 与 879 App + 398 Appex 代码页哈希全匹配；CDP 实际渲染首页浅色与车辆外观浅 / 深页面核对通过，生成 `v37-effect.png`。注：`Build LeapWidget only` 单独工作流在 macos-26 上因 `-target` 与 `-derivedDataPath` 组合报 `xcodebuild: error: The flag -scheme, -testProductsPath, or -xctestrun is required when specifying -derivedDataPath`，已改由 App scheme 一并编译并上传 appex（`.github/workflows/build-app.yml` 增加 `LeapWidget.appex` 上传路径）。
 - v36-release（Build 209）：`npm run build` 与 `npm test` 421 项通过（含 `tests/ios-snapshot-patch.test.ts`）；正式 IPA 两层 ad-hoc 签名与全部代码页哈希核验通过，用户真机确认「我的 → 车辆外观」「我的 → 缓存管理」两条手势返回路径均不再闪出其他页面画面，问题已修复。
 - v34-release（Build 207）：`npm run build` 与 `npm test` 420 项通过；正式 IPA 两层 ad-hoc 签名与全部代码页哈希核验通过，已由用户真机确认 v32-139 / v32-146 / v32-149 修复后统一发布。
