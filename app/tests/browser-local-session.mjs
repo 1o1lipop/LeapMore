@@ -2333,7 +2333,7 @@ sessionTests: try {
         })()`);
         await until(tab, '!document.querySelector(".location-page").textContent.includes("未配置高德 Key")');
       }
-      assert.equal(await tab.run("document.querySelector('.driving-notice a')?.getAttribute('href')"), '#/driving-lock');
+      assert.equal(await tab.run('!!document.querySelector(".driving-notice")'), false);
       assert.equal(reverseLookups.length, geocodesBeforeDriving);
       if (second === 12) await tab.run(`(async () => {
         await (await import('/src/platform/secure.ts')).secureRemove('amap-key');

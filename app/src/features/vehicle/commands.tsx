@@ -703,8 +703,8 @@ export function useCommands() { return useContext(Context)!; }
 export function ControlNotice() {
   const { reason } = useCommands();
   const blocked = reason();
-  if (blocked?.[1] === '/driving-lock') return <p className="driving-notice" role="status"><Icon name="alert" size={15} /><span>{blocked[0]}</span><Link className="link" to={blocked[1]}>{blocked[2]}</Link></p>;
-  if (!blocked) return null;
+  // 行驶中的常驻提醒不再显示；远程操作仍由 reason() 拦截并提示，避免误触。
+  if (!blocked || blocked[1] === '/driving-lock') return null;
   const Destination = blocked[1] === '/vehicle-access' ? ChildPageLink : Link;
   return <Hint kind="warn" icon="alert"><span>{blocked[0]}</span> <Destination className="link" to={blocked[1]}>{blocked[2]}</Destination></Hint>;
 }

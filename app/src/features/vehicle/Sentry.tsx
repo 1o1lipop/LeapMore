@@ -7,7 +7,7 @@ import { useVehicleControls } from './controls';
 
 export function SentryIndicator() {
   const { keepSentry } = useVehicleControls();
-  return <span className="sentry-indicator">{keepSentry ? '保持哨兵' : '哨兵模式'}</span>;
+  return <span className="sentry-indicator"><Icon name="sentry" size={14} />{keepSentry ? '保持哨兵' : '哨兵模式'}</span>;
 }
 
 function SentrySlider({ disabled }: { disabled: boolean }) {
@@ -69,7 +69,7 @@ export function SentryControl({ compact = false }: { compact?: boolean }) {
   const blocked = c.reason('sentry');
   const status = blocked?.[0] ?? (c.keepSentry ? c.sentry ? '保持哨兵' : '保持哨兵 · 本次未开启' : c.sentry ? '仅本次开启' : '已关闭');
   const row = <div className={compact ? 'sentry-compact' : 'sentry-row' + (blocked ? ' unavailable' : '')}>
-    {!compact && <span className="control-icon"><Icon name="shield" size={22} /></span>}
+    {!compact && <span className="control-icon"><Icon name="sentry" size={22} /></span>}
     <div className="sentry-label"><div className="sentry-compact-head"><strong>哨兵模式</strong>
       <button type="button" aria-label="哨兵模式说明" aria-expanded={!!info} onClick={e => setInfo(e.currentTarget)}><Icon name="info" size={16} /></button>
     </div><small>{status}</small></div>

@@ -60,7 +60,7 @@ html[data-theme=dark] .widget-desktop { background: linear-gradient(145deg,#2434
 .widget-condition { flex: none; gap: 4px; }
 .widget-condition::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--widget-power); }
 .widget-state[data-stale] .widget-condition::before { background: var(--widget-muted); }
-.widget .sentry-indicator { --sentry-ink: var(--widget-sentry); font-size: inherit; }
+.widget .sentry-indicator { --sentry-ink: var(--widget-sentry); color: var(--widget-ink); font-size: inherit; }
 .widget-main { flex: 1; min-height: 0; gap: 4px; }
 .widget-range { display: grid; align-content: center; gap: 4px; white-space: nowrap; }
 .widget-stat { width: max-content; }
