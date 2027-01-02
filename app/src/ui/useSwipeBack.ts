@@ -158,7 +158,12 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       const timing: KeyframeAnimationOptions = { ...travel, fill: 'both' };
       const started = performance.now();
       const main = child.animate([childFrame(from), childFrame(to)], timing);
-      animations = [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
+      animations = [main];
+      // The live front view holds the resident WebGL iframe. Translating it on
+      // every slide forces WKWebView to recomposite the 3D layer for the whole
+      // 320ms and makes the slide stutter. Keep the parallax only for inert
+      // 2D snapshots; on a plain Back the home page simply stays put.
+      if (parent !== front) animations.push(parent.animate([parentFrame(from), parentFrame(to)], timing));
       if (ios) dim(child !== front).style.opacity = String(dimOpacity(to));
       // Yield the GPU to the native transition clock: a rolling 3D WebGL loop
       // competing with the WAAPI slide is what makes the animation stutter.

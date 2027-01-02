@@ -43,7 +43,10 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
       // is harmless, and letting a stale handoff node block position()
       // permanently is what left the car squashed on return home.
       const blocking = document.querySelector('.page-staging, .page-entering, .page-leaving, .swipe-back-previewing');
-      if (blocking) { if (probing) probeSceneBox(fmt(slot!.getBoundingClientRect()), lastSceneBox.current, 'blocked:' + blocking.className); return; }
+      if (blocking || document.documentElement.classList.contains('ios-transitioning')) {
+        if (probing) probeSceneBox(fmt(slot!.getBoundingClientRect()), lastSceneBox.current, 'blocked:' + (blocking?.className || 'ios-transitioning'));
+        return;
+      }
       const outer = container!.getBoundingClientRect();
       const box = slot!.getBoundingClientRect();
       const boxText = probing ? fmt(box) : '';
@@ -73,6 +76,17 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
         writeTimer = window.setTimeout(apply, 90);
       }
       function apply() {
+        // The 90ms debounce can land inside a WAAPI slide, when the slot rect
+        // is a transient composited box. Writing it reallocates the WebGL
+        // framebuffer mid-transition (glCanvas height jumping 487/437/418/390)
+        // and costs ~30-50ms on the slide's frame clock.
+        if (document.documentElement.classList.contains('ios-transitioning') ||
+          document.querySelector('.page-staging, .page-entering, .page-leaving, .swipe-back-previewing')) {
+          if (probing) probeSceneBox(fmt(slot!.getBoundingClientRect()), lastSceneBox.current, 'deferred:transition');
+          window.clearTimeout(writeTimer);
+          writeTimer = window.setTimeout(position, 90);
+          return;
+        }
         const live = slot!.getBoundingClientRect();
         if (live.width < 1 || live.height < 1) return;
         const outerNow = container!.getBoundingClientRect();
