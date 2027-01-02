@@ -617,7 +617,8 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     </picture>
   </div> : carImage;
   return <div className={(home ? 'home-model' : 'c3d-stage') + ' bg-' + background} data-model-status={status}
-    data-model-fallback={status === '2d' && visual.fallback || undefined}>
+    data-model-fallback={status === '2d' && visual.fallback || undefined}
+    data-motion={home && viewer && visual.motionLevel > 0 ? '' : undefined}>
     {files.model && status !== 'unavailable' && <Suspense fallback={null}>
       <ImportedModel key={files.selection.model?.revision} format={files.model.format} bytes={files.model.bytes}
         config={files.model.config} paint={files.selection.model?.paint?.hex ?? files.model.defaultColor} home={home}

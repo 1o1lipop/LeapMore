@@ -6,6 +6,7 @@ import { applyNativeSnapshot, capturePage } from './pageSnapshot';
 import { analyseSnapshotImage, applyModelInset, applyModelPatch, goodCarPatch, rememberGoodCar, removeModelPatch, visibleModelRect } from './iosSnapshotModel';
 import type { Rect } from './iosSnapshotModel';
 import { captureIosNativeSnapshot, hideIosTabBarNow, iosTabBarReady, iosTabBarSnapshotState, showIosTabBarNow } from './useIosGlassNavigation';
+import { homeModelMoving } from './homeMotion';
 import './pageTransition.css';
 
 const protectedControls = 'input, select, textarea, dialog, [role="slider"], [contenteditable], [data-no-swipe-back], .amap-view, .sample-timeline, .energy-plot, .model-orbit, .paint-picker, .wrap-editor, .trip-metrics-handle';
@@ -236,6 +237,9 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
           return;
         }
         if (!request) {
+          // The home wheels are rolling: native capture would freeze the 3D
+          // frames, so keep the previous preview bitmap and try again later.
+          if (homeModelMoving()) { timer = window.setTimeout(attempt, 700); return; }
           // Record where the viewport was when the bitmap was taken. Applying a
           // bitmap captured at a different scroll offset shifts the whole
           // outgoing page during a push/pop (e.g. the account header suddenly

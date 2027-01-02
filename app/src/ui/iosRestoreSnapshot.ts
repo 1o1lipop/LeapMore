@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef } from 'react';
 import { captureIosNativeSnapshot, hideIosRestoreCover, iosTabBarReady, setIosRestoreCover } from './useIosGlassNavigation';
+import { homeModelMoving } from './homeMotion';
 
 const LEGACY_KEYS = ['leapmore.restoreSnapshot', 'leapmore.restoreSnapshot.dark', 'leapmore.restoreSnapshot.light'];
 const MAX_BYTES = 1_000_000;
@@ -71,7 +72,17 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
   latest.current = { route, dark };
   useEffect(() => {
     if (!ready) return;
-    const save = (force = false) => void saveRestoreSnapshot(latest.current.route, latest.current.dark, force);
+    let retry: number | undefined;
+    const save = (force = false) => {
+      // Capturing while the home wheels roll costs a visible pause in the 3D
+      // animation; wait until the car is parked, then store the fresh frame.
+      if (homeModelMoving()) {
+        window.clearTimeout(retry);
+        retry = window.setTimeout(() => save(force), 2500);
+        return;
+      }
+      void saveRestoreSnapshot(latest.current.route, latest.current.dark, force);
+    };
     // Start after the first screen has settled so capture never slows launch.
     const timer = setTimeout(() => save(true), 1200);
     const interval = setInterval(() => save(), 8000);
@@ -92,6 +103,7 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
     document.addEventListener('visibilitychange', visibility);
     return () => {
       clearTimeout(timer);
+      clearTimeout(retry);
       clearInterval(interval);
       document.removeEventListener('visibilitychange', visibility);
     };
