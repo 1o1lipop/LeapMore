@@ -533,7 +533,9 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
       if (!raw || typeof raw !== 'object') return;
       const data = raw as Parameters<typeof viewerEvent>[0] & { ms?: number; t?: string };
       if (data.t === 'model-preview' && frame.current && (data as { frame?: unknown }).frame instanceof ImageBitmap) {
-        saveModelPreview(frame.current, (data as { frame: ImageBitmap }).frame);
+        const still = (data as { frame: ImageBitmap }).frame;
+        saveModelPreview(frame.current, still);
+        window.dispatchEvent(new CustomEvent('leapmore:poster-ready', { detail: still }));
         return;
       }
       if (data.t === 'perf-stat') {

@@ -22,7 +22,7 @@ export function capturePage(root: HTMLElement, viewport: HTMLElement, className:
     const bar = !tab && root.classList.contains('with-nav') && !root.hasAttribute('data-nav-concealed') && copyIosBar();
     if (bar) page.append(bar);
   }
-  page.querySelectorAll('dialog, iframe, video, .app-toast, .swipe-back-snapshot, .tab-swipe-snapshot, .vehicle-surfaces[hidden], .energy-screen[hidden]').forEach(node => node.remove());
+  page.querySelectorAll('dialog, iframe, video, .app-toast, .scene-transition-poster, .swipe-back-snapshot, .tab-swipe-snapshot, .vehicle-surfaces[hidden], .energy-screen[hidden]').forEach(node => node.remove());
   // A cloned page has no running animations or intersection callbacks.
   page.querySelectorAll('.dm-rolls').forEach(layer => layer.remove());
   page.querySelectorAll('[data-motion-wait]').forEach(mark => mark.removeAttribute('data-motion-wait'));

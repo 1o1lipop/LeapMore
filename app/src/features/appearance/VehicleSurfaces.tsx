@@ -16,6 +16,7 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
   const homeSlot = useRef<HTMLDivElement>(null);
   const appearanceSlot = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
+  const poster = useRef<HTMLCanvasElement>(null);
   const lastSceneBox = useRef('');
   function focusFace(face: Face) {
     scene.current?.querySelector('iframe')?.contentWindow?.postMessage({ t: 'wrap-face', face }, visual.cloud.data?.webId ? '*' : location.origin);
@@ -77,6 +78,39 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
     observer.observe(container);
     return () => observer.disconnect();
   }, [view, basicState]);
+  // During a page slide WebKit re-composites the whole WebGL iframe every
+  // frame, including its iframe layer and glass backdrop filters. Composite a
+  // 2D still of the same scene instead; the live iframe keeps rendering behind
+  // it and is revealed immediately when the transition finishes.
+  useEffect(() => {
+    const onPoster = (event: Event) => {
+      const frame = (event as CustomEvent<ImageBitmap>).detail;
+      const canvas = poster.current;
+      if (!canvas || !frame?.width || !frame.height) return;
+      const scale = Math.min(1, 480 / frame.width);
+      canvas.width = Math.max(1, Math.round(frame.width * scale));
+      canvas.height = Math.max(1, Math.round(frame.height * scale));
+      canvas.getContext('2d')?.drawImage(frame, 0, 0, canvas.width, canvas.height);
+      scene.current?.setAttribute('data-poster-ready', '1');
+    };
+    const onTransition = (event: Event) => {
+      const active = (event as CustomEvent<{ active: boolean }>).detail.active === true;
+      const canvas = poster.current, node = scene.current;
+      if (!active || !node || !node.hasAttribute('data-poster-ready') || !canvas?.height) {
+        node?.classList.remove('transition-poster');
+        return;
+      }
+      const box = node.getBoundingClientRect();
+      const match = box.height > 0 && Math.abs(canvas.width / canvas.height - box.width / box.height) < .15;
+      node.classList.toggle('transition-poster', match);
+    };
+    window.addEventListener('leapmore:poster-ready', onPoster);
+    window.addEventListener('leapmore:transition', onTransition);
+    return () => {
+      window.removeEventListener('leapmore:poster-ready', onPoster);
+      window.removeEventListener('leapmore:transition', onTransition);
+    };
+  }, []);
 
   return <>
     {!view && <div className="surfaces-cover" aria-hidden="true" />}
@@ -89,6 +123,7 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
         {view === 'appearance' && <AppearancePage active show={panel} setShow={setPanel} visual={visual} setPaused={setPaused} modelStatus={status} modelSlot={appearanceSlot} focusFace={focusFace} />}
       </div>
       <div className="vehicle-scene" ref={scene} hidden={basicState}>
+        <canvas className="scene-transition-poster" ref={poster} aria-hidden="true" />
         <VehicleModel visual={visual} home={atHome} editingWrap={view === 'appearance' && panel === 'wrap'} onStatus={setStatus} />
       </div>
     </div>

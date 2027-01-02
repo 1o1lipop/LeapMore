@@ -70,8 +70,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let animations: Animation[] = [];
     let resetTimer: number | undefined;
     let pendingTimer: number | undefined;
-    const gateTransition = (active: boolean) =>
+    const gateTransition = (active: boolean) => {
+      document.documentElement.classList.toggle('ios-transitioning', active);
       window.dispatchEvent(new CustomEvent('leapmore:transition', { detail: { active } }));
+    };
     function sweepDetached() {
       root.querySelectorAll<HTMLElement>('.swipe-back-snapshot.page-handoff').forEach(node => {
         if (node !== preview && node !== underlay && !layers.some(item => item.page === node))
@@ -154,13 +156,20 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         : ios ? iosSwipeTiming(width * remaining, width, speed)
         : { duration: 115 + 135 * remaining, easing: 'cubic-bezier(.22,.8,.3,1)' };
       const timing: KeyframeAnimationOptions = { ...travel, fill: 'both' };
+      const started = performance.now();
       const main = child.animate([childFrame(from), childFrame(to)], timing);
       animations = [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
-      if (ios) animations.push(dim(child !== front).animate([{ opacity: dimOpacity(from) }, { opacity: dimOpacity(to) }], timing));
+      if (ios) dim(child !== front).style.opacity = String(dimOpacity(to));
       // Yield the GPU to the native transition clock: a rolling 3D WebGL loop
       // competing with the WAAPI slide is what makes the animation stutter.
       gateTransition(true);
-      main.onfinish = () => { gateTransition(false); done(); };
+      main.onfinish = () => {
+        gateTransition(false);
+        shade?.style.removeProperty('opacity');
+        probeEvent('transition-end', { expectedMs: Math.round(travel.duration || 0),
+          actualMs: Math.round(performance.now() - started) });
+        done();
+      };
       probeEvent('transition', { mode: automatic ? 'auto' : 'gesture', ios, android,
         duration: Math.round(travel.duration || 0), from: round(from), to: round(to), parallax });
     }

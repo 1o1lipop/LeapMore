@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 60;
+const WRAPPER_VERSION = 61;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -57,7 +57,7 @@ function applyQuality() {
   // minutes. Cap the idle ratio and drop further while moving / transitioning.
   const idleCap=quality==='power'?1:software?1.5:1.85;
   const pixelBudget=Math.max(1,Math.sqrt(1400000/Math.max(1,innerWidth*innerHeight)));
-  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,transitionGate?1:moving?(software?1:1.25):Infinity);
+  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,transitionGate?1:moving?(software?1:1.15):Infinity);
   let resized=false;
   if(v.getTargetPixelRatio&&v.viewportSetter?.setViewport){
     if(ratioViewer!==v){
@@ -141,21 +141,21 @@ let previewEnabled=false, previewTimer=0, previewVersion=0, lastPreviewAt=0;
 function captureStill(immediate=false){
   clearTimeout(previewTimer);
   const version=++previewVersion;
-  if(!appViewer||!released||!canDraw()||!window.createImageBitmap)return;
+  if(!appViewer||!released||!canDraw()||!window.createImageBitmap||transitionGate)return;
   if(!previewEnabled&&!immediate)return;
   // While driving, refresh the poster less often; a click requests an
   // immediate frame so every page snapshot carries the current car.
   const interval=immediate?250:driveFrame?1500:600;
   const wait=Math.max(0,interval-(performance.now()-lastPreviewAt));
   previewTimer=setTimeout(async()=>{
-    if(!canDraw())return;
+    if(!canDraw()||transitionGate)return;
     try{
       if(!redraw(true))return;
       const src=window.viewer.renderer.domElement;
       // Scale from the canvas' own pixel dimensions so the still always keeps
       // the exact aspect ratio of the live WebGL frame, even during a layout pass.
       const srcW=src.width||src.clientWidth, srcH=src.height||src.clientHeight;
-      const scale=Math.min(1,720/Math.max(1,srcW));
+      const scale=Math.min(1,480/Math.max(1,srcW));
       const targetW=Math.max(1,Math.round(srcW*scale)), targetH=Math.max(1,Math.round(srcH*scale));
       let frame;
       try{
