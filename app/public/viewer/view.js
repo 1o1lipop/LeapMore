@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 55;
+const WRAPPER_VERSION = 56;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -105,21 +105,32 @@ function redraw(force){
   }finally{forcedDraw=prior}
   return true;
 }
-// Page-transition snapshots need one still frame of the live 3D canvas. Keep
-// readback throttled and disabled while driving so it never competes with the
-// WebGL road animation or makes the whole app feel sluggish.
+// Page-transition snapshots need one still frame of the live 3D canvas. Only
+// an explicit request from the parent triggers readback, throttled and capped
+// in resolution so GPU readback never stalls WebGL or the parent's animation.
 let previewEnabled=false, previewTimer=0, previewVersion=0, lastPreviewAt=0;
-function schedulePreview(delay=100){
+function schedulePreview(delay=0){
   clearTimeout(previewTimer);
   const version=++previewVersion;
   if(!previewEnabled||!released||!canDraw()||!window.createImageBitmap||driveFrame)return;
-  const wait=Math.max(delay,Math.max(0,300-(performance.now()-lastPreviewAt)));
+  const wait=Math.max(delay,Math.max(0,600-(performance.now()-lastPreviewAt)));
   previewTimer=setTimeout(async()=>{
     if(!previewEnabled||!canDraw()||driveFrame)return;
     try{
       if(!redraw(true))return;
-      const frame=await createImageBitmap(window.viewer.renderer.domElement);
-      if(version!==previewVersion||!canDraw()){frame.close();return}
+      const src=window.viewer.renderer.domElement;
+      const cssW=src.clientWidth||src.width, cssH=src.clientHeight||src.height;
+      const scale=Math.min(1.5,720/Math.max(1,cssW));
+      const targetW=Math.max(1,Math.round(cssW*scale)), targetH=Math.max(1,Math.round(cssH*scale));
+      let frame;
+      try{
+        frame=await createImageBitmap(src,{resizeWidth:targetW,resizeHeight:targetH,resizeQuality:'medium'});
+      }catch{
+        const c=document.createElement('canvas');c.width=targetW;c.height=targetH;
+        c.getContext('2d')?.drawImage(src,0,0,targetW,targetH);
+        frame=await createImageBitmap(c);
+      }
+      if(!frame||version!==previewVersion||!canDraw()){frame?.close();return}
       lastPreviewAt=performance.now();
       parent.postMessage({t:'model-preview',frame},parentOrigin,[frame]);
     }catch{/* An unavailable preview must never interrupt the live renderer. */}
@@ -1035,7 +1046,7 @@ function markMoving(wait=165){
   if(!moving){moving=true;applyQuality()}
   motionIdle=setTimeout(()=>{
     moving=false;
-    if(canDraw()){applyQuality();redraw();schedulePreview(0)}
+    if(canDraw()){applyQuality();redraw()}
   },wait);
 }
 function releaseOrbit(azimuth,pitch){
@@ -1085,7 +1096,6 @@ function resetOrbit(animate,face){
     orbitFrame=0;orbitZoom=end.radius/defaultOrbit.radius;
     if(homeView&&preferredZoom<1)placeOrbit(v,c,end);
     else{cameraAt(c,end);if(driveFrame)driveOrbit=cameraState(c);redraw();}
-    schedulePreview();
   }
   if(!animate||reduced?.matches||Math.abs(turn)+Math.abs(tilt)+Math.abs(end.radius-start.radius)<.01){finish();return;}
   markMoving(315);
@@ -1300,7 +1310,7 @@ window.addEventListener('resize',()=>{
       // Opening or closing the settings panel changes the preview's aspect ratio.
       if(configuredSurface==='appearance'&&desiredSurface===configuredSurface){
         stopOrbit();configureCamera();
-      }else{frameHomeSky();scheduleSurface();redraw();schedulePreview();}
+      }else{frameHomeSky();scheduleSurface();redraw();}
     }
   });
 });
@@ -1430,7 +1440,7 @@ async function applyAppearance(current, force=false){
     // Skip clearing an already unwrapped model. This otherwise submits an extra draw.
     if(value||wrapTexture||wrapConfig){wrapApplying++;try{await setWrap(value)}catch{}finally{wrapApplying--}}
   }
-  if(current===appearance){appliedAppearance=current;schedulePreview()}
+  if(current===appearance)appliedAppearance=current;
 }
 function updateVisibility(){
   if(pose.snapshot&&(pose.demist||appliedPose.demist))applyPose();
@@ -1503,8 +1513,6 @@ window.addEventListener("message",ev=>{
     const visible=d.visible===true;
     if(hostVisible!==visible){
       hostVisible=visible;updateVisibility();
-      // Keep readback off the critical path while the parent slides back in.
-      schedulePreview(400);
     }
   }else if(d.t==="appearance"&&appViewer){
     if(typeof d.wrap!=="string"||!Object.hasOwn(bootColors,d.background)||!(d.paint===""||/^#[0-9a-f]{6}$/i.test(d.paint)))return;

@@ -561,7 +561,7 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     request();
     reduced.addEventListener('change', request);
     return () => reduced.removeEventListener('change', request);
-  }, [viewer, isolated, visible, status, surface, appearance, tireView, visual.pose, visual.motionLevel]);
+  }, [viewer, isolated, visible, status, surface, appearance, tireView, visual.motionLevel]);
   useEffect(() => {
     if (!backendPreview || !viewer || phase !== 'loading') return;
     const pending = viewerWait(() => { trace?.('timeout'); setPhase('timeout'); });

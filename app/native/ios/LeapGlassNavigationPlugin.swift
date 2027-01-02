@@ -14,18 +14,31 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
 
     override func load() {
         super.load()
-        // iOS shows a circular text-loupe magnifier on double-tap in WKWebView.
-        // Disable only those recognizers, leaving scrolling and zoom intact.
-        for delay in [0.1, 0.5] {
+        // WebKit installs its double-tap loupe/zoom recognizers on internal
+        // subviews of the WKWebView, not on the web view itself. Walk the whole
+        // view tree so no empty magnifier capsule can appear on double-tap,
+        // while single taps, scrolling and pinch zoom stay untouched.
+        for delay in [0.1, 0.5, 1.5] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let webView = self?.bridge?.webView else { return }
-                for recognizer in webView.gestureRecognizers ?? [] {
-                    let name = String(describing: type(of: recognizer)).lowercased()
-                    if name.contains("loupe") || name.contains("magnif") {
-                        recognizer.isEnabled = false
-                    }
-                }
+                webView.scrollView.minimumZoomScale = 1
+                webView.scrollView.maximumZoomScale = 1
+                Self.disableDoubleTapLoupe(in: webView)
             }
+        }
+    }
+
+    private static func disableDoubleTapLoupe(in root: UIView) {
+        for recognizer in root.gestureRecognizers ?? [] {
+            let name = String(describing: type(of: recognizer)).lowercased()
+            let taps = (recognizer as? UITapGestureRecognizer)?.numberOfTapsRequired ?? 0
+            let doubleTap = taps >= 2
+            if doubleTap || name.contains("loupe") || name.contains("magnif") {
+                recognizer.isEnabled = false
+            }
+        }
+        for subview in root.subviews {
+            disableDoubleTapLoupe(in: subview)
         }
     }
 

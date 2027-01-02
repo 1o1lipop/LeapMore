@@ -38,7 +38,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     const platform = Capacitor.getPlatform();
     const ios = platform === 'ios';
     const android = platform === 'android' || platform === 'openharmony', native = platform === 'ios' || android;
-    const parallax = android ? .09 : .30;
+    const parallax = android ? .09 : .16;
     const index = window.history.state?.idx;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     // Only commit the snapshot once the router actually reaches its destination.
