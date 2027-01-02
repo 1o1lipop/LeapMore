@@ -30,10 +30,22 @@ final class LeapCarScenePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHand
     private var lastFrame: CGRect?
 
     deinit {
-        carView?.configuration.userContentController.removeScriptMessageHandler(forName: "leapCarNative")
+        let view = carView
+        DispatchQueue.main.async {
+            view?.configuration.userContentController.removeScriptMessageHandler(forName: "leapCarNative")
+        }
     }
 
+    /// WKWebViewConfiguration / WKWebView (and UIKit view hierarchy changes)
+    /// must run on the main thread. Capacitor invokes plugin methods on its
+    /// "bridge" serial queue; initialising WKWebView there makes iOS 16 WebKit
+    /// trap inside WKWebpagePreferences.init -> captivePortalModeObservers.
     private func ensureView() -> WKWebView? {
+        if Thread.isMainThread { return ensureViewOnMain() }
+        return DispatchQueue.main.sync { ensureViewOnMain() }
+    }
+
+    private func ensureViewOnMain() -> WKWebView? {
         if let existing = carView { return existing }
         guard let parent = bridge?.viewController, let uiWebView = bridge?.webView else { return nil }
         let config = WKWebViewConfiguration()
@@ -54,7 +66,7 @@ final class LeapCarScenePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHand
     }
 
     @objc func attach(_ call: CAPPluginCall) {
-        guard let urlString = call.getString("url"), let view = ensureView() else {
+        guard let urlString = call.getString("url") else {
             call.resolve(["attached": false])
             return
         }
@@ -78,6 +90,10 @@ final class LeapCarScenePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHand
         }
         let access = file.deletingLastPathComponent().deletingLastPathComponent()
         DispatchQueue.main.async {
+            guard let view = self.ensureView() else {
+                call.resolve(["attached": false])
+                return
+            }
             if self.lastURL != urlString {
                 self.lastURL = urlString
                 view.loadFileURL(file, allowingReadAccessTo: access)
