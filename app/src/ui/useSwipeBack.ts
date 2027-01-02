@@ -5,7 +5,7 @@ import { pageNavigationEvent } from './pageNavigation';
 import { capturePage, releaseSnapshot } from './pageSnapshot';
 import { iosSwipeTiming, motionTiming } from './iosMotion';
 import { probeEvent } from './perfProbe';
-import { nativeTransitionAvailable, nativeCapture, nativeSlide, onNativeBack } from './nativeTransition';
+import { nativeTransitionAvailable, nativeCapture, nativeSlide, nativeFinish, nativeCancel, onNativeBack, listenNativeDiag } from './nativeTransition';
 import './pageTransition.css';
 
 const protectedControls = 'input, select, textarea, dialog, [role="slider"], [contenteditable], [data-no-swipe-back], .amap-view, .sample-timeline, .energy-plot, .model-orbit, .paint-picker, .wrap-editor, .trip-metrics-handle';
@@ -162,14 +162,25 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       };
       gateTransition(true);
       if (automatic && ios && nativeTransitionAvailable()) {
-        // One UIKit snapshot carries the outgoing page; CoreAnimation slides it
-        // above a completely still WKWebView. Any capture failure falls back to
-        // the existing WAAPI slide.
+        // True iOS hierarchy push/pop on a single WKWebView:
+        //   enter: bitmap of the NEW page slides in from +width over the still old page.
+        //   back:  bitmap of the CURRENT page slides out to +width over the still parent.
+        // The live WKWebView never moves; only one native bitmap animates.
         const direction: 'enter' | 'back' = arrival?.back ? 'back' : 'enter';
-        const captureSource = direction === 'enter' ? parent : child;
-        const revealLayer = direction === 'enter' ? child : parent;
+        // Back requires an inert parent snapshot underneath; without one the
+        // left edge would reveal the departing page itself.
+        if (direction === 'back' && parent === front) {
+          runWaapi();
+          probeEvent('transition', { mode: 'auto', ios, android,
+            duration: Math.round(travel.duration || 0), from: round(from), to: round(to), parallax });
+          return;
+        }
+        const captureSource = child;
+        const revealLayer = parent;
         const restore = () => {
           captureSource.style.removeProperty('z-index');
+          captureSource.style.removeProperty('visibility');
+          captureSource.style.removeProperty('opacity');
           captureSource.style.removeProperty('transform');
           revealLayer.style.removeProperty('z-index');
           revealLayer.style.removeProperty('transform');
@@ -177,6 +188,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         };
         const runNative = async () => {
           captureSource.style.removeProperty('transform');
+          captureSource.style.removeProperty('visibility');
           captureSource.style.zIndex = '20';
           if (captureSource !== front) captureSource.classList.add('page-handoff');
           revealLayer.style.removeProperty('transform');
@@ -186,13 +198,15 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
           try { shot = await nativeCapture(); } catch { restore(); return false; }
           if (!shot.ok) { restore(); return false; }
           probeEvent('native-capture', { direction });
-          if (captureSource !== front) captureSource.remove();
-          else captureSource.style.zIndex = '0';
+          // Hide the foreground DOM so the native bitmap is the only moving
+          // layer and the still parent shows underneath it.
+          captureSource.style.visibility = 'hidden';
           await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
           let moved: { ok?: boolean };
           try { moved = await nativeSlide(direction, (travel.duration || 320) / 1000); }
           catch { moved = { ok: false }; }
           probeEvent('native-slide', { direction, ok: moved.ok === true });
+          if (moved.ok === true) restore();
           return moved.ok === true;
         };
         runNative().then(ok => {
@@ -215,7 +229,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         // The gesture already travelled the whole distance. Keep its opaque
         // last frame through the router commit and the first live WebKit paint.
         page.classList.add('page-handoff');
-        afterPaint(reset);
+        afterPaint(() => { reset(); nativeFinish(); });
       } else if (arrival.back) {
         page.classList.add('page-leaving');
         // While the home renderer resumes behind the departing page, slide
@@ -440,7 +454,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         reset();
         const link = visibleBackLink(root), href = link?.getAttribute('href');
         const saved = layers.at(-1);
-        if (!link || !href || !saved || saved.from !== href || reduced.matches) return;
+        if (!link || !href || !saved || saved.from !== href || reduced.matches) {
+          nativeCancel();
+          return;
+        }
         preview = attach(saved);
         nativeGestureLink = link;
         nativeGestureHref = href;
@@ -449,24 +466,28 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       } else if (phase === 'committed') {
         const link = nativeGestureLink, href = nativeGestureHref;
         nativeGestureLink = nativeGestureHref = undefined;
-        if (!link || !href) { reset(); return; }
+        if (!link || !href) { reset(); nativeFinish(); return; }
         const saved = layers.at(-1);
         if (saved && saved.page === preview && saved.from === href) {
           pending.current = { ...saved, to: href, back: true, settled: true };
         }
-        reset();
+        // Keep the parent snapshot visible until the home route paints; the
+        // settled arrival branch resets it and releases the native bitmap.
         link.click();
       } else {
         nativeGestureLink = nativeGestureHref = undefined;
         reset();
+        nativeFinish();
       }
     });
+    const offDiag = listenNativeDiag();
     document.addEventListener('visibilitychange', onVisibilityChange);
     reduced.addEventListener('change', reset);
     window.addEventListener('resize', reset);
     return () => {
       reset();
       offNativeBack();
+      offDiag();
       window.clearTimeout(pendingTimer);
       observer?.disconnect();
       root.removeEventListener('click', capture, true);

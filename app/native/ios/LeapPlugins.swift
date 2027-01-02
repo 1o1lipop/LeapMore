@@ -110,6 +110,9 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
         // stays frozen. On snapshot failure, fall back to the JS edgeback path.
         if gesture.state == .began, presentedViewController == nil, !nativeDragging {
             nativeDragging = LeapNativeTransition.shared.capture()
+            let reason = LeapNativeTransition.shared.lastError
+            bridge?.triggerWindowJSEvent(eventName: "leapmore:native-diag",
+                data: "{\"stage\":\"began\",\"ok\":\(nativeDragging ? "true" : "false"),\"reason\":\"\(reason)\"}")
             if nativeDragging {
                 bridge?.triggerWindowJSEvent(eventName: "leapmore:nativeback", data: "{\"phase\":\"began\"}")
                 return
