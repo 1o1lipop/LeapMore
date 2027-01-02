@@ -108,20 +108,51 @@ export function analyseSnapshotImage(image: HTMLImageElement, rect?: Rect | null
   return { carOk, darkRatio, edgeRatio, carTile, carRect };
 }
 
-type GoodCar = { tile: string; rect: Rect; scope: string; width: number; route: string };
+// A native bitmap bakes the whole page layout at capture time. Home now keeps
+// its layout alive while covered (the vehicle surfaces stay mounted), and the
+// driving notice / status row can appear or disappear while another page is
+// open. Reusing an older bitmap then paints a page whose cards sit tens of
+// pixels away from the live DOM, which read as the whole home jumping down on
+// leave and up on return. Stamp a few layout anchors and only reuse a bitmap
+// (or car crop) whose layout still matches.
+export function pageLayoutStamp(viewport?: HTMLElement | null): string {
+  const view = viewport ?? document.querySelector<HTMLElement>('.app-view');
+  const scroll = view?.scrollTop ?? 0;
+  const part = (selector: string) => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el || el.closest('.swipe-back-snapshot')) return '-';
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return '-';
+    return `${Math.round(r.top + scroll)}:${Math.round(r.height)}`;
+  };
+  return [part('.vehicle-surfaces'), part('.home .hero'), part('.home-cards'), part('.home-entries'), part('.page')].join('|');
+}
+
+// The car crop only depends on the hero/model slot, not on cards below it, so
+// a notice appearing under the hero must not discard a perfectly aligned crop.
+export function modelLayoutStamp(viewport?: HTMLElement | null): string {
+  const view = viewport ?? document.querySelector<HTMLElement>('.app-view');
+  const scroll = view?.scrollTop ?? 0;
+  const rect = visibleModelRect();
+  if (!rect) return '-';
+  return `${Math.round(rect.x)}:${Math.round(rect.y + scroll)}:${Math.round(rect.w)}:${Math.round(rect.h)}`;
+}
+
+type GoodCar = { tile: string; rect: Rect; scope: string; width: number; route: string; stamp?: string };
 let goodCar: GoodCar | undefined;
 
-export function rememberGoodCar(check: ModelCheck, rect: Rect | null, scope: string, viewportWidth: number, route: string) {
+export function rememberGoodCar(check: ModelCheck, rect: Rect | null, scope: string, viewportWidth: number, route: string, stamp?: string) {
   if (!rect || !check.carOk || !check.carTile) return;
   const area = check.carRect ?? rect;
-  goodCar = { tile: check.carTile, rect: { ...area }, scope, width: viewportWidth, route };
+  goodCar = { tile: check.carTile, rect: { ...area }, scope, width: viewportWidth, route, stamp };
 }
 
 // A crop taken on the Appearance page (which includes its HUD and hero frame)
 // must never be pasted onto a Mine-page transition preview. Scope the cached
-// patch to the route it was captured from.
-export function goodCarPatch(scope: string, viewportWidth: number, route: string): { tile: string; rect: Rect } | undefined {
+// patch to the route it was captured from, and to the layout it was cropped at.
+export function goodCarPatch(scope: string, viewportWidth: number, route: string, stamp?: string): { tile: string; rect: Rect } | undefined {
   if (!goodCar || goodCar.scope !== scope || goodCar.width !== viewportWidth || goodCar.route !== route) return undefined;
+  if (stamp !== undefined && goodCar.stamp !== undefined && goodCar.stamp !== stamp) return undefined;
   return { tile: goodCar.tile, rect: goodCar.rect };
 }
 

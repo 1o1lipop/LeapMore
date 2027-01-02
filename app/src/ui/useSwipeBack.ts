@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { pageNavigationEvent } from './pageNavigation';
 import { applyNativeSnapshot, capturePage } from './pageSnapshot';
-import { analyseSnapshotImage, applyModelInset, applyModelPatch, goodCarPatch, rememberGoodCar, removeModelPatch, visibleModelRect } from './iosSnapshotModel';
+import { analyseSnapshotImage, applyModelInset, applyModelPatch, goodCarPatch, modelLayoutStamp, pageLayoutStamp, rememberGoodCar, removeModelPatch, visibleModelRect } from './iosSnapshotModel';
 import type { Rect } from './iosSnapshotModel';
 import { captureIosNativeSnapshot, hideIosTabBarNow, iosTabBarReady, iosTabBarSnapshotState, showIosTabBarNow } from './useIosGlassNavigation';
 import { homeModelMoving } from './homeMotion';
@@ -109,7 +109,7 @@ let lastNavigationAt = 0;
 // compositor for the first ~0.2s of the slide, so the push read as a flash.
 // WebKit occasionally omits the WebGL/iframe car from takeSnapshot; verify the
 // hero pixels and remember the last good car crop for transition patches.
-async function readySwipeImage(data: string, visualScope: string) {
+async function readySwipeImage(data: string, visualScope: string, layoutStamp: string, modelStamp: string) {
   try {
     const url = URL.createObjectURL(await (await fetch(data)).blob());
     const probe = new Image();
@@ -117,7 +117,7 @@ async function readySwipeImage(data: string, visualScope: string) {
     await probe.decode().catch(() => {});
     const rect = visibleModelRect();
     const check = analyseSnapshotImage(probe, rect, { width: window.innerWidth, height: window.innerHeight });
-    rememberGoodCar(check, rect, visualScope, window.innerWidth, location.hash);
+    rememberGoodCar(check, rect, visualScope, window.innerWidth, location.hash, modelStamp);
     return { url, carOk: check.carOk };
   } catch {
     return { url: data, carOk: true };
@@ -132,14 +132,14 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
   // side means visiting a detail page never revokes the home preview that is
   // still referenced by the back stack.
   const images = useRef({
-    entries: new Map<string, { url: string; ready: boolean; carOk: boolean; scrollTop: number; at: number }>(),
+    entries: new Map<string, { url: string; ready: boolean; carOk: boolean; scrollTop: number; at: number; stamp: string }>(),
     urls: new Set<string>(),
     // Latest composed bitmap per tab-bar route key. The live cache entry is
     // deleted whenever content refreshes; this fallback keeps the real UIKit
     // tab bar available for a push that starts during that recapture window.
     // Keyed by route/theme/tab state so a home bitmap can never be painted
     // under another tab's page (e.g. home flashing behind Mine -> Appearance).
-    lastBars: new Map<string, { url: string; scrollTop: number }>(),
+    lastBars: new Map<string, { url: string; scrollTop: number; stamp: string }>(),
   });
   const imageReferenced = (url: string) => showingImage.current === url || pending.current?.image === url ||
     stack.current.some(snapshot => snapshot.image === url) ||
@@ -157,15 +157,15 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (!store.urls.has(bar.url)) store.lastBars.delete(barKey);
     }
   };
-  const cacheImage = (key: string, url: string, ready: boolean, carOk: boolean, scrollTop: number) => {
+  const cacheImage = (key: string, url: string, ready: boolean, carOk: boolean, scrollTop: number, stamp: string) => {
     const store = images.current;
     const at = Date.now();
     warmSnapshot(url);
-    if (carOk && key.endsWith('|bar')) store.lastBars.set(key, { url, scrollTop });
+    if (carOk && key.endsWith('|bar')) store.lastBars.set(key, { url, scrollTop, stamp });
     const previous = store.entries.get(key);
-    if (previous?.url === url) { previous.ready = ready; previous.carOk = carOk; previous.scrollTop = scrollTop; previous.at = at; return; }
+    if (previous?.url === url) { previous.ready = ready; previous.carOk = carOk; previous.scrollTop = scrollTop; previous.at = at; previous.stamp = stamp; return; }
     store.entries.delete(key);
-    store.entries.set(key, { url, ready, carOk, scrollTop, at });
+    store.entries.set(key, { url, ready, carOk, scrollTop, at, stamp });
     store.urls.add(url);
     if (previous) pruneImages();
     while (store.entries.size > 12) {
@@ -199,6 +199,8 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let queued: string | undefined;
     let request: Promise<{ url: string; carOk: boolean } | undefined> | undefined;
     let requestedTop = 0;
+    let requestedStamp = '';
+    let requestedModelStamp = '';
     let attempts = 0;
     let failures = 0;
     let lastActivity = performance.now();
@@ -244,8 +246,11 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
           // bitmap captured at a different scroll offset shifts the whole
           // outgoing page during a push/pop (e.g. the account header suddenly
           // reappears when entering a settings subpage from mid-list).
-          requestedTop = screen.current?.querySelector<HTMLElement>('.app-view')?.scrollTop ?? 0;
-          request = captureIosNativeSnapshot().then(async data => data ? readySwipeImage(data, visualScope) : undefined).catch(() => undefined);
+          const viewport = screen.current?.querySelector<HTMLElement>('.app-view');
+          requestedTop = viewport?.scrollTop ?? 0;
+          requestedStamp = pageLayoutStamp(viewport);
+          requestedModelStamp = modelLayoutStamp(viewport);
+          request = captureIosNativeSnapshot().then(async data => data ? readySwipeImage(data, visualScope, requestedStamp, requestedModelStamp) : undefined).catch(() => undefined);
         }
         const current = request;
         void current.then(result => {
@@ -272,7 +277,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
             if (url.startsWith('blob:')) URL.revokeObjectURL(url);
             return;
           }
-          cacheImage(key, url, ready, true, requestedTop);
+          cacheImage(key, url, ready, true, requestedTop, requestedStamp);
         });
       };
       timer = window.setTimeout(attempt, delay);
@@ -290,9 +295,18 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     const contentObserver = new MutationObserver(records => {
       if (cancelled || reduced.matches || busy()) return;
       let changed = false;
+      let homeChanged = false;
+      const inSurfaces = (node: Node | null) => {
+        const el = node instanceof Element ? node : node?.parentElement;
+        return !!el?.closest('.vehicle-surfaces');
+      };
       for (const record of records) {
         const owner = record.target instanceof Element ? record.target : record.target.parentElement;
         if (owner?.closest(transientSnapshot)) continue;
+        const touchesHome = record.type === 'characterData'
+          ? inSurfaces(record.target)
+          : [...record.addedNodes, ...record.removedNodes].some(node => inSurfaces(node) || (node instanceof Element && !!node.querySelector('.vehicle-surfaces')));
+        if (touchesHome) homeChanged = true;
         if (record.type === 'characterData') { changed = true; break; }
         for (const node of record.addedNodes) {
           if (node instanceof Element && node.closest(transientSnapshot)) continue;
@@ -313,6 +327,18 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       // Drop the fallback for this route too: after a content refresh the old
       // bitmap no longer matches the live page and must not be painted over it.
       store.lastBars.delete(current);
+      // The kept-alive home surfaces (driving notice, status row) also update
+      // while another route is open. Invalidate the cached home bitmap so a
+      // stale layout is never painted onto the home transition clone.
+      if (homeChanged) {
+        const homePrefix = '#/home|';
+        for (const cacheKey of Array.from(store.entries.keys())) {
+          if (cacheKey.startsWith(homePrefix) && store.entries.delete(cacheKey)) pruneImages();
+        }
+        for (const cacheKey of Array.from(store.lastBars.keys())) {
+          if (cacheKey.startsWith(homePrefix)) store.lastBars.delete(cacheKey);
+        }
+      }
       window.clearTimeout(recapture);
       recapture = window.setTimeout(() => queue(160, true), 120);
     });
@@ -478,7 +504,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         // A hidden home iframe can drop its WebGL frame when the charging page
         // was open. Bridge the first frames of the pop with the last good car
         // crop, then hand straight back to the live canvas.
-        const patch = here === '#/home' ? goodCarPatch(visualScope, front.clientWidth, here) : undefined;
+        const patch = here === '#/home' ? goodCarPatch(visualScope, front.clientWidth, here, modelLayoutStamp(front)) : undefined;
         const host = patch ? front.querySelector<HTMLElement>('.home-model') : undefined;
         if (patch && host) applyModelInset(host, patch.tile, patch.rect);
         page.classList.add('page-leaving');
@@ -510,19 +536,23 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       const key = swipeImageKey(visualScope);
       const cached = images.current.entries.get(key);
       const lastBar = images.current.lastBars.get(key);
+      const stamp = pageLayoutStamp(front);
+      const modelStamp = modelLayoutStamp(front);
       // Reuse the native bitmap whenever it was taken at the current scroll
-      // offset. It carries the real UIKit tab bar, which the route change
-      // immediately hides, so skipping it would leave the bottom bare while
-      // the incoming page slides over the cloned home. A content refresh can
-      // momentarily drop the cache entry, so fall back to the last tab-bar
-      // bitmap until the new capture lands.
-      if (cached && cached.carOk && Math.abs(cached.scrollTop - snap.scrollTop) <= 2) {
+      // offset and layout. It carries the real UIKit tab bar, which the route
+      // change immediately hides, so skipping it would leave the bottom bare
+      // while the incoming page slides over the cloned home. A content refresh
+      // can momentarily drop the cache entry, so fall back to the last tab-bar
+      // bitmap until the new capture lands. A bitmap whose layout stamp no
+      // longer matches the live page would paste stale card positions over the
+      // clone (the home appeared to jump down on leave and up on return).
+      if (cached && cached.carOk && cached.stamp === stamp && Math.abs(cached.scrollTop - snap.scrollTop) <= 2) {
         snap.image = cached.url;
-      } else if (lastBar && Math.abs(lastBar.scrollTop - snap.scrollTop) <= 2) {
+      } else if (lastBar && lastBar.stamp === stamp && Math.abs(lastBar.scrollTop - snap.scrollTop) <= 2) {
         snap.image = lastBar.url;
       } else {
         snap.carPatch = hasVisibleModel(snap.page)
-          ? goodCarPatch(visualScope, front.clientWidth, here) : undefined;
+          ? goodCarPatch(visualScope, front.clientWidth, here, modelStamp) : undefined;
       }
       // Re-warm the exact bitmap this slide will display; the idle layer may
       // have moved on to another capture since this one was cached.
