@@ -137,7 +137,11 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
       if (!active || !listener || !masks) return;
       const { selected, dark, concealed } = current.current;
       const blocked = !!document.querySelector('dialog.anchored-dialog[open]');
-      if (concealed || pageHidden || document.hidden || document.querySelector('dialog[open]:not(.anchored-dialog), .page-leaving') ||
+      // A Back slide keeps the same selected tab, so the native tab bar stays
+      // put just like UITabBarController. Hiding it for .page-leaving forced a
+      // synchronous UIKit layer toggle at the exact frame the outgoing snapshot
+      // was removed, which showed up as a full-screen black flash on return.
+      if (concealed || pageHidden || document.hidden || document.querySelector('dialog[open]:not(.anchored-dialog)') ||
         (!blocked && document.querySelector('._dialog_overlay'))) {
         hide();
         return;

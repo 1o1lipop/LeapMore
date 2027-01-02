@@ -5,9 +5,17 @@ import { perfProbeEnabled, probeEvent } from './perfProbe';
 // Every retained snapshot owns cloned DOM and 2D poster canvases. Dropping the
 // node alone keeps its backing stores alive in WKWebView until GC, so repeated
 // navigation accumulates GPU textures and progressively slows every transition.
+// Zeroing a canvas that just left the compositor invalidates WKWebView's tile
+// backing for the whole view and shows up as a 3-5 frame full-screen black
+// flash right after a Back slide. Detach first, release the pixels only after
+// the frame has settled, when the node is no longer part of any layer tree.
 export function releaseSnapshot(node: HTMLElement) {
   node.remove();
-  node.querySelectorAll('canvas').forEach(canvas => { canvas.width = 0; canvas.height = 0; });
+  const canvases = node.querySelectorAll('canvas');
+  if (!canvases.length) return;
+  window.setTimeout(() => {
+    canvases.forEach(canvas => { canvas.width = 0; canvas.height = 0; });
+  }, 1500);
 }
 
 export function capturePage(root: HTMLElement, viewport: HTMLElement, className: string) {

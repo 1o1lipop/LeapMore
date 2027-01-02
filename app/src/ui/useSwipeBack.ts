@@ -164,7 +164,6 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       // competing with the WAAPI slide is what makes the animation stutter.
       gateTransition(true);
       main.onfinish = () => {
-        gateTransition(false);
         shade?.style.removeProperty('opacity');
         probeEvent('transition-end', { expectedMs: Math.round(travel.duration || 0),
           actualMs: Math.round(performance.now() - started) });
@@ -192,8 +191,9 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         }
         const leave = () => transition(page, underlay ?? front, front.clientWidth, 0, 1, () => {
           if (!underlay) { reset(); return; }
-          // Let the native bar resume while its stand-in still covers the tab.
-          releaseSnapshot(page);
+          // The leaving page is already offscreen. Remove it and the still
+          // covering home in one paint so WKWebView never composites a
+          // half-torn-down layer tree at the end of a Back slide.
           afterPaint(reset);
         });
         // Pay the cost of restoring the parent before starting the clock.

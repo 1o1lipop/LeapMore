@@ -106,9 +106,16 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
       const canvas = poster.current;
       if (!canvas || !frame?.width || !frame.height) return;
       const scale = Math.min(1, 480 / frame.width);
-      canvas.width = Math.max(1, Math.round(frame.width * scale));
-      canvas.height = Math.max(1, Math.round(frame.height * scale));
-      canvas.getContext('2d')?.drawImage(frame, 0, 0, canvas.width, canvas.height);
+      const width = Math.max(1, Math.round(frame.width * scale));
+      const height = Math.max(1, Math.round(frame.height * scale));
+      // Reassigning canvas dimensions reallocates its backing store even when
+      // the size is unchanged; a periodic still refresh could then blank the
+      // compositor for a frame right at the end of a slide.
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      canvas.getContext('2d')?.drawImage(frame, 0, 0, width, height);
       scene.current?.setAttribute('data-poster-ready', '1');
     };
     const onTransition = (event: Event) => {
