@@ -21,8 +21,8 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
   const atHome = view === 'home';
   const basicState = atHome && visual.mediaDenied && !visual.picture && !visual.files.usesModel;
   useEffect(() => {
-    if (atHome) setPaused(false);
-  }, [atHome]);
+    if (view !== 'appearance') setPaused(false);
+  }, [view]);
   useLayoutEffect(() => {
     const container = root.current, target = scene.current;
     const slot = view === 'home' ? homeSlot.current : view === 'appearance' ? appearanceSlot.current : null;

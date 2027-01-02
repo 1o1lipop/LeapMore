@@ -20,6 +20,9 @@ struct CardContent: View {
     let height: CGFloat
     var preview = false
     private var upperScale: CGFloat { CGFloat(min(1.15, max(0.85, item.upperScale ?? 1))) }
+    private var barHeight: CGFloat {
+        layout.actionHeight + (small || compact ? 0 : 3) + (layout.tight ? 1 : small || compact ? 3 : 5)
+    }
     private var shortDetails: Bool { compact || height / upperScale < 310 }
     private var bodyWidth: CGFloat { max(0, width - 2 * layout.contentSide) / upperScale }
     private var compact: Bool { layout.tier == 0 }
@@ -368,11 +371,23 @@ struct CardContent: View {
             .background {
                 if large && item.canLocate == true { mapBackground(mapImage) }
             }
-            .background(color("overview")).clipped()
+            .clipped()
             actions.padding(.horizontal, layout.side)
                 .padding(.top, small || compact ? 0 : 3)
                 .padding(.bottom, layout.tight ? 1 : small || compact ? 3 : 5)
-                .background(background).layoutPriority(1)
+                .layoutPriority(1)
+        }
+    }
+
+    // Render both bands in one WidgetKit layer so a theme change applies to both.
+    @ViewBuilder private var backdrop: some View {
+        if item.vehicleName?.isEmpty == false {
+            VStack(spacing: 0) {
+                color("overview")
+                background.frame(height: barHeight)
+            }
+        } else {
+            background
         }
     }
 
@@ -399,14 +414,14 @@ struct CardContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         if preview {
             // WidgetKit provides the container shape only inside a real widget.
-            content.background(background)
+            content.background { backdrop }
                 .clipShape(RoundedRectangle(cornerRadius: min(large ? 29 : 26, height * 0.2), style: .continuous))
         } else {
             let widget = content.clipShape(ContainerRelativeShape())
                 .widgetURL(URL(string: "com.leapmore.app://widget/action?action=open"))
             if #available(iOS 17.0, iOSApplicationExtension 17.0, *) {
-                widget.containerBackground(for: .widget) { ContainerRelativeShape().fill(background) }
-            } else { widget.background(background, in: ContainerRelativeShape()) }
+                widget.containerBackground(for: .widget) { backdrop.clipShape(ContainerRelativeShape()) }
+            } else { widget.background { backdrop.clipShape(ContainerRelativeShape()) } }
         }
     }
 }
