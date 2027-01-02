@@ -1,85 +1,61 @@
-/* One real page stack for the whole app. The home/appearance surfaces (and
-   their live 3D iframe) stay in a stationary underlay; every other visited
-   route is a real DOM layer kept mounted above it. A push slides the opaque
-   incoming layer in from the right, a pop slides the outgoing layer out to the
-   right, and nothing beneath ever unmounts, re-layouts, or gets replaced by a
-   frozen bitmap. Keeping the iframe's ancestor box fixed and never animating
-   multiple transform layers at once avoids WKWebView's native-layer rebuilds. */
-.app-screen.screen > .app-view.home-underlay { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
-.app-screen.screen > .app-view.home-underlay > .app-scroll-content > .vehicle-surfaces[data-view='off'] {
+:is(.page-staging,.page-entering) > .app-view {
   position: relative;
-  inset: auto;
-  z-index: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.app-screen.screen > .app-view.ios-page {
-  position: absolute;
-  inset: 0;
   z-index: 1;
   background: var(--bg);
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-.app-screen.screen:is(.with-nav, [data-route=trips], [data-route=charges]) > .app-view.ios-page[data-active='true']:not([data-route=home]):not([data-route=appearance]) {
-  background: var(--tab-wash) var(--bg);
-  background-size: 100% var(--sh);
-}
-/* Home and appearance paint through to the live underlay. Their stack entries
-   still exist so returning to them keeps the stack keys stable. */
-.app-screen.screen > .app-view.ios-page:is([data-route=home], [data-route=appearance]) {
-  background: transparent;
-  pointer-events: none;
-}
-.app-view.ios-page[data-active='false'],
-.app-view.ios-page.ios-page-exiting { pointer-events: none; }
-/* Opaque base for the climate page matches .surfaces-cover exactly, so the
-   cabin region never shows a seam or bleeds through mid-transition. */
-.app-screen[data-route=climate] > .app-view.ios-page[data-route=climate] { background: var(--bg); }
-.app-screen.screen > .app-view.ios-page.ios-page-animating {
-  z-index: 3;
-  box-shadow: -12px 0 30px rgba(0, 0, 0, .22);
-}
-.app-screen.screen:is([data-route=home], [data-route=appearance]) > .app-view.home-underlay { pointer-events: auto; }
-.app-screen.screen:not([data-route=home]):not([data-route=appearance]) > .app-view.home-underlay { pointer-events: none; }
-/* Keep the Web/Droid tab rail above the sliding page layers. */
-.app-screen.screen > .tabbar { z-index: 4; }
-/* While a push/pop reveals the stationary underlay, hide the opaque parked
-   cover (a sibling of the iframe, never an ancestor) so the live 3D shows. */
-.app-screen.screen:is(.page-entering, .page-leaving, .swipe-back-previewing) .surfaces-cover { opacity: 0; }
-
-/* Dims the receding page during iOS push/pop and interactive swipe-back. */
-.page-transition-dim {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: #000;
-  pointer-events: none;
-  opacity: 0;
+  box-shadow: -6px 0 24px #0003;
 }
 
-/* Legacy classes kept for tab-swipe / sheet-swipe helpers. */
-.swipe-back-snapshot { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.swipe-back-snapshot.page-leaving { z-index: 40; box-shadow: -1px 0 0 rgba(0, 0, 0, .07); }
-.swipe-back-snapshot * { animation: none !important; transition: none !important; }
-.tab-swipe-snapshot { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.tab-swipe-active > .app-view { position: relative; z-index: 1; }
-.tab-swipe-active:not(.home-screen) > .app-view { background: var(--bg); }
-
-/* iOS native 3D mode: the car viewer lives in its own WKWebView beneath the
-   UI WebView. Only the hero car slot paints through to it; .surfaces-cover and
-   every routed .ios-page stay opaque and cover it during slides. */
-html[data-native-car="1"] body,
-html[data-native-car="1"] #root,
-html[data-native-car="1"] .app-screen:is([data-route=home], [data-route=appearance]),
-html[data-native-car="1"] .screen.bg-sky .sb,
-html[data-native-car="1"] .app-view.home-underlay,
-html[data-native-car="1"] .app-view.home-underlay > .app-scroll-content,
-html[data-native-car="1"] .home-underlay .vehicle-surfaces,
-html[data-native-car="1"] .home-underlay .vehicle-scene,
-html[data-native-car="1"] .home-underlay .home-model,
-html[data-native-car="1"] .home-underlay .home-model::before,
-html[data-native-car="1"] .home-underlay .hero {
-  background: transparent !important;
+/* The travelling surface and settled screen must paint the same backdrop,
+   including the climate fill and the record detail gradient in either theme. */
+html[data-platform=ios] .app-screen:is(.page-staging,.page-entering,.swipe-back-previewing) > .app-view {
+  background: inherit;
 }
+
+.page-staging > .swipe-back-snapshot { z-index: 2; will-change: transform; }
+.page-staging > .app-view { pointer-events: none; }
+html[data-platform=ios] .swipe-back-snapshot:is(.page-leaving,.page-handoff) { will-change: transform; }
+html[data-platform=ios] .app-screen:is(.page-staging,.page-entering) > .app-view {
+  overflow: hidden;
+  will-change: transform;
+}
+.page-dim { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.swipe-back-snapshot.page-handoff { z-index: 38; }
+.model-preview { display: block; width: 100%; height: 100%; pointer-events: none; }
+.ios-bar-preview { position: absolute; inset: auto 0 0; width: 100%; z-index: 20; pointer-events: none; }
+
+.swipe-back-snapshot.page-leaving {
+  z-index: 40;
+  box-shadow: -6px 0 24px #0003;
+}
+
+/* Keep the measuring tab bar hidden when iOS owns the system bar. */
+.swipe-back-snapshot * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Android System WebView owns the two composited frames. Keep the bottom
+   navigation live during lateral tab changes, including the glass indicator. */
+:root[data-android-page]::view-transition { pointer-events: none; }
+:root[data-android-page^=tab] { view-transition-name: none; }
+:root[data-android-page^=tab] .app-screen > .app-view { view-transition-name: tab-content; }
+:root[data-android-page]::view-transition-group(*) { animation: none; }
+:root[data-android-page]::view-transition-old(*),
+:root[data-android-page]::view-transition-new(*) { mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-android-page=forward]::view-transition-old(root) { animation: android-recede 240ms var(--ease-out) both; }
+  :root[data-android-page=forward]::view-transition-new(root) { animation: android-enter 240ms var(--ease-out) both; }
+  :root[data-android-page=back]::view-transition-new(root) { animation: android-return 220ms var(--ease-out) both; }
+  :root[data-android-page=back]::view-transition-old(root) { z-index: 1; animation: android-leave 220ms var(--ease-out) both; }
+  :root[data-android-page=tab-next] { --tab-shift: 16px; }
+  :root[data-android-page=tab-previous] { --tab-shift: -16px; }
+  :root[data-android-page^=tab]::view-transition-old(tab-content) { animation: android-tab-out 120ms var(--ease-out) both; }
+  :root[data-android-page^=tab]::view-transition-new(tab-content) { animation: android-tab-in 180ms var(--ease-out) both; }
+}
+@keyframes android-enter { from { transform: translateX(16%); opacity: 0; } }
+@keyframes android-leave { to { transform: translateX(16%); opacity: 0; } }
+@keyframes android-recede { to { transform: translateX(-6%); opacity: .65; } }
+@keyframes android-return { from { transform: translateX(-6%); opacity: .65; } }
+@keyframes android-tab-in { from { transform: translateX(var(--tab-shift)); opacity: 0; } }
+@keyframes android-tab-out { to { transform: translateX(calc(-1 * var(--tab-shift))); opacity: 0; } }

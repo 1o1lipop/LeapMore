@@ -36,7 +36,6 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
         bridge?.registerPluginInstance(LeapSettingsPlugin())
         bridge?.registerPluginInstance(LeapMapPlugin())
         bridge?.registerPluginInstance(LeapGlassNavigationPlugin())
-        bridge?.registerPluginInstance(LeapCarScenePlugin())
         bridge?.registerPluginInstance(VehicleBluetoothPlugin())
         bridge?.registerPluginInstance(DelegatedVehicleBluetoothPlugin())
         bridge?.registerPluginInstance(LeapCheckInPlugin())
@@ -45,11 +44,6 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
             bridge?.registerPluginInstance(LeapTripPlugin())
         }
 
-        // The UI WebView is transparent over the hero car slot so the separate
-        // native 3D WebView mounted beneath it stays live through page slides.
-        webView?.isOpaque = false
-        webView?.backgroundColor = .clear
-        webView?.scrollView.backgroundColor = .clear
         webView?.addGestureRecognizer(edgeBack)
     }
 
@@ -104,7 +98,10 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
         let location = gesture.location(in: view)
         let originX = (location.x - translation.x - view.bounds.minX) / view.bounds.width
         let originY = (location.y - translation.y - view.bounds.minY) / view.bounds.height
-        bridge?.triggerWindowJSEvent(eventName: "leapmore:edgeback", data: "{\"edgePhase\":\"\(phase.rawValue)\",\"distance\":\(distance),\"originX\":\(originX),\"originY\":\(originY)}")
+        // The web process can receive the final two events in one batch.
+        // Use the recognizer's measured speed in points per millisecond.
+        let velocity = gesture.velocity(in: view).x / 1000
+        bridge?.triggerWindowJSEvent(eventName: "leapmore:edgeback", data: "{\"edgePhase\":\"\(phase.rawValue)\",\"distance\":\(distance),\"velocity\":\(velocity.isFinite ? velocity : 0),\"originX\":\(originX),\"originY\":\(originY)}")
     }
 }
 
@@ -514,9 +511,7 @@ final class LeapSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDel
 
     @objc func checkBluetooth(_ call: CAPPluginCall) {
         // Long-press / drag haptics share this Capacitor bridge so no extra
-        // plugin or permission prompt is involved. Keep the native Taptic
-        // implementation in source form: rebuilding the App binary on upstream
-        // sync used to drop the previously injected machine-code patch.
+        // plugin or permission prompt is involved.
         if let kind = call.getString("__haptic") {
             // 0 = off, 1 = light, 2 = medium (默认), 3 = strong; 缺省按 2 处理以兼容旧前端。
             let level = max(0, min(3, call.getInt("__hapticLevel") ?? 2))

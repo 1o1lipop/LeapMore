@@ -4,7 +4,6 @@ import { AppearancePage } from './pages';
 import type { AppearancePanel } from './pages';
 import { useHomeTileButtons, useVehicleVisual, VehicleModel } from './VehicleModel';
 import type { Face, ModelStatus } from './VehicleModel';
-import { postNativeCarMessage, setNativeCarFrame } from '../../ui/leapCarScene';
 
 export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance' | null; nightSky: boolean }) {
   const [paused, setPaused] = useState(false);
@@ -18,7 +17,6 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
   const scene = useRef<HTMLDivElement>(null);
   const lastSceneBox = useRef('');
   function focusFace(face: Face) {
-    if (postNativeCarMessage({ t: 'wrap-face', face })) return;
     scene.current?.querySelector('iframe')?.contentWindow?.postMessage({ t: 'wrap-face', face }, visual.cloud.data?.webId ? '*' : location.origin);
   }
   const atHome = view === 'home';
@@ -46,9 +44,6 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
       lastSceneBox.current = stamp;
       target!.style.setProperty('--scene-top', top + 'px');
       Object.assign(target!.style, { top: top + 'px', left: left + 'px', width: box.width + 'px', height: box.height + 'px' });
-      // The native car WKWebView sits beneath the transparent UI WebView and
-      // follows exactly the same slot box in viewport coordinates.
-      setNativeCarFrame({ x: outer.left + left, y: outer.top + top, width: box.width, height: box.height });
     }
     position();
     const observer = new ResizeObserver(position);

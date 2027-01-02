@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
@@ -9,76 +9,24 @@ const bridge = registerPlugin<{
     visible: true; dark: boolean; iconMasks?: string[]; selected: number;
     systemTabBar: true; blocked: boolean; tint?: number;
   }): Promise<{ system?: boolean }>;
-  snapshot(): Promise<{ image?: string }>;
-  setRestoreCover(options: { image: string; dark?: boolean }): Promise<void>;
-  hideRestoreCover(options?: { launchOnly?: boolean }): Promise<void>;
+  preview(): Promise<{ image?: string; height?: number }>;
   addListener(event: 'systemTabSelected', listener: (data: { index: number }) => void): Promise<PluginListenerHandle>;
 }>(name);
 
-// The compositor snapshot includes WebGL canvases and the UIKit tab bar,
-// neither of which survives a DOM clone used for swipe-back previews.
-export function captureIosNativeSnapshot(): Promise<string | undefined> {
-  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve(undefined);
-  return bridge.snapshot().then(result => result.image).catch(() => undefined);
-}
-
-// Hand the composed screen to the native window. iOS can drop a suspended
-// WebView's composited layers, so the native cover hides the black gap while
-// the page resumes (or reloads) in the background.
-export function setIosRestoreCover(image: string, dark: boolean): Promise<void> {
-  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
-  return bridge.setRestoreCover({ image, dark }).catch(() => undefined);
-}
-
-export function hideIosRestoreCover(): Promise<void> {
-  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
-  return bridge.hideRestoreCover().catch(() => undefined);
-}
-
-// Cold start: only remove the static launch background. A background-restore
-// snapshot must remain visible until the actual route has painted (App.tsx's
-// first-frame observer calls hideIosRestoreCover then), so dismissing every
-// cover on React mount would expose a reloading / "正在载入…" white screen.
-export function dismissLaunchCoverIos(): Promise<void> {
-  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
-  return bridge.hideRestoreCover({ launchOnly: true }).catch(() => undefined);
-}
-
-// The compositor snapshot only contains the UIKit tab bar once `update` has
-// been applied. Idle previews wait for this so they never cache a bare page.
-let tabBarOwner: symbol | undefined;
-let tabBarVisible = false;
-// Drops the native bar synchronously from the transition's own layout commit,
-// before React effects or animation frames can lag a frame behind the slide.
-let immediateHide: (() => void) | undefined;
-export function hideIosTabBarNow() {
-  immediateHide?.();
-}
-// Dismiss a modal synchronously from its own gesture handler instead of waiting
-// for React to unmount the dialog: the native tab bar then returns in the same
-// frame the scrim is removed, with no blank gap after the sheet leaves screen.
-let immediateSync: (() => void) | undefined;
-export function syncIosTabBarNow() {
-  immediateSync?.();
-}
-// A committed swipe-back shows the native tab bar in the same task as the
-// release gesture, before the router unmounts the child page. Until the route
-// reaches a main tab, ordinary update() calls must not hide it again.
-let immediateShow: ((selected: number) => void) | undefined;
-export function showIosTabBarNow(selected: number) {
-  immediateShow?.(selected);
-}
-const tabBarWanted = () => !!document.querySelector('.app-screen.with-nav:not([data-nav-concealed])');
-export function iosTabBarReady() {
-  return !tabBarWanted() || tabBarVisible;
-}
-// The cache key distinguishes pages that own the system tab bar from detail
-// pages that never show it, not the transient visibility during a transition.
-export function iosTabBarSnapshotState() {
-  return tabBarWanted() ? 'bar' : 'hidden';
-}
+// Sheets and swipe-back helpers call this to resync the native bar immediately;
+// the upstream baseline has no deferred bar-update queue.
+export function syncIosTabBarNow() {}
 
 const iconMasks = new Map<string, Promise<string>>();
+// No page pixels here, only UIKit's four items. A quick second push can
+// reuse the same bar before the newly mounted controller has settled.
+let cachedBar: { key: string; image: HTMLImageElement } | undefined;
+let activeKey = '';
+let retireFrame = 0;
+
+export function copyIosBar() {
+  if (cachedBar?.key === activeKey) return cachedBar.image.cloneNode() as HTMLImageElement;
+}
 
 function iconMask(svg: SVGSVGElement) {
   const key = svg.outerHTML;
@@ -119,123 +67,94 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
   useLayoutEffect(() => {
     const node = source.current;
     if (!node) return;
-    const owner = Symbol('iosTabBar');
-    tabBarOwner = owner;
-    tabBarVisible = false;
-    const setTabBar = (visible: boolean) => {
-      if (tabBarOwner === owner) tabBarVisible = visible;
-    };
     let active = true, pageHidden = false, shown = false, iconsSent = false;
     let listener: PluginListenerHandle | undefined;
     let masks: string[] | undefined;
     let previous = '';
-    let updateSeq = 0;
-    let forced = false;
-    let restoreTimer = 0;
-    const cancelRestore = () => {
-      if (restoreTimer) { window.clearTimeout(restoreTimer); restoreTimer = 0; }
-    };
-    const hide = () => {
-      cancelRestore();
-      forced = false;
-      setTabBar(false);
+    let previewTimer = 0;
+    function clearPreview() {
+      window.clearTimeout(previewTimer);
+      activeKey = '';
+    }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    function queuePreview() {
+      clearPreview();
+      if (!shown || reduced.matches) return;
+      const key = activeKey = JSON.stringify([previous, innerWidth, innerHeight, devicePixelRatio]);
+      if (cachedBar?.key === key) return;
+      cachedBar = undefined;
+      // Render once the system selection animation is at rest, never on tap.
+      previewTimer = window.setTimeout(async () => {
+        try {
+          const { image, height } = await bridge.preview();
+          if (!image || !height) return;
+          const bar = new Image();
+          bar.className = 'ios-bar-preview';
+          bar.alt = '';
+          bar.style.height = height + 'px';
+          bar.src = 'data:image/png;base64,' + image;
+          await bar.decode();
+          if (active && shown && activeKey === key && !reduced.matches) cachedBar = { key, image: bar };
+        } catch { /* The system bar remains usable on an older native bridge. */ }
+      }, 380);
+    }
+    const hide = (unmount = false) => {
+      const handoff = unmount && cachedBar?.key === activeKey && !document.hidden;
+      clearPreview();
       if (!shown) return;
       shown = false;
       previous = '';
-      updateSeq++;
-      void bridge.update({ visible: false }).catch(() => {});
-    };
-    const send = (selected: number, dark: boolean, tint: number | undefined,
-      blocked: boolean, force: boolean) => {
-      const key = JSON.stringify([selected, dark, tint, blocked]);
-      if (!force && previous === key) return;
-      previous = key;
-      shown = true;
-      setTabBar(false);
-      const seq = ++updateSeq;
-      void bridge.update({ visible: true, systemTabBar: true, selected, dark, tint, blocked,
-        iconMasks: iconsSent ? undefined : masks }).then(() => {
-        if (active && previous === key && seq === updateSeq) { setTabBar(true); cancelRestore(); }
-        iconsSent = true;
-      }).catch(error => {
-        if (active && previous === key && seq === updateSeq) { previous = ''; setTabBar(false); }
-        console.warn('无法显示系统标签栏', error);
-      });
-    };
-    // The native plugin dispatches every update on UIKit's main queue. When a
-    // sheet dismisses during a compositor slide, a queued hide/restore pair can
-    // land late or out of order, leaving the bar missing for 0.2–0.3s after the
-    // panel is already gone. Re-assert "visible" a few times across that window
-    // (idempotent on the native side) so the last message always wins; any new
-    // hide cancels the retries immediately.
-    const scheduleRestore = () => {
-      cancelRestore();
-      let left = 5;
-      const retry = () => {
-        restoreTimer = 0;
-        if (!active || left-- <= 0) return;
-        const { concealed, dark, selected } = current.current;
-        if (concealed || pageHidden || forced) return;
-        const blocked = !!document.querySelector('dialog.anchored-dialog[open]');
-        const modal = !!document.querySelector('dialog[open]:not(.anchored-dialog)') ||
-          (!blocked && !!document.querySelector('._dialog_overlay'));
-        if (modal) return;
-        const accent = getComputedStyle(node!).getPropertyValue('--nav-active').trim();
-        const tint = /^#[a-f\d]{6}$/i.test(accent) ? Number.parseInt(accent.slice(1), 16) : undefined;
-        send(selected, dark, tint, blocked, true);
-        restoreTimer = window.setTimeout(retry, 55);
+      // The first WebKit paint may lag the native view on a cold push.
+      // Keep UIKit visible until the replacement is on screen.
+      const retire = () => {
+        if (handoff && !document.hidden && document.querySelector('.page-staging .ios-bar-preview')) {
+          retireFrame = requestAnimationFrame(retire);
+        } else {
+          void bridge.update({ visible: false }).catch(() => {});
+        }
       };
-      restoreTimer = window.setTimeout(retry, 45);
+      if (handoff) retireFrame = requestAnimationFrame(retire);
+      else retire();
     };
-    const showNow = (selected: number) => {
-      if (!active || !listener || !masks) return;
-      const { dark } = current.current;
-      const accent = getComputedStyle(node!).getPropertyValue('--nav-active').trim();
-      const tint = /^#[a-f\d]{6}$/i.test(accent) ? Number.parseInt(accent.slice(1), 16) : undefined;
-      forced = true;
-      send(selected, dark, tint, false, true);
-    };
-    immediateHide = hide;
-    immediateShow = showNow;
-    function update(force = false) {
+    function update() {
       if (!active || !listener || !masks) return;
       const { selected, dark, concealed } = current.current;
-      // Cleared once React commits the main-tab route; until then keep the
-      // bar shown even though the outgoing child still has concealed=true.
-      if (forced && !concealed) forced = false;
-      if (forced) return;
       const blocked = !!document.querySelector('dialog.anchored-dialog[open]');
-      const modal = !!document.querySelector('dialog[open]:not(.anchored-dialog)') || (!blocked && !!document.querySelector('._dialog_overlay'));
-      // Keep the system tab bar visible while the app is merely backgrounded:
-      // iOS snapshots the app switcher card at that moment, and hiding the bar
-      // would make the card lose its bottom navigation.
-      if (concealed || pageHidden || modal) {
-        // The native plugin only toggles `overlay.isHidden`; it cannot slide
-        // with the page. The cloned page underneath already paints the real
-        // tab bar pixels from a pre-warmed bitmap, so drop the overlay in the
-        // same frame the slide starts instead of letting it float over the
-        // incoming detail page.
+      if (concealed || pageHidden || document.hidden || document.querySelector('dialog[open]:not(.anchored-dialog), .page-leaving') ||
+        (!blocked && document.querySelector('._dialog_overlay'))) {
         hide();
         return;
       }
       const accent = getComputedStyle(node!).getPropertyValue('--nav-active').trim();
       const tint = /^#[a-f\d]{6}$/i.test(accent) ? Number.parseInt(accent.slice(1), 16) : undefined;
-      send(selected, dark, tint, blocked, force || !shown);
-      if (!tabBarVisible) scheduleRestore();
+      const key = JSON.stringify([selected, dark, tint, blocked]);
+      if (previous === key) return;
+      cancelAnimationFrame(retireFrame);
+      clearPreview();
+      previous = key;
+      shown = true;
+      void bridge.update({ visible: true, systemTabBar: true, selected, dark, tint, blocked,
+        iconMasks: iconsSent ? undefined : masks }).then(() => {
+        iconsSent = true;
+        if (active && shown && key === previous) queuePreview();
+      }).catch(error => {
+        if (active && key === previous) { previous = ''; clearPreview(); }
+        console.warn('无法显示系统标签栏', error);
+      });
     }
-    immediateSync = () => update(true);
     const pageHide = () => { pageHidden = true; hide(); };
     const pageShow = () => { pageHidden = false; update(); };
-    const observer = new MutationObserver(() => update());
+    const observer = new MutationObserver(update);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-accent', 'data-theme'] });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
     window.addEventListener('pagehide', pageHide);
     window.addEventListener('pageshow', pageShow);
-    const visibilityChange = () => update();
-    document.addEventListener('visibilitychange', visibilityChange);
-    sync.current = () => update();
+    window.addEventListener('resize', queuePreview);
+    reduced.addEventListener('change', queuePreview);
+    document.addEventListener('visibilitychange', update);
+    sync.current = update;
     void bridge.addListener('systemTabSelected', ({ index }) => {
-      if (active && shown && !current.current.concealed && !document.querySelector('dialog[open]') && Number.isInteger(index) && index >= 0 && index < 4) {
+      if (active && shown && !document.querySelector('dialog[open]') && Number.isInteger(index) && index >= 0 && index < 4) {
         current.current.change(index);
       }
     }).then(handle => {
@@ -249,21 +168,15 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
     });
     return () => {
       active = false;
-      cancelRestore();
-      if (immediateHide === hide) immediateHide = undefined;
-      if (immediateSync === update) immediateSync = undefined;
-      if (immediateShow === showNow) immediateShow = undefined;
       sync.current = undefined;
       observer.disconnect();
       window.removeEventListener('pagehide', pageHide);
       window.removeEventListener('pageshow', pageShow);
-      document.removeEventListener('visibilitychange', visibilityChange);
+      window.removeEventListener('resize', queuePreview);
+      reduced.removeEventListener('change', queuePreview);
+      document.removeEventListener('visibilitychange', update);
       void listener?.remove().catch(() => {});
-      hide();
-      if (tabBarOwner === owner) {
-        tabBarOwner = undefined;
-        tabBarVisible = false;
-      }
+      hide(true);
     };
   }, [source]);
 }
