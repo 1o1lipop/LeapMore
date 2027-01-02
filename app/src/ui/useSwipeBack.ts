@@ -56,6 +56,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (layers.length > stackLimit) releaseSnapshot(layers.shift()!.page);
     } else if (layers.at(-1)?.from === here) releaseSnapshot(layers.pop()!.page);
     if (layers.at(-1)?.to !== here) clearStack();
+    sweepDetached();
     probeEvent('stack', { route: here, enabled, arrival: arrival ? `${arrival.from}>${arrival.to}` : '', back: !!arrival?.back, depth: layers.length });
 
     let drag: Drag | undefined;
@@ -69,6 +70,14 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let animations: Animation[] = [];
     let resetTimer: number | undefined;
     let pendingTimer: number | undefined;
+    const gateTransition = (active: boolean) =>
+      window.dispatchEvent(new CustomEvent('leapmore:transition', { detail: { active } }));
+    function sweepDetached() {
+      root.querySelectorAll<HTMLElement>('.swipe-back-snapshot.page-handoff').forEach(node => {
+        if (node !== preview && node !== underlay && !layers.some(item => item.page === node))
+          releaseSnapshot(node);
+      });
+    }
 
     function reset() {
       drag = undefined;
@@ -104,6 +113,8 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (tracking) front.style.removeProperty('transform');
       tracking = false;
       root.classList.remove('swipe-back-previewing', 'page-entering', 'page-staging');
+      sweepDetached();
+      gateTransition(false);
     }
 
     function attach(saved: Snapshot) {
@@ -126,6 +137,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     }
 
     function afterPaint(action: () => void) {
+      // Cancel any unfinished double-rAF chain: a stale callback firing after
+      // the effect was torn down could start an orphan animation or re-add a
+      // handoff class to a cached snapshot.
+      cancelAnimationFrame(paintFrame);
       paintFrame = requestAnimationFrame(() => { paintFrame = requestAnimationFrame(action); });
     }
 
@@ -142,7 +157,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       const main = child.animate([childFrame(from), childFrame(to)], timing);
       animations = [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
       if (ios) animations.push(dim(child !== front).animate([{ opacity: dimOpacity(from) }, { opacity: dimOpacity(to) }], timing));
-      main.onfinish = done;
+      // Yield the GPU to the native transition clock: a rolling 3D WebGL loop
+      // competing with the WAAPI slide is what makes the animation stutter.
+      gateTransition(true);
+      main.onfinish = () => { gateTransition(false); done(); };
       probeEvent('transition', { mode: automatic ? 'auto' : 'gesture', ios, android,
         duration: Math.round(travel.duration || 0), from: round(from), to: round(to), parallax });
     }

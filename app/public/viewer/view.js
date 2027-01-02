@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 58;
+const WRAPPER_VERSION = 59;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -75,7 +75,7 @@ let viewApplied=false, skyCache=null, poseCar=null, appliedPose={}, revealing=fa
 const started=performance.now();
 const parentOrigin=window.viewerParentOrigin||location.origin;
 const post=m=>{if(parent!==window)parent.postMessage(m,parentOrigin)};
-let perfProbeOn=false,perfTimer=0,perfRaf=0,perfFrames=0,perfRedraws=0,perfRedrawMs=0;
+let perfProbeOn=false,perfTimer=0,perfRaf=0,perfFrames=0,perfRedraws=0,perfRedrawMs=0,transitionGate=false;
 function perfLoop(){if(!perfProbeOn)return;perfFrames++;perfRaf=requestAnimationFrame(perfLoop)}
 function perfReport(){
   const c=window.viewer?.renderer?.domElement,info=window.viewer?.renderer?.info;
@@ -1267,6 +1267,9 @@ function updateTrackScroll(u){
 }
 function driveTick(now){
   driveFrame=requestAnimationFrame(driveTick);
+  // A native-style page transition composites two full-screen surfaces. Skip
+  // the rolling WebGL render on those frames so the GPU serves the slide first.
+  if(transitionGate){driveTime=now;return;}
   // The vendor SDK may keep auto-rotating its orbit controls while the render
   // loop is active, which turns the whole scene (car + road + horizon) during
   // driving and makes the car look like it drives sideways. Hold the camera at
@@ -1507,6 +1510,9 @@ window.addEventListener("message",ev=>{
     previewEnabled=d.enabled===true;schedulePreview(initial?0:100);
   }else if(d.t==='perf-probe'){
     setPerfProbe(d.enabled===true);
+  }else if(d.t==='motion-gate'){
+    transitionGate=d.active===true;
+    driveTime=performance.now();
   }else if(d.t==="surface"&&shared&&['home','appearance','wrap'].includes(d.view)){
     if(d.view!=='home'){
       dashboardTires=null;

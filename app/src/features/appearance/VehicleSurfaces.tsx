@@ -35,7 +35,12 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
       // A page transition temporarily resizes the home slot while the live 3D
       // iframe is still compositing. Adopting that transient box squashes the
       // car until the next layout pass; keep the last settled geometry instead.
-      const blocking = document.querySelector('.page-staging, .page-entering, .page-leaving, .page-handoff, .swipe-back-previewing, .swipe-back-snapshot');
+      // Only live transition classes may freeze geometry. A retained
+      // .swipe-back-snapshot.page-handoff is a *static* cover: the live 3D
+      // under it is invisible while covered, so keeping its geometry in sync
+      // is harmless, and letting a stale handoff node block position()
+      // permanently is what left the car squashed on return home.
+      const blocking = document.querySelector('.page-staging, .page-entering, .page-leaving, .swipe-back-previewing');
       if (blocking) { if (probing) probeSceneBox(fmt(slot!.getBoundingClientRect()), lastSceneBox.current, 'blocked:' + blocking.className); return; }
       const outer = container!.getBoundingClientRect();
       const box = slot!.getBoundingClientRect();

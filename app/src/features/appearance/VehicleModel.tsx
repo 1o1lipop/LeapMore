@@ -564,6 +564,13 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     return () => { window.removeEventListener('leapmore:perf-probe', onChange); send(false); };
   }, [isolated]);
   useEffect(() => {
+    const gate = (active: boolean) => frame.current?.contentWindow?.postMessage(
+      { t: 'motion-gate', active }, isolated ? '*' : location.origin);
+    const onChange = (event: Event) => gate((event as CustomEvent<{ active: boolean }>).detail.active);
+    window.addEventListener('leapmore:transition', onChange);
+    return () => { window.removeEventListener('leapmore:transition', onChange); gate(false); };
+  }, [isolated]);
+  useEffect(() => {
     if (Capacitor.getPlatform() !== 'ios' || !visible || !viewer || status !== 'full') return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     // Never ask the viewer to copy a WebGL frame while the driving animation is

@@ -13,7 +13,7 @@ type Sample = {
   long33: number; long50: number; dom: number; canvas: number; canvasPx: number;
   snapshots: number; heap: number; scene: string; slot: string; skipped: string;
   viewerFps: number; viewerRedraw: number; viewerMs: number; drive: number;
-  geo: number; tex: number;
+  geo: number; tex: number; cw: number; ch: number;
 };
 
 type ProbeEvent = { s: number; kind: string; info?: Record<string, unknown> };
@@ -83,6 +83,7 @@ function collect() {
     ...m, scene: sceneBox, slot: slotBox, skipped: skipReason,
     viewerFps: viewer.fps, viewerRedraw: viewer.redraws, viewerMs: viewer.redrawMs,
     drive: viewer.drive, geo: viewer.geometries, tex: viewer.textures,
+    cw: viewer.canvasW, ch: viewer.canvasH,
   };
   samples.push(sample);
   if (samples.length > MAX_SAMPLES) samples.splice(0, samples.length - MAX_SAMPLES);
@@ -122,14 +123,15 @@ function report() {
     'LeapMore 性能诊断报告',
     `platform=${Capacitor.getPlatform()} time=${new Date().toISOString()} duration=${round((performance.now() - startedAt) / 1000)}s`,
     `avgFps=${round(1000 / avgGap)} p95All=${p95All}ms samples=${samples.length} jankEvents=${events.filter(e => e.kind === 'JANK').length}`,
+    `long50Frames=${samples.reduce((a, s) => a + s.long50, 0)} long33Frames=${samples.reduce((a, s) => a + s.long33, 0)} maxGap=${round(Math.max(0, ...all))}ms`,
     `worstP95=${worst.map(s => `${s.s}s:${s.p95}ms(dom${s.dom},c${s.canvas},snap${s.snapshots},v${s.viewerFps})`).join(' ')}`,
     '',
     '[EVENTS]',
     ...events.map(e => `${e.s}s ${e.kind} ${e.info ? JSON.stringify(e.info) : ''}`),
     '',
-    '[SAMPLES] s | fps | p50 | p95 | max | dom | canvas | canvasPx | snap | heap | viewerFps | viewerMs | drive | geo/tex | scene | slot | skipped',
+    '[SAMPLES] s | fps | p50 | p95 | max | dom | canvas | canvasPx | snap | heap | viewerFps | viewerMs | drive | geo/tex | glCanvas | scene | slot | skipped',
     ...samples.map(s => [s.s, s.fps, s.p50, s.p95, s.max, s.dom, s.canvas, s.canvasPx, s.snapshots, s.heap,
-      s.viewerFps, s.viewerMs, s.drive, `${s.geo}/${s.tex}`, s.scene, s.slot, s.skipped].join(' | ')),
+      s.viewerFps, s.viewerMs, s.drive, `${s.geo}/${s.tex}`, `${s.cw}x${s.ch}`, s.scene, s.slot, s.skipped].join(' | ')),
   ];
   return lines.join('\n');
 }
