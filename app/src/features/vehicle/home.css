@@ -139,7 +139,7 @@ html[data-theme=dark] .home-battery { background: rgba(190, 210, 230, .28); }
 /* The scene slot anchors the car and gestures. Its sky, horizon and floor run
    edge to edge across the hero; only the bottom ground fades into the page. */
 .home-model[data-model-status=full] { overflow: visible; }
-.home-model iframe, .home-model .imported-backdrop {
+.home-model :is(iframe, .model-preview), .home-model .imported-backdrop {
   position: absolute; inset: calc(0px - var(--scene-top)) 0 auto;
   height: calc(100% + var(--scene-top));
   -webkit-mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
@@ -183,7 +183,7 @@ html[data-platform=android] .home-model[data-model-status=full]::before {
 [data-night-sky] .vehicle-scene img.static3d[data-prototype] { filter: none; }
 [data-night-sky] img[data-landscape] { filter: brightness(.62) saturate(.84); }
 [data-night-sky] .home-model img.static3d[data-landscape] { filter: brightness(.38) saturate(.8); }
-[data-night-sky] .home-model iframe, [data-night-sky] .home-model .imported-backdrop {
+[data-night-sky] .home-model :is(iframe, .model-preview), [data-night-sky] .home-model .imported-backdrop {
   -webkit-mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
   mask-image: linear-gradient(black calc(100% - var(--car-foot) + 7px), transparent 100%);
 }

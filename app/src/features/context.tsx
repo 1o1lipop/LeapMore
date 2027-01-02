@@ -174,6 +174,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
   const [tireRanges, setTireRanges] = useSetting<Record<string, { min: number; max: number }>>('tireRanges', {});
   const defaultPaint = { hex: '#C4C4BC', name: '苔原灰' };
   const [debug, setDebug] = useState(normalDemo);
+  const [testDriving, setTestDriving] = useState(false);
   useEffect(() => {
     if (!debug.chargeUnlocked) return;
     const timer = setTimeout(() => setDebug(s => ({ ...s, chargeUnlocked: false })), 60_000);
@@ -789,8 +790,8 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
     steeringHeat: liveState?.steeringHeat ?? null,
     steeringHeatLevel: liveState?.steeringHeatLevel ?? null,
     mirrorHeat: liveState?.mirrorHeat ?? null,
-    driving: simulated ? debug.driving : mode === 'ha' && ha.currentReading ? drivingOf(ha.currentReading) : liveState?.isDriving ?? null,
-    speedKmh: simulated ? debug.driving ? debug.speedKmh ?? 48 : 0 : mode === 'ha' ? numberOf(ha.currentReading?.speed) : liveState?.speedKmh ?? null,
+    driving: testDriving || (simulated ? debug.driving : mode === 'ha' && ha.currentReading ? drivingOf(ha.currentReading) : liveState?.isDriving ?? null),
+    speedKmh: testDriving ? 48 : (simulated ? debug.driving ? debug.speedKmh ?? 48 : 0 : mode === 'ha' ? numberOf(ha.currentReading?.speed) : liveState?.speedKmh ?? null),
     tires: simulated ? demoTires : liveState?.tirePressureKpa ?? [],
     odometer: backend && !grants.mileage ? null : simulated ? 12345 : liveState?.odometer ?? null,
     at: simulated ? undefined : statusTime,
@@ -1205,7 +1206,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
         setVehicleEnergySettings(values => ({ ...values, [energyScope]: settings }));
       }
     },
-    demo: mode === 'demo', simulated, debug, setDebug, expired, canSee, grants, scenario, current, canResolveVehicleAddress, records, tripsLoading, chargesLoading, tripScope, canDeleteTrip, deleteTrip, canDeleteCharge, deleteCharge, ha, background, client, cloudKey, cloudRecords, manualTrip: demoRecorder.available ? demoRecorder : { ...manualTrip, issue: manualTrip.issue || historyIssue }, operationScope,
+    demo: mode === 'demo', simulated, debug, setDebug, testDriving, setTestDriving, expired, canSee, grants, scenario, current, canResolveVehicleAddress, records, tripsLoading, chargesLoading, tripScope, canDeleteTrip, deleteTrip, canDeleteCharge, deleteCharge, ha, background, client, cloudKey, cloudRecords, manualTrip: demoRecorder.available ? demoRecorder : { ...manualTrip, issue: manualTrip.issue || historyIssue }, operationScope,
     chargeFees, visibleCharges, canSeeTripLocation, combineHistory, localTrack,
     vinHistoryError: !!verifiedVin && (vinHistory.isError || previous?.incomplete || writeIssue === verifiedVin),
     demoTrip, endDemoTrip,

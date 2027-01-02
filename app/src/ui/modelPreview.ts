@@ -21,10 +21,8 @@ export function copyModelPreview(source: HTMLElement, page: HTMLElement) {
   const poster = document.createElement('canvas');
   poster.width = frame.width;
   poster.height = frame.height;
-  if (slot instanceof HTMLCanvasElement) {
-    poster.className = slot.className;
-    poster.style.cssText = slot.style.cssText;
-  } else poster.className = 'model-preview';
+  poster.className = slot instanceof HTMLCanvasElement ? slot.className : 'model-preview';
+  if (slot instanceof HTMLElement) poster.style.cssText = slot.style.cssText;
   poster.getContext('2d')?.drawImage(frame, 0, 0);
   slot.replaceWith(poster);
 }
