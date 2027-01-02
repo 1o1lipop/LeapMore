@@ -121,8 +121,13 @@ html[data-theme=dark] .home-battery { background: rgba(190, 210, 230, .28); }
 /* Only the 2D fallback shrinks inside its square frame. The 3D scene stays
    full size so its sky and ground cover the hero; the viewer frames the car
    itself smaller so no seam or halo shows around it. */
+/* Scaling up around the low pivot lifts the roof into the range / battery
+   readout, while the status row and shortcuts cap the room below the wheels.
+   Cap the home-screen 2D enlargement so the car stays clear of both; the
+   appearance page still offers the full 70–120%. */
 .home-model :is(img.static3d, .car-image-missing) {
-  transform: translateY(-4%) scale(calc(.84 * var(--model-scale, 1))); transform-origin: 50% 72%;
+  --car-home-scale: min(var(--model-scale, 1), 1.08);
+  transform: translateY(-4%) scale(calc(.84 * var(--car-home-scale))); transform-origin: 50% 72%;
 }
 .vehicle-scene img.static3d:not([data-landscape]), .home-model .model-landscape picture { transform: scale(var(--model-scale, 1)); }
 .home-model img.static3d:not([data-landscape]) { transform-origin: 50% 72%; }

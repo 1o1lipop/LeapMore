@@ -11,7 +11,7 @@ const bridge = registerPlugin<{
   }): Promise<{ system?: boolean }>;
   snapshot(): Promise<{ image?: string }>;
   setRestoreCover(options: { image: string; dark?: boolean }): Promise<void>;
-  hideRestoreCover(): Promise<void>;
+  hideRestoreCover(options?: { launchOnly?: boolean }): Promise<void>;
   addListener(event: 'systemTabSelected', listener: (data: { index: number }) => void): Promise<PluginListenerHandle>;
 }>(name);
 
@@ -33,6 +33,15 @@ export function setIosRestoreCover(image: string, dark: boolean): Promise<void> 
 export function hideIosRestoreCover(): Promise<void> {
   if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
   return bridge.hideRestoreCover().catch(() => undefined);
+}
+
+// Cold start: only remove the static launch background. A background-restore
+// snapshot must remain visible until the actual route has painted (App.tsx's
+// first-frame observer calls hideIosRestoreCover then), so dismissing every
+// cover on React mount would expose a reloading / "正在载入…" white screen.
+export function dismissLaunchCoverIos(): Promise<void> {
+  if (Capacitor.getPlatform() !== 'ios') return Promise.resolve();
+  return bridge.hideRestoreCover({ launchOnly: true }).catch(() => undefined);
 }
 
 // The compositor snapshot only contains the UIKit tab bar once `update` has

@@ -8,7 +8,7 @@ import App from './App';
 import { ModelProvider } from './features/context';
 import { androidWidgetControl } from './platform/widgets';
 import { markWidgetTiming } from './platform/widgetTiming';
-import { hideIosRestoreCover } from './ui/useIosGlassNavigation';
+import { dismissLaunchCoverIos } from './ui/useIosGlassNavigation';
 import './theme.css';
 import './app.css';
 import './ui/surfaces.css';
@@ -52,7 +52,7 @@ createRoot(document.getElementById('root')!).render(
 // ready, which can be later than the first JS bridge call. Repeating the
 // idempotent dismiss for a short window prevents falling back to the native
 // 2.5s safety timer (which made launch feel ~1.4s slower on some cold starts).
-const dismissLaunchCover = () => { void hideIosRestoreCover(); };
+const dismissLaunchCover = () => { void dismissLaunchCoverIos(); };
 dismissLaunchCover();
 requestAnimationFrame(() => requestAnimationFrame(() => {
   dismissLaunchCover();

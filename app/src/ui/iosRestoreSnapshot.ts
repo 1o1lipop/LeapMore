@@ -76,11 +76,16 @@ export function useIosRestoreSnapshot(route: string, ready: boolean, dark: boole
     const timer = setTimeout(() => save(true), 1200);
     const interval = setInterval(() => save(), 8000);
     // Returning from background with the page still in memory: the WebView has
-    // its own DOM, so the native cover only needs two frames to be safe.
+    // its own DOM, so the cover only needs two frames. If the WebView was
+    // purged and reloaded, App.tsx's first-frame observer owns the dismissal;
+    // hiding here on visibilitychange would expose the "正在载入…" fallback.
     // Background captures belong to the native willResignActive hook, which
     // runs while WebView layers are intact; capturing after hidden/pagehide
     // could overwrite the cover with a stale or purged frame.
     const reveal = () => {
+      const root = document.querySelector('#root');
+      if (!root || document.querySelector('p.loading, .boot-loading, .app-loading')) return;
+      if (!root.querySelector('.climate-deck, .page, .home, .charge-deck, .vehicle-surfaces, .energy-surface')) return;
       requestAnimationFrame(() => requestAnimationFrame(() => void hideIosRestoreCover()));
     };
     const visibility = () => { if (!document.hidden) reveal(); };

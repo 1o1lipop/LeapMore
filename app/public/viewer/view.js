@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 50;
+const WRAPPER_VERSION = 51;
 const q = new URLSearchParams(window.viewerParams||location.search);
 const year = q.get("year");
 let homeView = q.has('home');
@@ -96,12 +96,22 @@ function guardRenderer(){
   };
 }
 // setRadius 会 reset 相机方向；只在整车定景时用，后续尺寸变化保留用户旋转角度。
+// At 100%+ zoom the enlarged car would lift its roof into the range / battery
+// readout and push the wheels into the status row. Cap the home-screen zoom so
+// the car stays clear of both; the appearance page still offers 70–120%.
+const homeMaxZoom=100/108;
+function homeDrop(){return homeView?18:drop;}
+function applyHomeDrop(c){
+  if(!c||c.__leapBaseY===undefined)return;
+  const y=c.__leapBaseY+homeDrop()/100*.335*radius;
+  c.target0.y=y;if(c.target)c.target.y=y;c.update?.();
+}
 function applyView(reset=false){
   const v=window.viewer, c=v?.controls;
   if(!v||!c)return false;
   if(c.target0){
     if(c.__leapBaseY===undefined)c.__leapBaseY=c.target0.y;
-    const y=c.__leapBaseY+drop/100*.335*radius;
+    const y=c.__leapBaseY+homeDrop()/100*.335*radius;
     c.target0.y=y;if(!reset&&c.target)c.target.y=y;
   }
   if(reset||!viewApplied)v.setRadius(radius);
@@ -958,6 +968,7 @@ function placeOrbit(v,c,view){
   let fit=base;
   if(homeView){
     cameraAt(c,next);
+    applyHomeDrop(c);
     // 俯视时车身投影会变长，先留出完整取景，再应用缩放比例。
     const {scale,center}=projectedCarFrame(v.camera,.92,.78);
     fit*=Math.max(1,scale);
@@ -966,7 +977,7 @@ function placeOrbit(v,c,view){
     const pan=center*Math.max(0,100/Math.max(preferredZoom,orbitZoom)-100)/(maxScalePercent-100);
     if(homeLens&&homeLens.pan!==pan){homeLens.pan=pan;frameHomeSky();}
   }
-  const distance=bound(fit*orbitZoom,min,max);
+  const distance=bound(fit*(homeView?Math.max(orbitZoom,homeMaxZoom):orbitZoom),min,max);
   if(!homeView||Math.abs(distance-base)>.01)cameraAt(c,{...next,radius:distance});
   if(driveFrame)driveOrbit=cameraState(c);
   redraw();

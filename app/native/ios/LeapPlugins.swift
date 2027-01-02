@@ -507,6 +507,20 @@ final class LeapSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDel
     private var central: CBCentralManager?
 
     @objc func checkBluetooth(_ call: CAPPluginCall) {
+        // Long-press / drag haptics share this Capacitor bridge so no extra
+        // plugin or permission prompt is involved. Keep the native Taptic
+        // implementation in source form: rebuilding the App binary on upstream
+        // sync used to drop the previously injected machine-code patch.
+        if let kind = call.getString("__haptic") {
+            DispatchQueue.main.async {
+                let style: UIImpactFeedbackGenerator.FeedbackStyle = kind == "commit" ? .medium : .light
+                let generator = UIImpactFeedbackGenerator(style: style)
+                generator.prepare()
+                generator.impactOccurred()
+                call.resolve(["state": "ok"])
+            }
+            return
+        }
         DispatchQueue.main.async { [self] in
             guard self.bluetoothCheck == nil else {
                 call.resolve(["state": "unavailable"])

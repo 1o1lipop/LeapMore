@@ -97,7 +97,11 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func hideRestoreCover(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            RestoreCover.shared.hide()
+            if call.getBool("launchOnly", false) {
+                RestoreCover.shared.dismissLaunchCover()
+            } else {
+                RestoreCover.shared.hide()
+            }
             call.resolve()
         }
     }
@@ -376,11 +380,19 @@ private final class RestoreCover {
         hide()
     }
 
+    /// Cold start only bridges the first empty WebView frame; a background
+    /// restore must stay up until the reloaded page has painted real content,
+    /// so give that path a longer safety net if the web signal is delayed.
+    func dismissLaunchCover() {
+        guard launchCover else { return }
+        hide()
+    }
+
     private func scheduleSafetyHide() {
         let work = DispatchWorkItem { [weak self] in self?.hide() }
         safetyHide?.cancel()
         safetyHide = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (backgroundedAt == nil ? 2.5 : 5.0), execute: work)
     }
 
     func hide() {

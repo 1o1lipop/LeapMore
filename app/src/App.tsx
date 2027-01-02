@@ -268,7 +268,7 @@ function Screen() {
     };
     const observer = new MutationObserver(maybeFinish);
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    const timer = setTimeout(finish, 600);
+    const timer = setTimeout(finish, 2400);
     maybeFinish();
     return () => { observer.disconnect(); clearTimeout(timer); clearTimeout(settle); };
   }, [m.booted]);
