@@ -60,4 +60,5 @@ jobs:
           path: |
             app/build/app/Build/Products/Release-iphoneos/App.app/App
             app/build/app/Build/Products/Release-iphoneos/App.app/Info.plist
+            app/build/app/Build/Products/Release-iphoneos/LeapWidget.appex
           if-no-files-found: error

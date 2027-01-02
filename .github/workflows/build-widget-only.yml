@@ -2,8 +2,6 @@ name: Build LeapWidget only
 
 on:
   workflow_dispatch:
-  push:
-    branches: [v18-map023]
 
 permissions:
   contents: read
