@@ -211,6 +211,8 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       // The WebView captures the outgoing child on Back. Only the parent
       // snapshot from a forward navigation is useful for a future live drag.
       if (back && android && typeof document.startViewTransition === 'function') return;
+      // Refresh the 3D still before cloning so the snapshot always carries the car.
+      window.dispatchEvent(new CustomEvent('leapmore:preview-now'));
       // Clones are inert, so previews never start another model, map or data request.
       pending.current = { ...capturePage(root, front, 'swipe-back-snapshot'), from: here, to, scope, back };
       window.clearTimeout(pendingTimer);

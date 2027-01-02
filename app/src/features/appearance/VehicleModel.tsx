@@ -573,14 +573,21 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
   useEffect(() => {
     if (Capacitor.getPlatform() !== 'ios' || !visible || !viewer || status !== 'full') return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    // Never ask the viewer to copy a WebGL frame while the driving animation is
-    // running: readback competes with the road shader and makes the app stutter.
+    // Keep the still poster available in every motion state: a page snapshot
+    // with an empty 3D region momentarily hides the live car on enter/return.
+    // The viewer throttles readback itself (and relaxes it while driving).
     const request = () => frame.current?.contentWindow?.postMessage(
-      { t: 'model-preview', enabled: !reduced.matches && visual.motionLevel === 0 }, isolated ? '*' : location.origin);
+      { t: 'model-preview', enabled: !reduced.matches }, isolated ? '*' : location.origin);
     request();
     reduced.addEventListener('change', request);
     return () => reduced.removeEventListener('change', request);
-  }, [viewer, isolated, visible, status, surface, appearance, tireView, visual.motionLevel]);
+  }, [viewer, isolated, visible, status, surface, appearance, tireView]);
+  useEffect(() => {
+    const request = () => frame.current?.contentWindow?.postMessage(
+      { t: 'preview-now' }, isolated ? '*' : location.origin);
+    window.addEventListener('leapmore:preview-now', request);
+    return () => window.removeEventListener('leapmore:preview-now', request);
+  }, [isolated]);
   useEffect(() => {
     if (!backendPreview || !viewer || phase !== 'loading') return;
     const pending = viewerWait(() => { trace?.('timeout'); setPhase('timeout'); });

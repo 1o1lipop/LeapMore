@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 59;
+const WRAPPER_VERSION = 60;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -31,7 +31,7 @@ const cfg = {
 };
 if(q.has("alias")) cfg.alias=q.get("alias");
 const c01Compat = cfg.carType === 'C01' && q.get('c01Compat') === '1';
-let quality = 'high', hostVisible=true, moving=false, testedRenderer=null, softwareRenderer=false, forcedDraw=false;
+let quality = 'high', hostVisible=true, moving=false, testedRenderer=null, softwareRenderer=false, forcedDraw=false, lastAppliedRatio=0;
 let ratioViewer=null, desiredRatio=1;
 function canDraw(){return hostVisible&&!document.hidden&&innerWidth>0&&innerHeight>0}
 function rendererUsesSoftware(renderer){
@@ -52,17 +52,31 @@ function applyQuality() {
     return redraw();
   }
   const software=rendererUsesSoftware(renderer);
-  const idleCap=quality==='power'?1:software?2:2.75;
+  // A 1072x1072 WebGL surface running continuously during simulated driving
+  // saturates the GPU and degenerates into thermal throttling after a few
+  // minutes. Cap the idle ratio and drop further while moving / transitioning.
+  const idleCap=quality==='power'?1:software?1.5:1.85;
   const pixelBudget=Math.max(1,Math.sqrt(1400000/Math.max(1,innerWidth*innerHeight)));
-  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,moving?(software?1.15:1.85):Infinity);
+  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,transitionGate?1:moving?(software?1:1.25):Infinity);
+  let resized=false;
   if(v.getTargetPixelRatio&&v.viewportSetter?.setViewport){
     if(ratioViewer!==v){
       ratioViewer=v;
       const getTarget=v.getTargetPixelRatio.bind(v);
       v.getTargetPixelRatio=()=>Math.min(desiredRatio,getTarget());
     }
-    if(canDraw()&&renderer.getPixelRatio()!==v.getTargetPixelRatio())v.viewportSetter.setViewport();
-  }else if(canDraw()&&renderer.getPixelRatio()!==desiredRatio)renderer.setPixelRatio(desiredRatio);
+    // Only resize the backing store when the desired ratio actually changed;
+    // repeated setViewport() calls reallocate WebGL memory and clear the frame.
+    if(canDraw()&&Math.abs(desiredRatio-lastAppliedRatio)>.01&&
+       Math.abs(renderer.getPixelRatio()-v.getTargetPixelRatio())>.01){
+      lastAppliedRatio=desiredRatio;v.viewportSetter.setViewport();resized=true;
+    }
+  }else if(canDraw()&&Math.abs(renderer.getPixelRatio()-desiredRatio)>.01){
+    renderer.setPixelRatio(desiredRatio);resized=true;
+  }
+  // Resizing the WebGL backing store clears it: paint immediately so a
+  // transition never exposes an empty canvas.
+  if(resized&&canDraw())redraw(true);
   return true;
 }
 let radius=cfg.radius, offset=cfg.offset, drop=Number(q.get("drop")||0);
@@ -124,13 +138,17 @@ function redraw(force){
 // an explicit request from the parent triggers readback, throttled and capped
 // in resolution so GPU readback never stalls WebGL or the parent's animation.
 let previewEnabled=false, previewTimer=0, previewVersion=0, lastPreviewAt=0;
-function schedulePreview(delay=0){
+function captureStill(immediate=false){
   clearTimeout(previewTimer);
   const version=++previewVersion;
-  if(!previewEnabled||!released||!canDraw()||!window.createImageBitmap||driveFrame)return;
-  const wait=Math.max(delay,Math.max(0,600-(performance.now()-lastPreviewAt)));
+  if(!appViewer||!released||!canDraw()||!window.createImageBitmap)return;
+  if(!previewEnabled&&!immediate)return;
+  // While driving, refresh the poster less often; a click requests an
+  // immediate frame so every page snapshot carries the current car.
+  const interval=immediate?250:driveFrame?1500:600;
+  const wait=Math.max(0,interval-(performance.now()-lastPreviewAt));
   previewTimer=setTimeout(async()=>{
-    if(!previewEnabled||!canDraw()||driveFrame)return;
+    if(!canDraw())return;
     try{
       if(!redraw(true))return;
       const src=window.viewer.renderer.domElement;
@@ -1267,9 +1285,10 @@ function updateTrackScroll(u){
 }
 function driveTick(now){
   driveFrame=requestAnimationFrame(driveTick);
-  // A native-style page transition composites two full-screen surfaces. Skip
-  // the rolling WebGL render on those frames so the GPU serves the slide first.
-  if(transitionGate){driveTime=now;return;}
+  // During a page transition render at a lower rate and pixel ratio instead of
+  // stopping completely: a blank WebGL backing store makes the car disappear
+  // for the whole slide whenever the iframe resizes.
+  const interval=transitionGate?1000/20:(quality==='power'?1000/15:1000/24);
   // The vendor SDK may keep auto-rotating its orbit controls while the render
   // loop is active, which turns the whole scene (car + road + horizon) during
   // driving and makes the car look like it drives sideways. Hold the camera at
@@ -1283,7 +1302,7 @@ function driveTick(now){
       cameraAt(controls,driveOrbit);
   }
   const elapsed=now-driveTime;
-  if(elapsed<1000/(quality==='power'?15:30)-1)return;
+  if(elapsed<interval-1)return;
   driveTime=now;
   const dt=Math.min(.08,elapsed/1000);
   driveSpeed+=(driveLevel*.09-driveSpeed)*(1-Math.exp(-dt*6));
@@ -1322,17 +1341,19 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOrbit()
 window.addEventListener('resize',()=>{
   cancelAnimationFrame(tireResizeFrame);
   // 包装层监听先于 SDK 注册；等 SDK 更新 viewport/aspect 后再计算投影。
-  tireResizeFrame=requestAnimationFrame(()=>{
-    tireResizeFrame=0;
-    syncMotion();
-    if(savedView&&canDraw()){frameHomeSky();setTireView(tireView,true);}
-    else if(shared&&released&&canDraw()){
-      // Opening or closing the settings panel changes the preview's aspect ratio.
-      if(configuredSurface==='appearance'&&desiredSurface===configuredSurface){
-        stopOrbit();configureCamera();
-      }else{frameHomeSky();scheduleSurface();redraw();}
-    }
-  });
+    tireResizeFrame=requestAnimationFrame(()=>{
+      tireResizeFrame=0;
+      syncMotion();
+      applyQuality();
+      if(savedView&&canDraw()){frameHomeSky();setTireView(tireView,true);}
+      else if(shared&&released&&canDraw()){
+        // Opening or closing the settings panel changes the preview's aspect ratio.
+        if(configuredSurface==='appearance'&&desiredSurface===configuredSurface){
+          stopOrbit();configureCamera();
+        }else{frameHomeSky();scheduleSurface();}
+        redraw(true);
+      }
+    });
 });
 if(typeof IntersectionObserver==='function')new IntersectionObserver(entries=>{inView=entries.some(e=>e.isIntersecting);syncMotion()}).observe(document.documentElement);
 let plateRequest=0,plateOriginal,plateCustom;
@@ -1507,11 +1528,15 @@ window.addEventListener("message",ev=>{
   const d=ev.data;if(!d||typeof d!=="object")return;
   if(d.t==='model-preview'&&appViewer&&shared){
     const initial=!previewEnabled;
-    previewEnabled=d.enabled===true;schedulePreview(initial?0:100);
+    previewEnabled=d.enabled===true;captureStill(initial);
+  }else if(d.t==='preview-now'&&appViewer&&shared){
+    captureStill(true);
   }else if(d.t==='perf-probe'){
     setPerfProbe(d.enabled===true);
   }else if(d.t==='motion-gate'){
+    const was=transitionGate;
     transitionGate=d.active===true;
+    if(was!==transitionGate){applyQuality();if(canDraw())redraw(true)}
     driveTime=performance.now();
   }else if(d.t==="surface"&&shared&&['home','appearance','wrap'].includes(d.view)){
     if(d.view!=='home'){
