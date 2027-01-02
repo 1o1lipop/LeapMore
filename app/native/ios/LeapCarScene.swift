@@ -28,6 +28,7 @@ final class LeapCarScenePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHand
     private var carView: WKWebView?
     private var lastURL: String?
     private var lastFrame: CGRect?
+    private var registeredScheme: String?
 
     deinit {
         let view = carView
@@ -50,6 +51,16 @@ final class LeapCarScenePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHand
         guard let parent = bridge?.viewController, let uiWebView = bridge?.webView else { return nil }
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "leapCarNative")
+        // The viewer loads an ES module and model assets from local files.
+        // Under file:// WebKit treats the origin as opaque and blocks module
+        // scripts / fetches, leaving view.html stuck on its dark pending
+        // background. Reuse Capacitor's asset handler so this native WKWebView
+        // serves the viewer over the same capacitor:// origin as the UI layer.
+        if let capacitorBridge = bridge as? CapacitorBridge,
+           let scheme = capacitorBridge.config.localURL.scheme {
+            config.setURLSchemeHandler(capacitorBridge.webViewAssetHandler, forURLScheme: scheme)
+            registeredScheme = scheme
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         view.isOpaque = false
         view.backgroundColor = .clear
@@ -96,7 +107,12 @@ final class LeapCarScenePlugin: CAPPlugin, CAPBridgedPlugin, WKScriptMessageHand
             }
             if self.lastURL != urlString {
                 self.lastURL = urlString
-                view.loadFileURL(file, allowingReadAccessTo: access)
+                if let scheme = self.registeredScheme,
+                   let url = URL(string: urlString), url.scheme == scheme {
+                    view.load(URLRequest(url: url))
+                } else {
+                    view.loadFileURL(file, allowingReadAccessTo: access)
+                }
             }
             if let frame = self.lastFrame { view.frame = frame }
             call.resolve(["attached": true])
