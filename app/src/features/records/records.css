@@ -1,0 +1,300 @@
+.retained-records { display: contents; }
+.track-export-sheet .seg { margin: 16px 0 12px; }
+.track-export-sheet p { margin: 7px 0; line-height: 1.6; }
+@media (min-height: 500px) {
+  .track-export-sheet:has(.poster-options) { display: flex; flex-direction: column; }
+  .track-export-sheet > :not(.poster-options) { flex: none; }
+  .poster-options { overflow-y: auto; overscroll-behavior: contain; margin-right: -9px; padding-right: 9px; }
+}
+.poster-group + .poster-group { margin-top: 12px; }
+.poster-group-title { display: flex; justify-content: space-between; align-items: center; min-height: 36px; }
+.poster-group-title strong { font-size: 14px; font-weight: 600; }
+.poster-group-title .link { padding: 8px 0 8px 12px; font-size: 13px; }
+.poster-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.poster-choices[data-pairs] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.poster-choices button {
+  display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 8px;
+  background: var(--card-2); color: var(--text2); border: 0; border-radius: 11px;
+  text-align: left; font: inherit; font-size: 13px;
+}
+.poster-choices button[aria-pressed=true] {
+  color: var(--text); background: color-mix(in srgb, var(--accent) 8%, var(--card));
+}
+.poster-choices button span {
+  flex: none; display: grid; place-items: center; width: 16px; height: 16px;
+  border: 1.5px solid var(--text2); border-radius: 50%; color: var(--on-accent);
+}
+.poster-choices button[aria-pressed=true] span { background: var(--accent); border-color: var(--accent); }
+.poster-choices button:not(:disabled):active { opacity: .68; }
+@media (max-width: 360px) {
+  .poster-choices { gap: 5px; }
+  .poster-choices button { gap: 4px; padding-inline: 5px; font-size: 12px; }
+}
+.app-screen .appbar.records-appbar {
+  padding: var(--page-top) 14px 0 calc(var(--page-side) - 6px);
+}
+.records-appbar .record-tabs button { min-height: var(--tap-size); min-width: var(--tap-size); }
+.records-actions :is(.icon-action,.record-range-toggle,.record-view-toggle), .record-summary-top, .record-delete {
+  padding: 0; border: 0; background: transparent; box-shadow: none;
+}
+.records-actions .icon-action svg { color: inherit; }
+.records-actions { display: flex; align-items: center; }
+.records-actions :is(.record-range-toggle,.record-view-toggle) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 12px;
+  padding-inline: 7px; min-height: var(--tap-size); min-width: var(--tap-size); color: var(--text);
+  font-size: 14px; font-weight: 520; white-space: nowrap; cursor: pointer;
+}
+.record-view { position: relative; display: flex; }
+:is(.record-view-toggle,.record-range-toggle)[aria-expanded=true] { background: var(--card-2); }
+.record-range-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+:is(.record-view,.record-range) .range-menu { width: 138px; border-radius: 16px; padding: 6px; }
+:is(.record-view,.record-range) .range-menu button { min-height: var(--tap-size); font-size: 14px; }
+.record-view .range-menu button { justify-content: start; gap: 8px; padding-inline: 8px; white-space: nowrap; }
+.record-view .range-menu {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: min(250px, calc(100vw - 74px));
+}
+.record-fold-options { padding-inline-start: 5px; border-inline-start: 1px solid var(--line); }
+.record-view .range-menu button[aria-pressed=true] svg:last-child { margin-inline-start: auto; }
+:is(.record-view,.record-range) button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.records-page { padding-inline: var(--page-side); }
+.records-data .record-clear .row :is(.t,.ic) { color: var(--danger-ink); }
+:is(.records-source,.ha-settings) > .sec > .row { min-height: 51px; padding: 6px 0; }
+:is(.records-source,.ha-settings) > .sec > .row .t { font-size: 15px; }
+.records-source .backend-recording { margin-top: 0; padding: 7px 0; border-top: none; }
+.records-source .backend-recording p { margin-block: 4px; }
+.records-source .backend-recording[data-attention=true] strong { color: var(--warning-ink); }
+.ha-settings .ha-connected .row .t { overflow-wrap: anywhere; white-space: normal; }
+.ha-settings .ha-connected .btn { margin-block: 8px; }
+.ha-settings .ha-actions button { min-height: var(--tap-size); }
+.records-page .record-panel { margin-top: 8px; }
+.period-summary { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.record-summary-top {
+  display: flex; align-items: start; flex-wrap: wrap; justify-content: space-between; text-align: left;
+  width: 100%; gap: 8px; overflow-wrap: anywhere;
+}
+.record-summary-top > span { display: grid; min-width: 0; gap: 12px; }
+.record-summary-top > span:first-child { gap: 2px; }
+.record-summary-label, .record-summary-metrics dt { color: var(--text2); font-size: 12px; line-height: 17px; }
+.record-reading { font-size: 16px; line-height: 22px; }
+.record-reading b { display: inline-block; font-weight: 550; }
+.record-reading small, .record-summary-metrics small, .record-amount small { color: var(--text2); font-size: 12px; font-weight: 400; letter-spacing: normal; }
+.record-summary-top > :first-child .record-reading { font: 550 31px/35px var(--numeric); letter-spacing: -.04em; }
+.record-summary-top > :first-child .record-reading[data-length=mid] { font-size: 26px; }
+.record-summary-top > :first-child .record-reading[data-length=long] { font-size: 22px; }
+.record-summary-top > :first-child small { font-size: 13px; line-height: 1; }
+.record-summary-top[data-charging] > :is(:first-child,:last-child) { gap: 2px; }
+.record-summary-top[data-charging] > :is(:first-child,:last-child) .record-reading {
+  font: 550 clamp(23px,6.5vw,28px)/35px var(--numeric); letter-spacing: -.04em;
+}
+.record-summary-top[data-charging] > :last-child small { font-size: 13px; line-height: 1; }
+.record-summary-top[data-charging] .dm-value { white-space: normal; max-width: 100%; }
+.record-summary-metrics:not([hidden]) { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin: 10px 0 0; }
+.record-summary-metrics dd { margin: 4px 0 0; font-weight: 550; }
+.record-fold-toggle {
+  display: flex; align-items: center; width: 100%; min-height: var(--tap-size); gap: 8px; padding: 0 2px;
+  color: var(--text2); font-size: 12px; cursor: pointer; list-style: none; touch-action: manipulation;
+}
+.record-fold-toggle::-webkit-details-marker { display: none; }
+.record-fold-toggle time { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.record-fold-toggle b { font-size: 15px; line-height: 21px; font-weight: 600; color: var(--text); }
+.day-count { margin-inline-start: auto; white-space: nowrap; }
+.trip-day-totals { display: flex; flex-wrap: wrap; justify-content: end; gap: 1px 7px; }
+.trip-day-totals span { white-space: nowrap; }
+.record-fold[open]:not([data-closing=true]) .trip-day-totals { display: none; }
+.record-day-items { display: flow-root; }
+.record-day-items[data-folding] { overflow: clip; }
+.record-day[data-closing], .record-day-items:has([data-dragging]) { overflow: clip; }
+.record-day[open] + .record-day { margin-top: 8px; }
+.record-month { margin-top: 6px; }
+.record-month-items > .record-day { margin-bottom: 0; }
+.record-rows[data-view=cards] .record-block { display: grid; gap: inherit; }
+.record-rows[data-view=cards] { display: grid; gap: 11px; padding-block: 4px 9px; }
+.record-swipe { position: relative; overflow: hidden; isolation: isolate; }
+.record-rows[data-view=cards] .record-swipe { border-radius: var(--r); }
+.record-row-actions { position: absolute; inset: 0 0 0 auto; display: flex; align-items: stretch;
+  clip-path: inset(0 0 0 calc(100% + var(--record-drag, 0px))); transition: clip-path 200ms var(--ease-out); }
+.record-row-actions button {
+  display: grid; place-items: center; width: var(--action-width); padding: 0; border: 0; border-radius: 0;
+  background: #d93635; color: white; font-size: 16px; font-weight: 550; box-shadow: none;
+}
+.record-row-actions .record-export { background: #526575; }
+.record-row-actions button:active { filter: brightness(.88); transform: none; }
+.record-swipe[data-open=false] .record-row-actions { pointer-events: none; }
+.record-swipe[data-open=true] { --record-drag: var(--record-reveal); }
+.trip-row {
+  position: relative; z-index: 1; display: grid; grid-template-columns: 32px minmax(0,1fr) auto 15px;
+  gap: 9px; min-height: 69px; align-items: center; padding: 10px 0; width: 100%; background: transparent;
+  color: var(--text); text-align: left; cursor: pointer; -webkit-touch-callout: none; user-select: none; touch-action: pan-y;
+  translate: var(--record-drag, 0) 0; transition: translate 200ms var(--ease-out);
+}
+.record-swipe[data-dragging] :is(.trip-row, .record-row-actions) { transition: none; }
+.trip-row:active { background: var(--card-2); }
+.trip-row:focus-visible { outline-offset: -3px; }
+:is(.record-swipe:not(:last-child), .record-block:not(:last-child) .record-swipe) .trip-row:not(.trip-card)::after { content: ''; position: absolute; inset: auto 0 0 41px; height: 1px; background: var(--line); }
+.trip-row > svg:last-child { color: var(--text2); opacity: .8; }
+.record-visual { display: grid; place-items: center; overflow: hidden; color: var(--text2); }
+/* Keep text above map tile repaints on Android WebViews when changing views. */
+.trip-main, .record-tail { position: relative; z-index: 1; display: grid; min-width: 0; gap: 4px; }
+.trip-time, .record-amount { font-weight: 500; font-size: 16px; line-height: 22px; }
+.record-caption { font-size: 13px; line-height: 17px; color: var(--text2); }
+.record-source { white-space: nowrap; }
+.record-tail { text-align: right; white-space: nowrap; }
+.record-tail > small { color: var(--text2); font-size: 12px; line-height: 17px; }
+.record-amount.charge-estimate { white-space: normal; overflow-wrap: anywhere; }
+.record-tail:has(.charge-estimate) { max-width: 35vw; }
+.charge-estimate > span { display: inline-flex; margin-inline-start: 3px; vertical-align: -1px; }
+.trip-row-with-map { grid-template-columns: 68px minmax(0, 1fr) auto; gap: 11px; min-height: 76px; }
+:is(.record-swipe:not(:last-child), .record-block:not(:last-child) .record-swipe) .trip-row.trip-row-with-map::after { left: 79px; }
+.trip-row-with-map .record-visual { height: 49px; border-radius: 9px; }
+.record-visual > :is(.trip-thumbnail,.charge-thumbnail) { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+/* Both previews use the same reading order: time, amount, place and secondary data. */
+:is(.trip-card, .trip-row-with-map) .trip-time {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 7px; white-space: nowrap; font-weight: 550;
+}
+.charge-kind, .trip-time .record-status {
+  font: 550 11px/16px system-ui, sans-serif; padding: 1px 5px; border-radius: 5px; color: var(--text2); background: var(--card-2);
+}
+.charge-kind:is([data-type=dc], [data-type=ac]), .charge-soc {
+  color: #087456;
+}
+.charge-kind:is([data-type=dc], [data-type=ac]) { background: #22aa821a; }
+html[data-theme=dark] :is(.charge-kind[data-type=dc], .charge-kind[data-type=ac], .charge-soc) { color: #71ddbc; }
+:is(.trip-card, .trip-row-with-map) .charge-estimate {
+  color: inherit; font: inherit; white-space: nowrap; letter-spacing: normal;
+}
+:is(.trip-card, .trip-row-with-map) .charge-estimate small { font: inherit; }
+.record-status, .trip-card .record-caption > span { white-space: nowrap; }
+.trip-row-with-map .trip-time { font-size: 15px; }
+.trip-row-with-map .record-tail > .record-amount:first-child { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.trip-row-with-map .record-caption, .trip-row-with-map .record-tail > :last-child {
+  font-size: 12.5px; line-height: 18px; color: var(--text2);
+}
+.trip-row-with-map .record-caption, .trip-row-with-map .record-places { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.trip-row-with-map .charge-place { margin: 0; font: inherit; }
+.trip-row-with-map .charge-place > svg { display: none; }
+.trip-row-with-map .record-caption > span:not(.record-places, .charge-place) { flex: none; white-space: nowrap; }
+.record-places > [title] { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.trip-row.trip-card { grid-template-columns: minmax(0,48fr) minmax(0,52fr); align-items: stretch; gap: 0; padding: 0; }
+.trip-card .record-visual { min-height: clamp(124px,32vw,138px); }
+.trip-card .trip-main {
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto 1fr auto; gap: 3px;
+  padding: 10px 6px 10px 14px; background: inherit;
+}
+.trip-card .trip-time { color: var(--text2); font-size: 13px; line-height: 18px; }
+.trip-card .trip-main > .record-amount { font: 600 26px/1.12 var(--numeric); letter-spacing: -.035em; }
+.trip-card .trip-main > .record-amount small { font-size: 13px; }
+.record-location { align-self: center; min-height: 36px; display: grid; align-items: center; font-size: 13px; font-weight: 500; }
+.record-location .charge-place { margin: 0; color: inherit; font: inherit; }
+.record-location .record-places { display: grid; position: relative; line-height: 18px; min-width: 0; }
+.record-location .record-places::before {
+  content: ''; position: absolute; left: 4px; top: 9px; bottom: 9px; width: 1px; background: #85aeda;
+}
+.record-location .record-places > [title] { padding-left: 16px; position: relative; }
+.record-location .record-places > [title]::before {
+  content: ''; position: absolute; top: 50%; transform: translateY(-50%); left: 0; width: 9px; height: 9px;
+  box-sizing: border-box; border-radius: 50%; background: var(--card); border: 2px solid var(--record-route);
+}
+.record-location .record-places > [title]:last-child::before { border-radius: 2.5px; background: var(--record-route); }
+.trip-card .record-caption { font-size: 12px; line-height: 16px; }
+.trip-row { --record-route: #2177c9; }
+html[data-theme=dark] .trip-row { --record-route: #479bec; }
+.trip-thumbnail-map > .amap-tiles { opacity: .66; }
+.trip-thumbnail-route { color: var(--record-route); }
+@media (max-width: 379px) {
+  .trip-row.trip-card { grid-template-columns: minmax(0,51fr) minmax(0,49fr); }
+  .trip-card .trip-main { padding: 9px 4px 9px 10px; gap: 2px; }
+  .trip-card .record-caption { font-size: 11px; }
+  .trip-card .trip-main > .record-amount { font-size: 24px; }
+  :is(.trip-card, .trip-row-with-map) .trip-time { column-gap: 4px; }
+  .charge-kind, .trip-time .record-status { font-size: 10px; padding: 0 4px; }
+  .trip-row-with-map .trip-time { font-size: 13.5px; }
+  .trip-row-with-map .record-caption, .trip-row-with-map .record-tail > :last-child { font-size: 11.5px; }
+  .trip-row-with-map .record-tail > .record-amount:first-child { font-size: 17px; }
+}
+@media (max-width: 359px) {
+  .record-summary-top > span { gap: 3px; }
+  .record-summary-top:not([data-charging]) > span:first-child { width: 100%; display: flex; align-items: baseline; gap: 8px; }
+  .record-summary-top > :first-child .record-reading { font-size: 28px; line-height: 32px; }
+  .record-fold-toggle, .record-fold-toggle time { gap: 5px; }
+  .trip-day-totals { font-size: 11px; }
+  .trip-row { gap: 6px; grid-template-columns: 26px minmax(0,1fr) auto 15px; }
+  :is(.record-swipe:not(:last-child), .record-block:not(:last-child) .record-swipe) .trip-row:not(.trip-card)::after { left: 32px; }
+  .trip-row-with-map { grid-template-columns: 53px minmax(0,1fr) auto; gap: 8px; }
+  :is(.record-swipe:not(:last-child), .record-block:not(:last-child) .record-swipe) .trip-row.trip-row-with-map::after { left: 61px; }
+  .trip-time, .record-amount { font-size: 14px; }
+  .record-caption { font-size: 12px; }
+}
+@media (max-width: 374px) {
+  .record-summary-top[data-charging] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-summary-top[data-charging] > span { gap: 2px; }
+  .record-summary-top[data-charging] > :last-child { grid-row: 1; grid-column: 2; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .record-summary-metrics:not([hidden]) { animation: reading-rise 210ms var(--ease-out); }
+  @keyframes reading-rise { from { transform: translateY(4px); opacity: .35; } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .record-swipe .trip-row, .record-row-actions { transition: none; }
+}
+
+.record-visual .charge-thumbnail { color: #7b5acd; background: var(--card-2); }
+html[data-theme=dark] .charge-thumbnail { color: #b7a4ff; }
+.trip-row-with-map .no-power small { white-space: nowrap; font-size: 9px; }
+.charge-thumbnail .charge-power { width: 100%; height: 100%; min-height: 0; }
+.trip-row-with-map .charge-power { padding: 5px 2px; }
+.trip-card .charge-thumbnail { background: transparent; padding: 12px 12px 12px 7px; gap: 6px; }
+.trip-card .charge-power { flex: 1 1 0; height: 0; }
+.trip-card .charge-thumbnail small { font-size: 14px; font-weight: 550; }
+.charge-soc, .charge-legend { align-self: stretch; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.charge-soc { font-size: 14px; font-weight: 600; line-height: 20px; }
+.charge-legend { font-size: 11.5px; line-height: 16px; color: var(--text2); }
+.charge-legend::before { content: ''; width: 11px; height: 3px; border-radius: 2px; background: #8064cc; }
+.charge-legend .num { margin-inline-start: auto; font-weight: 500; color: var(--text); }
+@media (max-width: 379px) {
+  .trip-card .charge-thumbnail { padding-inline: 4px 9px; }
+  .charge-legend { font-size: 11px; gap: 3px; }
+  .charge-soc { font-size: 13px; }
+}
+
+/* The live list card and the latest trip use the same readings, in the same order. */
+.trip-progress { --recording-dot: #0c9365; font-variant-numeric: tabular-nums; }
+.trip-progress.recording {
+  background: #ffffffad; border-radius: 17px; margin: 2px 0 6px; padding: 1px 16px 14px;
+}
+html[data-theme=dark] .trip-progress { --recording-dot: #65dfb1; }
+html[data-theme=dark] .trip-progress.recording { background: #ffffff0e; }
+.trip-progress.trip-progress-header { margin: 0 0 6px; padding: 0 2px; }
+.trip-progress-line { display: flex; align-items: center; gap: 9px; min-height: var(--tap-size); font-size: 12px; color: var(--text2); }
+.trip-progress-line .record-meta-status {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 570; color: var(--text);
+}
+.trip-progress-header .record-meta-status { font-size: 15px; }
+.trip-progress-line .record-meta-status::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--recording-dot);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--recording-dot) 10%, transparent);
+}
+.trip-progress-line .src-badge { border-radius: 0; border-left: 1px solid var(--line-strong); padding: 0 0 0 9px; color: var(--text2); background: none; }
+.trip-progress-line .trip-end-action { min-height: var(--tap-size); font-size: 13px; padding-inline: 1px; }
+.trip-progress-line .trip-recording-more { margin-left: auto; margin-right: -12px; width: var(--tap-size); height: var(--tap-size); }
+.trip-progress .manual-trip-note { margin-top: 9px; }
+.trip-readings { display: flex; justify-content: space-between; gap: 6px; margin: 0; }
+.trip-progress .trip-readings { padding-top: 2px; }
+.trip-readings > div { display: flex; flex-direction: column-reverse; justify-content: end; gap: 4px; min-width: 0; }
+.trip-readings dt { font-size: 12px; color: var(--text2); line-height: 16px; }
+.trip-readings dd {
+  margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 3px; font: 600 clamp(19px, 6vw, 23px)/1.12 var(--numeric);
+  letter-spacing: -.035em; font-variant-numeric: tabular-nums;
+}
+.trip-readings small { font: normal 11px/1 var(--numeric); color: var(--text2); letter-spacing: normal; white-space: nowrap; }
+.sheet.trip-recording-sheet { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+.sheet.trip-recording-sheet > h2 { font-size: 18px; margin: 6px 0 12px; }
+.trip-last-sample { color: var(--text2); font-size: 12px; margin: 6px 0 12px; text-align: right; }
+.trip-recording-sheet :is(.sheet-swipe-handle, button) { grid-column: 1 / -1; }
+.trip-recording-sheet button:not(.btn) {
+  display: flex; align-items: center; gap: 13px; padding: 15px 0; margin: 0; border: 0;
+  background: none; color: var(--text); text-align: left; font-size: 16px; font-weight: 540; line-height: 1.4; white-space: normal;
+}
+.trip-recording-sheet button.stop-phone-recording { color: var(--danger-ink); border-top: 1px solid var(--line); }
+.trip-recording-sheet svg { width: 23px; height: 23px; stroke-width: 1.7; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+.trip-recording-sheet button small { display: block; color: var(--text2); font-size: 13px; font-weight: 400; margin-top: 3px; }
+.trip-recording-sheet .btn { margin-top: 9px; width: 100%; }

@@ -1,0 +1,14 @@
+{
+  "prepare": "一键备车",
+  "climate-on": "开启空调",
+  "climate-off": "关闭空调",
+  "lock-only": "锁车",
+  "find": "鸣笛寻车",
+  "window-close": "关闭车窗",
+  "window-vent": "车窗通风",
+  "climate-cool": "极速降温",
+  "climate-heat": "极速升温",
+  "climate-vent": "快速除味",
+  "climate-def": "风挡除霜",
+  "prepare-2": "一键备车 2"
+}

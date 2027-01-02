@@ -1,0 +1,61 @@
+:is(.page-staging,.page-entering) > .app-view {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+  box-shadow: -6px 0 24px #0003;
+}
+
+/* The travelling surface and settled screen must paint the same backdrop,
+   including the climate fill and the record detail gradient in either theme. */
+html[data-platform=ios] .app-screen:is(.page-staging,.page-entering,.swipe-back-previewing) > .app-view {
+  background: inherit;
+}
+
+.page-staging > .swipe-back-snapshot { z-index: 2; will-change: transform; }
+.page-staging > .app-view { pointer-events: none; }
+html[data-platform=ios] .swipe-back-snapshot:is(.page-leaving,.page-handoff) { will-change: transform; }
+html[data-platform=ios] .app-screen:is(.page-staging,.page-entering) > .app-view {
+  overflow: hidden;
+  will-change: transform;
+}
+.page-dim { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.swipe-back-snapshot.page-handoff { z-index: 38; }
+.model-preview { display: block; width: 100%; height: 100%; pointer-events: none; }
+.ios-bar-preview { position: absolute; inset: auto 0 0; width: 100%; z-index: 20; pointer-events: none; }
+
+.swipe-back-snapshot.page-leaving {
+  z-index: 40;
+  box-shadow: -6px 0 24px #0003;
+}
+
+/* Keep the measuring tab bar hidden when iOS owns the system bar. */
+.swipe-back-snapshot * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Android System WebView owns the two composited frames. Keep the bottom
+   navigation live during lateral tab changes, including the glass indicator. */
+:root[data-android-page]::view-transition { pointer-events: none; }
+:root[data-android-page^=tab] { view-transition-name: none; }
+:root[data-android-page^=tab] .app-screen > .app-view { view-transition-name: tab-content; }
+:root[data-android-page]::view-transition-group(*) { animation: none; }
+:root[data-android-page]::view-transition-old(*),
+:root[data-android-page]::view-transition-new(*) { mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-android-page=forward]::view-transition-old(root) { animation: android-recede 240ms var(--ease-out) both; }
+  :root[data-android-page=forward]::view-transition-new(root) { animation: android-enter 240ms var(--ease-out) both; }
+  :root[data-android-page=back]::view-transition-new(root) { animation: android-return 220ms var(--ease-out) both; }
+  :root[data-android-page=back]::view-transition-old(root) { z-index: 1; animation: android-leave 220ms var(--ease-out) both; }
+  :root[data-android-page=tab-next] { --tab-shift: 16px; }
+  :root[data-android-page=tab-previous] { --tab-shift: -16px; }
+  :root[data-android-page^=tab]::view-transition-old(tab-content) { animation: android-tab-out 120ms var(--ease-out) both; }
+  :root[data-android-page^=tab]::view-transition-new(tab-content) { animation: android-tab-in 180ms var(--ease-out) both; }
+}
+@keyframes android-enter { from { transform: translateX(16%); opacity: 0; } }
+@keyframes android-leave { to { transform: translateX(16%); opacity: 0; } }
+@keyframes android-recede { to { transform: translateX(-6%); opacity: .65; } }
+@keyframes android-return { from { transform: translateX(-6%); opacity: .65; } }
+@keyframes android-tab-in { from { transform: translateX(var(--tab-shift)); opacity: 0; } }
+@keyframes android-tab-out { to { transform: translateX(calc(-1 * var(--tab-shift))); opacity: 0; } }

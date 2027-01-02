@@ -1,0 +1,45 @@
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install build dependencies
+        run: |
+          npm install --global pnpm@11.29.0
+          pnpm install --frozen-lockfile
+          gem install --user-install xcodeproj --no-document
+      - name: Select Xcode 26 (iOS 26 SDK)
+        run: |
+          ls -d /Applications/Xcode*.app
+          for v in 26.5 26.4 26.3 26.2 26.1.1 26.0.1; do
+            if [ -d "/Applications/Xcode_$v.app" ]; then
+              sudo xcode-select -s "/Applications/Xcode_$v.app"
+              break
+            fi
+          done
+          xcodebuild -version
+      - run: pnpm package:ios
+        env:
+          LEAPMORE_SHOW_BUILD_COMMIT: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LeapMore-iOS
+          path: app/ios/build/LeapMore-v*-ios.ipa
+          if-no-files-found: error

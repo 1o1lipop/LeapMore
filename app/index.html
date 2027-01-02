@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<script>if (new URLSearchParams(location.search).has('widget-control')) document.documentElement.classList.add('widget-control-window')</script>
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/leaplink-icon-simple.png">
+<title>LeapMore</title>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Raster maps bake captions into the image. Isolate fine, high-contrast
+         ink and fill just those pixels from the neighbouring map colours. -->
+    <filter id="home-map-pattern" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+      <feColorMatrix in="SourceGraphic" result="ink" values="0 0 0 0 0
+        0 0 0 0 0
+        0 0 0 0 0
+        -.21 -.70 -.09 1 0"/>
+      <feMorphology in="ink" operator="erode" radius="1.6" result="nearby"/>
+      <feComposite in="ink" in2="nearby" operator="arithmetic" k2="8" k3="-8" k4="-1"/>
+      <feMorphology operator="dilate" radius="1.4" result="captions"/>
+      <feComposite in="SourceGraphic" in2="captions" operator="out" result="streets"/>
+      <feGaussianBlur in="streets" stdDeviation="7"/>
+      <feComponentTransfer result="fill"><feFuncA type="linear" slope="5"/></feComponentTransfer>
+      <feFlood flood-color="#eeeef0" result="paper"/>
+      <feComposite in="fill" in2="paper" operator="over" result="patch"/>
+      <feComposite in="streets" in2="patch" operator="over"/>
+    </filter>
+    <!-- Shift warm AMap roads toward ivory and parks toward mint, preserving the blue channel of waterways. -->
+    <filter id="amap-paper-light" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+      <feColorMatrix values="1.39 -.53 .20 0 -.095
+                             .12 .99 -.04 0 -.087
+                             .27 .12 .69 0 -.072
+                             0 0 0 1 0"/>
+    </filter>
+    <filter id="amap-paper-dark" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+      <feColorMatrix values=".68 -1.42 -.1 0 .93
+                            0 -.82 -.08 0 1.02
+                            .1 -1.27 .27 0 1.08
+                            0 0 0 1 0"/>
+    </filter>
+  </defs>
+</svg>
+<div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>

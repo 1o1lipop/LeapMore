@@ -1,0 +1,47 @@
+/* UIKit owns the bottom bar. These timings apply to the WebView surfaces. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-platform=ios] .app-dialog:not(.anchored-dialog) .sheet {
+    animation: slideUp var(--motion-sheet) both;
+  }
+  html[data-platform=ios] .app-dialog:not(.anchored-dialog)::backdrop {
+    animation: fadeIn var(--motion-fade, 220ms ease-out);
+  }
+  html[data-platform=ios] .anchored-dialog .sheet { animation: show-options var(--motion-popover); }
+  html[data-platform=ios] :is(.range-menu,.amap-tools-panel) { animation: record-popover-in var(--motion-popover); }
+  html[data-platform=ios] .toast { animation: toast-rise var(--motion-fade) both; }
+  @keyframes toast-rise { from { opacity: 0; translate: 0 6px; } }
+
+  html[data-platform=ios] .switch::after { transition: transform var(--motion-toggle); }
+  html[data-platform=ios] :is(.btn,.link,.tap,.iconbtn,.home .entry,.home .tile-actions button,.pressure-stepper button) {
+    transition: transform var(--motion-feedback), opacity var(--motion-feedback);
+  }
+  html[data-platform=ios] :is(.hero-actions .circ,.comfort-grid button) {
+    transition: transform var(--motion-feedback), background-color var(--motion-feedback);
+  }
+  html[data-platform=ios] .climate-link :is(.temp-main,.tile-title,.temp-target) {
+    transition: transform var(--motion-feedback), color var(--motion-feedback);
+  }
+  html[data-platform=ios] :is(.cmd-scrim,.pull-indicator:not([data-pull])) { transition: opacity var(--motion-fade); }
+  html[data-platform=ios] .cmd-symbol { transition: opacity var(--motion-fade), transform var(--motion-toggle); }
+  html[data-platform=ios] .sentry-slider > span { transition: background-color var(--motion-fade); }
+  html[data-platform=ios] .sentry-slider:not([data-dragging]) b { transition: transform var(--motion-release); }
+  html[data-platform=ios] .with-nav::after { transition: opacity var(--motion-fade); }
+
+  /* Keep drag tracking immediate. Only the release and discrete changes settle. */
+  html[data-platform=ios] .record-swipe:not([data-dragging]) .trip-row { transition: translate var(--motion-release); }
+  html[data-platform=ios] .record-swipe:not([data-dragging]) .record-row-actions { transition: clip-path var(--motion-release); }
+  html[data-platform=ios] .record-fold > .record-fold-toggle > svg:last-child {
+    transition: transform var(--motion-expand);
+  }
+  html[data-platform=ios] .widget-fields[data-reordering] .widget-field:not([data-dragging]) { transition: transform var(--motion-fade); }
+  html[data-platform=ios] .energy-card.editing > .card { transition: transform var(--motion-toggle); }
+  html[data-platform=ios] .sample-curves { animation: plot-reveal var(--motion-chart) both; }
+  html[data-platform=ios] :is(.tire-diagram:not([data-view=moving]) .tire-point,.tire-car,.tire-footer) {
+    animation: reveal-wheels var(--motion-fade);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-platform=ios] :is(.cmd-symbol,.cmd-scrim,.pull-indicator),
+  html[data-platform=ios] .switch::after { transition: none; }
+  html[data-platform=ios] .toast { animation: fadeIn 120ms ease-out; }
+}
