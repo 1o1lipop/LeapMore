@@ -48,7 +48,7 @@ export function inspectModelPixels(data: Uint8ClampedArray, width: number, heigh
 // (e.g. the home surface while the charging page is open) must be skipped.
 export function visibleModelRect(root: ParentNode = document): Rect | null {
   for (const node of root.querySelectorAll<HTMLElement>('.home-model, .c3d-stage')) {
-    if (node.closest('[hidden]')) continue;
+    if (node.closest('[hidden], .vehicle-surfaces[data-view="off"], .swipe-back-snapshot')) continue;
     if (node.dataset.modelStatus === 'loading' || node.dataset.modelStatus === 'unavailable') continue;
     const box = node.getBoundingClientRect();
     if (box.width > 40 && box.height > 40) {
@@ -139,20 +139,42 @@ export function modelLayoutStamp(viewport?: HTMLElement | null): string {
 }
 
 type GoodCar = { tile: string; rect: Rect; scope: string; width: number; route: string; stamp?: string };
-let goodCar: GoodCar | undefined;
+// Keep one crop per route. Captures taken while another page is open (charging,
+// climate, ...) must never overwrite the home crop: an empty or unrelated
+// region analysed there would otherwise make the home return patch disappear.
+const goodCars = new Map<string, GoodCar>();
+const maxGoodCars = 8;
 
 export function rememberGoodCar(check: ModelCheck, rect: Rect | null, scope: string, viewportWidth: number, route: string, stamp?: string) {
   if (!rect || !check.carOk || !check.carTile) return;
   const area = check.carRect ?? rect;
-  goodCar = { tile: check.carTile, rect: { ...area }, scope, width: viewportWidth, route, stamp };
+  goodCars.delete(route);
+  goodCars.set(route, { tile: check.carTile, rect: { ...area }, scope, width: viewportWidth, route, stamp });
+  while (goodCars.size > maxGoodCars) {
+    const oldest = goodCars.keys().next().value;
+    if (oldest === undefined) break;
+    goodCars.delete(oldest);
+  }
+}
+
+// Sub-pixel layout shifts between capture and return (a settling hero, a
+// rounding difference at 3x) must not discard the patch; the crop is still in
+// the right place. Genuine layout changes still reject it.
+function sameStamp(captured: string, current: string) {
+  if (captured === current) return true;
+  if (captured === '-' || current === '-') return false;
+  const a = captured.split(':').map(Number), b = current.split(':').map(Number);
+  if (a.length !== 4 || b.length !== 4 || a.some(value => !Number.isFinite(value)) || b.some(value => !Number.isFinite(value))) return false;
+  return a.every((value, index) => Math.abs(value - b[index]) <= 3);
 }
 
 // A crop taken on the Appearance page (which includes its HUD and hero frame)
 // must never be pasted onto a Mine-page transition preview. Scope the cached
 // patch to the route it was captured from, and to the layout it was cropped at.
 export function goodCarPatch(scope: string, viewportWidth: number, route: string, stamp?: string): { tile: string; rect: Rect } | undefined {
+  const goodCar = goodCars.get(route);
   if (!goodCar || goodCar.scope !== scope || goodCar.width !== viewportWidth || goodCar.route !== route) return undefined;
-  if (stamp !== undefined && goodCar.stamp !== undefined && goodCar.stamp !== stamp) return undefined;
+  if (stamp !== undefined && goodCar.stamp !== undefined && !sameStamp(goodCar.stamp, stamp)) return undefined;
   return { tile: goodCar.tile, rect: goodCar.rect };
 }
 

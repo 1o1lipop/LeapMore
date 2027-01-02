@@ -14,7 +14,8 @@ test('car patch is scoped to the route it was captured from', () => {
   rememberGoodCar(check('home-car'), rect, 'dark|accent', 390, '#/home');
   assert.equal(goodCarPatch('dark|accent', 390, '#/home')?.tile, 'home-car');
   assert.equal(goodCarPatch('dark|accent', 390, '#/mine'), undefined);
-  assert.equal(goodCarPatch('dark|accent', 390, '#/appearance'), undefined);
+  // Capturing home must not evict the appearance crop: each route keeps its own.
+  assert.equal(goodCarPatch('dark|accent', 390, '#/appearance')?.tile, 'appearance-car');
 });
 
 test('hero crop is clipped to the visible viewport and keeps its offset', () => {
@@ -29,4 +30,17 @@ test('cached car patch keeps the clipped tile rect', () => {
   rememberGoodCar({ carOk: true, darkRatio: .4, edgeRatio: .1, carTile: 'clip', carRect: { x: 0, y: 0, w: 393, h: 349 } },
     { x: 0, y: -44, w: 393, h: 393 }, 'light|accent', 393, '#/home');
   assert.deepEqual(goodCarPatch('light|accent', 393, '#/home')?.rect, { x: 0, y: 0, w: 393, h: 349 });
+});
+
+test('capture on another route keeps the home car crop', () => {
+  rememberGoodCar(check('home-car'), rect, 'light|accent', 393, '#/home', '0:-44:393:393');
+  rememberGoodCar(check('climate-crop'), rect, 'light|accent', 393, '#/climate', '0:-44:393:393');
+  assert.equal(goodCarPatch('light|accent', 393, '#/home', '0:-44:393:393')?.tile, 'home-car');
+  assert.equal(goodCarPatch('light|accent', 393, '#/climate', '0:-44:393:393')?.tile, 'climate-crop');
+});
+
+test('car patch tolerates tiny layout rounding but rejects real shifts', () => {
+  rememberGoodCar(check('home-car'), rect, 'light|accent', 393, '#/home', '0:-44:393:393');
+  assert.equal(goodCarPatch('light|accent', 393, '#/home', '0:-43:393:393')?.tile, 'home-car');
+  assert.equal(goodCarPatch('light|accent', 393, '#/home', '0:-20:393:393'), undefined);
 });

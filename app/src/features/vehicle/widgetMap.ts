@@ -16,7 +16,7 @@ async function decode(encoded: string) {
 // fractions in sync with native rendering when cropping to a launcher size.
 export const widgetMapAnchor = { x: .74, y: .60 };
 // Bump when raster tone or resolution changes so a surviving WebView drops its cached AMap.
-export const widgetMapRevision = 6;
+export const widgetMapRevision = 7;
 
 // Publish one 3x raster with the same anchor fractions as native rendering.
 // The launcher doesn't need coordinates, a Key or a network connection.
@@ -43,14 +43,18 @@ export async function widgetMapSnapshot(lat: number, lon: number, apple: boolean
   } else {
     // AMap vector tiles cap at zoom 18; factor / 4 keeps the same geographic
     // frame as the previous zoom 17 / 2x snapshot at 3x canvas density.
+    // mapTiles works in world pixels (see AmapView), so keep the origin in that
+    // space and only scale when painting: scaling the origin itself requested
+    // the wrong tiles and left gaps between them (the raster looked like an
+    // empty checkerboard inside the widget).
     const density = factor / 4;
     const center = project(lat, lon, zoom);
-    const tiles = mapTiles('vector', zoom, Math.round(center.x * density) - x, Math.round(center.y * density) - y,
-      Math.ceil(width / density) - 1, Math.ceil(height / density) - 1);
+    const tiles = mapTiles('vector', zoom, center.x - x / density, center.y - y / density,
+      width / density, height / density);
     await Promise.all(tiles.map(async tile => {
       const reply = await CapacitorHttp.get({ url: tile.src, responseType: 'arraybuffer', connectTimeout: 5000, readTimeout: 6000 });
       if (reply.status !== 200 || typeof reply.data !== 'string') throw new Error('地图暂不可用');
-      ctx.drawImage(await decode(reply.data), tile.left, tile.top, 256 * density, 256 * density);
+      ctx.drawImage(await decode(reply.data), tile.left * density, tile.top * density, 256 * density, 256 * density);
     }));
   }
   if (ios && !apple && dark) {

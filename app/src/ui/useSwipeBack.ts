@@ -109,7 +109,7 @@ let lastNavigationAt = 0;
 // compositor for the first ~0.2s of the slide, so the push read as a flash.
 // WebKit occasionally omits the WebGL/iframe car from takeSnapshot; verify the
 // hero pixels and remember the last good car crop for transition patches.
-async function readySwipeImage(data: string, visualScope: string, layoutStamp: string, modelStamp: string) {
+async function readySwipeImage(data: string, visualScope: string, layoutStamp: string, modelStamp: string, route: string) {
   try {
     const url = URL.createObjectURL(await (await fetch(data)).blob());
     const probe = new Image();
@@ -117,7 +117,7 @@ async function readySwipeImage(data: string, visualScope: string, layoutStamp: s
     await probe.decode().catch(() => {});
     const rect = visibleModelRect();
     const check = analyseSnapshotImage(probe, rect, { width: window.innerWidth, height: window.innerHeight });
-    rememberGoodCar(check, rect, visualScope, window.innerWidth, location.hash, modelStamp);
+    rememberGoodCar(check, rect, visualScope, window.innerWidth, route, modelStamp);
     return { url, carOk: check.carOk };
   } catch {
     return { url: data, carOk: true };
@@ -201,6 +201,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let requestedTop = 0;
     let requestedStamp = '';
     let requestedModelStamp = '';
+    let requestedRoute = '';
     let attempts = 0;
     let failures = 0;
     let lastActivity = performance.now();
@@ -250,7 +251,8 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
           requestedTop = viewport?.scrollTop ?? 0;
           requestedStamp = pageLayoutStamp(viewport);
           requestedModelStamp = modelLayoutStamp(viewport);
-          request = captureIosNativeSnapshot().then(async data => data ? readySwipeImage(data, visualScope, requestedStamp, requestedModelStamp) : undefined).catch(() => undefined);
+          requestedRoute = location.hash;
+          request = captureIosNativeSnapshot().then(async data => data ? readySwipeImage(data, visualScope, requestedStamp, requestedModelStamp, requestedRoute) : undefined).catch(() => undefined);
         }
         const current = request;
         void current.then(result => {
@@ -294,51 +296,38 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let recapture: number | undefined;
     const contentObserver = new MutationObserver(records => {
       if (cancelled || reduced.matches || busy()) return;
-      let changed = false;
+      let otherChanged = false;
       let homeChanged = false;
       const inSurfaces = (node: Node | null) => {
         const el = node instanceof Element ? node : node?.parentElement;
         return !!el?.closest('.vehicle-surfaces');
       };
+      const visibleNode = (node: Node) => !(node instanceof Element && node.closest(transientSnapshot));
       for (const record of records) {
         const owner = record.target instanceof Element ? record.target : record.target.parentElement;
         if (owner?.closest(transientSnapshot)) continue;
-        const touchesHome = record.type === 'characterData'
-          ? inSurfaces(record.target)
-          : [...record.addedNodes, ...record.removedNodes].some(node => inSurfaces(node) || (node instanceof Element && !!node.querySelector('.vehicle-surfaces')));
-        if (touchesHome) homeChanged = true;
-        if (record.type === 'characterData') { changed = true; break; }
-        for (const node of record.addedNodes) {
-          if (node instanceof Element && node.closest(transientSnapshot)) continue;
-          changed = true;
-          break;
-        }
-        if (changed) break;
-        for (const node of record.removedNodes) {
-          if (node instanceof Element && node.closest(transientSnapshot)) continue;
-          changed = true;
-          break;
-        }
-        if (changed) break;
+        const targetInSurfaces = inSurfaces(record.target);
+        const touchesSurfaces = targetInSurfaces || [...record.addedNodes, ...record.removedNodes].some(node =>
+          inSurfaces(node) || (node instanceof Element && !!node.querySelector('.vehicle-surfaces')));
+        if (touchesSurfaces) homeChanged = true;
+        if (targetInSurfaces) continue;
+        if (record.type === 'characterData') { otherChanged = true; continue; }
+        if ([...record.addedNodes].some(visibleNode) || [...record.removedNodes].some(visibleNode)) otherChanged = true;
       }
-      if (!changed) return;
-      const current = keyAt();
-      if (store.entries.delete(current)) pruneImages();
-      // Drop the fallback for this route too: after a content refresh the old
-      // bitmap no longer matches the live page and must not be painted over it.
-      store.lastBars.delete(current);
-      // The kept-alive home surfaces (driving notice, status row) also update
-      // while another route is open. Invalidate the cached home bitmap so a
-      // stale layout is never painted onto the home transition clone.
-      if (homeChanged) {
-        const homePrefix = '#/home|';
-        for (const cacheKey of Array.from(store.entries.keys())) {
-          if (cacheKey.startsWith(homePrefix) && store.entries.delete(cacheKey)) pruneImages();
-        }
-        for (const cacheKey of Array.from(store.lastBars.keys())) {
-          if (cacheKey.startsWith(homePrefix)) store.lastBars.delete(cacheKey);
-        }
+      if (!otherChanged && !homeChanged) return;
+      if (otherChanged) {
+        const current = keyAt();
+        if (store.entries.delete(current)) pruneImages();
+        // Drop the fallback for this route too: after a content refresh the old
+        // bitmap no longer matches the live page and must not be painted over it.
+        store.lastBars.delete(current);
       }
+      // The kept-alive home surfaces (driving notice, status row, live telemetry)
+      // keep updating while another page covers them. Refresh the capture in
+      // place instead of deleting the cached home bitmap: prepare() already
+      // rejects a bitmap whose layout stamp changed, and keeping the previous
+      // one until the new capture lands avoids a bare transition and keeps the
+      // cached home car crop available when returning home.
       window.clearTimeout(recapture);
       recapture = window.setTimeout(() => queue(160, true), 120);
     });
