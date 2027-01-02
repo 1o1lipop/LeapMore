@@ -56,7 +56,7 @@ final class LeapNativeTransition {
     func capture() -> Bool {
         guard !animating, let host = hostView, host.bounds.width > 0, host.bounds.height > 0 else { return false }
         clear()
-        guard let shot = UIScreen.main.snapshotView(afterScreenUpdates: true) else { return false }
+        let shot = UIScreen.main.snapshotView(afterScreenUpdates: true)
         let bounds = host.bounds
         let barHeight = max(0, host.safeAreaInsets.bottom + 49)
         let clip = UIView(frame: CGRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - barHeight)))
