@@ -30,6 +30,10 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
     function position() {
       const outer = container!.getBoundingClientRect();
       const box = slot!.getBoundingClientRect();
+      // While another page covers the surfaces the slot has no layout box; keep
+      // the last scene size instead of collapsing the 3D iframe to 0x0, which
+      // forced a full resize/re-allocation and showed up as a stutter on return.
+      if (box.width < 1 || box.height < 1) return;
       const top = box.top - outer.top;
       target!.style.setProperty('--scene-top', top + 'px');
       Object.assign(target!.style, { top: top + 'px', left: box.left - outer.left + 'px', width: box.width + 'px', height: box.height + 'px' });
@@ -43,10 +47,10 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
     return () => observer.disconnect();
   }, [view, basicState]);
 
-  return <div className="vehicle-surfaces" data-view={view} data-night-sky={nightSky || undefined}
+  return <div className="vehicle-surfaces" data-view={view ?? 'off'} data-night-sky={nightSky || undefined}
     style={atHome && visual.scale > 100 ? { '--model-extra': visual.scale - 100 + 'px' } as CSSProperties : undefined}
-    data-icons={iconsOnly || undefined} ref={root} hidden={!view}>
-    <div hidden={!atHome}><Home active={atHome} modelSlot={homeSlot} basicState={basicState}
+    data-icons={iconsOnly || undefined} ref={root}>
+    <div hidden={view === 'appearance'}><Home active={atHome} modelSlot={homeSlot} basicState={basicState}
       driveReview={__LEAPMORE_DRIVE_REVIEW__ ? visual : undefined} /></div>
     <div className="appearance-route" hidden={view !== 'appearance'}>
       {view === 'appearance' && <AppearancePage active show={panel} setShow={setPanel} visual={visual} setPaused={setPaused} modelStatus={status} modelSlot={appearanceSlot} focusFace={focusFace} />}
