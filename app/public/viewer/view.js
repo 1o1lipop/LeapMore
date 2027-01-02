@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 61;
+const WRAPPER_VERSION = 62;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -57,7 +57,7 @@ function applyQuality() {
   // minutes. Cap the idle ratio and drop further while moving / transitioning.
   const idleCap=quality==='power'?1:software?1.5:1.85;
   const pixelBudget=Math.max(1,Math.sqrt(1400000/Math.max(1,innerWidth*innerHeight)));
-  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,transitionGate?1:moving?(software?1:1.15):Infinity);
+  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,moving?(software?1:1.15):Infinity);
   let resized=false;
   if(v.getTargetPixelRatio&&v.viewportSetter?.setViewport){
     if(ratioViewer!==v){
@@ -1534,9 +1534,9 @@ window.addEventListener("message",ev=>{
   }else if(d.t==='perf-probe'){
     setPerfProbe(d.enabled===true);
   }else if(d.t==='motion-gate'){
-    const was=transitionGate;
+    // The 2D poster covers the iframe during the slide: never resize the WebGL
+    // backing store here, or every transition reallocates the GPU buffer twice.
     transitionGate=d.active===true;
-    if(was!==transitionGate){applyQuality();if(canDraw())redraw(true)}
     driveTime=performance.now();
   }else if(d.t==="surface"&&shared&&['home','appearance','wrap'].includes(d.view)){
     if(d.view!=='home'){

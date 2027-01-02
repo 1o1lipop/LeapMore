@@ -7,7 +7,7 @@ const settle = 'cubic-bezier(.22,.65,.32,1)';
 const spring = 'cubic-bezier(.34,1.25,.64,1)';
 const timing = (duration: number, easing = settle) => ({ duration, easing });
 const ios = {
-  page: timing(280, pageCurve),
+  page: timing(320, pageCurve),
   tab: timing(210, pageCurve),
   sheet: timing(300, 'cubic-bezier(.28,.68,.22,1)'),
   release: timing(210),
@@ -39,7 +39,7 @@ export function motionTiming(kind: keyof typeof ios, duration: number, easing = 
 // finger starts gently, a flick continues at speed, a reversal brakes first.
 export function iosSwipeTiming(distance: number, width: number, speed: number) {
   const fraction = Math.min(1, distance / Math.max(1, width));
-  const duration = Math.round(Math.max(90, 115 + 165 * fraction - Math.min(52, Math.max(0, speed) * 34)));
+  const duration = Math.round(Math.max(160, 150 + 180 * fraction - Math.min(40, Math.max(0, speed) * 28)));
   const slope = Math.max(0, Math.min(3, speed * duration / Math.max(distance, 1)));
   return timing(duration, `cubic-bezier(.28,${(.28 * slope).toFixed(3)},.38,1)`);
 }

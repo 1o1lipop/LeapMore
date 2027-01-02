@@ -11,12 +11,10 @@ html[data-platform=ios] .app-screen:is(.page-staging,.page-entering,.swipe-back-
   background: inherit;
 }
 
-.page-staging > .swipe-back-snapshot { z-index: 2; will-change: transform; }
+.page-staging > .swipe-back-snapshot { z-index: 2; }
 .page-staging > .app-view { pointer-events: none; }
-html[data-platform=ios] .swipe-back-snapshot:is(.page-leaving,.page-handoff) { will-change: transform; }
 html[data-platform=ios] .app-screen:is(.page-staging,.page-entering) > .app-view {
   overflow: hidden;
-  will-change: transform;
 }
 .page-dim { position: absolute; inset: 0; background: #000; pointer-events: none; }
 .swipe-back-snapshot.page-handoff { z-index: 38; }
@@ -24,6 +22,20 @@ html[data-platform=ios] .app-screen:is(.page-staging,.page-entering) > .app-view
 .scene-transition-poster { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
 .vehicle-scene.transition-poster .scene-transition-poster { display: block; }
 .vehicle-scene.transition-poster iframe { visibility: hidden; }
+/* will-change: transform pins a full-screen backing store for every slide;
+   WKWebView never reclaims them promptly and the compositor degrades after
+   tens of transitions. Let WAAPI promote only for the animation's lifetime. */
+/* A clone is on screen for ~280ms: flatten every expensive compositing effect
+   so each slide creates one 2D layer instead of dozens of blur/shadow tiles. */
+.swipe-back-snapshot, .swipe-back-snapshot *, .tab-swipe-snapshot, .tab-swipe-snapshot * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+.swipe-back-snapshot, .tab-swipe-snapshot { contain: layout paint; }
+.swipe-back-snapshot.page-leaving { box-shadow: -6px 0 24px #0003 !important; }
 /* Blur filters are recomputed on every composited frame of a WAAPI slide. */
 html.ios-transitioning :is(.tabbar, .ios-bar, .iconbtn.glass, .welcome-mask) {
   -webkit-backdrop-filter: none !important;
