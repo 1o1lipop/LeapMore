@@ -476,7 +476,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         // crop, then hand straight back to the live canvas.
         const patch = here === '#/home' ? goodCarPatch(visualScope, front.clientWidth, here) : undefined;
         const host = patch ? front.querySelector<HTMLElement>('.home-model') : undefined;
-        if (patch && host) applyModelInset(host, patch.tile);
+        if (patch && host) applyModelInset(host, patch.tile, patch.rect);
         page.classList.add('page-leaving');
         transition(page, front, front.clientWidth, 0, 1, () => {
           if (host) window.setTimeout(() => removeModelPatch(host, 'page-return-car-patch'), 560);

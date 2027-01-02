@@ -5,7 +5,18 @@
 // returns. Detect an empty car region, refuse to cache the broken bitmap, and
 // patch the transition with the last good car crop.
 export type Rect = { x: number; y: number; w: number; h: number };
-export type ModelCheck = { carOk: boolean; darkRatio: number; edgeRatio: number; carTile?: string };
+export type ModelCheck = { carOk: boolean; darkRatio: number; edgeRatio: number; carTile?: string; carRect?: Rect };
+
+// Clip the hero rect to the visible viewport. The home `.home-model` slot starts
+// above the screen (negative y), so cropping at y=0 without remembering the
+// clipped area shifted the cached tile up by that offset and pasted the hero
+// text a second time during the back transition.
+export function visibleCropRect(rect: Rect, viewportWidth: number, viewportHeight: number): Rect | null {
+  const x = Math.max(0, rect.x), y = Math.max(0, rect.y);
+  const right = Math.min(viewportWidth, rect.x + rect.w), bottom = Math.min(viewportHeight, rect.y + rect.h);
+  if (right - x <= 0 || bottom - y <= 0) return null;
+  return { x, y, w: right - x, h: bottom - y };
+}
 
 // Sample only the middle of the hero where the car sits, away from the range
 // headline above and the shortcut buttons below.
@@ -74,22 +85,27 @@ export function analyseSnapshotImage(image: HTMLImageElement, rect?: Rect | null
   // produces crisp body/window edges against the smooth sky gradient.
   const carOk = darkRatio >= .02 || edgeRatio >= .015;
   let carTile: string | undefined;
+  let carRect: Rect | undefined;
   if (carOk) {
-    const cx = Math.max(0, Math.floor(rect.x * kx)), cy = Math.max(0, Math.floor(rect.y * ky));
-    const cw = Math.min(image.naturalWidth - cx, Math.ceil(rect.w * kx));
-    const ch = Math.min(image.naturalHeight - cy, Math.ceil(rect.h * ky));
-    if (cw > 8 && ch > 8) {
-      const crop = document.createElement('canvas');
-      crop.width = cw;
-      crop.height = ch;
-      const cropContext = crop.getContext('2d');
-      if (cropContext) {
-        cropContext.drawImage(image, cx, cy, cw, ch, 0, 0, cw, ch);
-        carTile = crop.toDataURL('image/jpeg', .86);
+    const region = visibleCropRect(rect, viewport.width, viewport.height);
+    if (region) {
+      const cx = Math.max(0, Math.floor(region.x * kx)), cy = Math.max(0, Math.floor(region.y * ky));
+      const cw = Math.min(image.naturalWidth - cx, Math.ceil(region.w * kx));
+      const ch = Math.min(image.naturalHeight - cy, Math.ceil(region.h * ky));
+      if (cw > 8 && ch > 8) {
+        const crop = document.createElement('canvas');
+        crop.width = cw;
+        crop.height = ch;
+        const cropContext = crop.getContext('2d');
+        if (cropContext) {
+          cropContext.drawImage(image, cx, cy, cw, ch, 0, 0, cw, ch);
+          carTile = crop.toDataURL('image/jpeg', .86);
+          carRect = { x: cx / kx, y: cy / ky, w: cw / kx, h: ch / ky };
+        }
       }
     }
   }
-  return { carOk, darkRatio, edgeRatio, carTile };
+  return { carOk, darkRatio, edgeRatio, carTile, carRect };
 }
 
 type GoodCar = { tile: string; rect: Rect; scope: string; width: number; route: string };
@@ -97,7 +113,8 @@ let goodCar: GoodCar | undefined;
 
 export function rememberGoodCar(check: ModelCheck, rect: Rect | null, scope: string, viewportWidth: number, route: string) {
   if (!rect || !check.carOk || !check.carTile) return;
-  goodCar = { tile: check.carTile, rect: { ...rect }, scope, width: viewportWidth, route };
+  const area = check.carRect ?? rect;
+  goodCar = { tile: check.carTile, rect: { ...area }, scope, width: viewportWidth, route };
 }
 
 // A crop taken on the Appearance page (which includes its HUD and hero frame)
@@ -121,12 +138,17 @@ export function applyModelPatch(page: HTMLElement, tile: string, rect: Rect, cla
 // Patch a live hero element directly (`.home-model` is already positioned via
 // `.vehicle-scene`), so the return transition can cover a WebGL frame that has
 // not repainted yet without depending on the app-view's positioning context.
-export function applyModelInset(host: HTMLElement, tile: string, className = 'page-return-car-patch') {
-  if (!tile || host.querySelector('.' + className)) return;
+export function applyModelInset(host: HTMLElement, tile: string, rect: Rect, className = 'page-return-car-patch') {
+  if (!tile || rect.w <= 0 || rect.h <= 0 || host.querySelector('.' + className)) return;
+  // Place the tile at the exact viewport area it was cropped from instead of
+  // stretching it over the whole host: the host starts above the screen, so an
+  // inset:0 paste moved the hero text up and doubled it over the live page.
+  const box = host.getBoundingClientRect();
   const patch = document.createElement('div');
   patch.className = className;
   patch.setAttribute('aria-hidden', 'true');
-  patch.style.cssText = `position:absolute;inset:0;background-image:url("${tile}");background-size:100% 100%;pointer-events:none;z-index:10000;`;
+  patch.style.cssText = `position:absolute;left:${rect.x - box.left}px;top:${rect.y - box.top}px;` +
+    `width:${rect.w}px;height:${rect.h}px;background-image:url("${tile}");background-size:100% 100%;pointer-events:none;z-index:10000;`;
   host.append(patch);
 }
 
