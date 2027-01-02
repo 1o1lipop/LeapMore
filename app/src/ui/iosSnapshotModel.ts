@@ -92,16 +92,19 @@ export function analyseSnapshotImage(image: HTMLImageElement, rect?: Rect | null
   return { carOk, darkRatio, edgeRatio, carTile };
 }
 
-type GoodCar = { tile: string; rect: Rect; scope: string; width: number };
+type GoodCar = { tile: string; rect: Rect; scope: string; width: number; route: string };
 let goodCar: GoodCar | undefined;
 
-export function rememberGoodCar(check: ModelCheck, rect: Rect | null, scope: string, viewportWidth: number) {
+export function rememberGoodCar(check: ModelCheck, rect: Rect | null, scope: string, viewportWidth: number, route: string) {
   if (!rect || !check.carOk || !check.carTile) return;
-  goodCar = { tile: check.carTile, rect: { ...rect }, scope, width: viewportWidth };
+  goodCar = { tile: check.carTile, rect: { ...rect }, scope, width: viewportWidth, route };
 }
 
-export function goodCarPatch(scope: string, viewportWidth: number): { tile: string; rect: Rect } | undefined {
-  if (!goodCar || goodCar.scope !== scope || goodCar.width !== viewportWidth) return undefined;
+// A crop taken on the Appearance page (which includes its HUD and hero frame)
+// must never be pasted onto a Mine-page transition preview. Scope the cached
+// patch to the route it was captured from.
+export function goodCarPatch(scope: string, viewportWidth: number, route: string): { tile: string; rect: Rect } | undefined {
+  if (!goodCar || goodCar.scope !== scope || goodCar.width !== viewportWidth || goodCar.route !== route) return undefined;
   return { tile: goodCar.tile, rect: goodCar.rect };
 }
 

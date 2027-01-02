@@ -66,6 +66,12 @@ function unwarmSnapshot(url: string) {
   if (warmLayer) warmLayer.style.backgroundImage = '';
 }
 const transientSnapshot = '.swipe-back-snapshot, .page-leaving, .page-transition-dim, .tab-swipe-snapshot';
+function hasVisibleModel(page: ParentNode) {
+  for (const node of page.querySelectorAll<HTMLElement>('.home-model, .c3d-stage')) {
+    if (!node.closest('[hidden]')) return true;
+  }
+  return false;
+}
 // Page push/pop mirrors UINavigationController: a soft ease-in-out that settles
 // in ~240ms while the parent recedes 30% and darkens by ~9%. Fitted to a native
 // iOS reference recording (the old ease-out curve jumped 60% in the first frame
@@ -110,7 +116,7 @@ async function readySwipeImage(data: string, visualScope: string) {
     await probe.decode().catch(() => {});
     const rect = visibleModelRect();
     const check = analyseSnapshotImage(probe, rect, { width: window.innerWidth, height: window.innerHeight });
-    rememberGoodCar(check, rect, visualScope, window.innerWidth);
+    rememberGoodCar(check, rect, visualScope, window.innerWidth, location.hash);
     return { url, carOk: check.carOk };
   } catch {
     return { url: data, carOk: true };
@@ -394,7 +400,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       const cutBar = skipTabBar && preview.classList.contains('with-nav');
       root.append(preview);
       if (saved.image) applyNativeSnapshot(preview, saved.image, cutBar);
-      else if (saved.carPatch) applyModelPatch(preview, saved.carPatch.tile, saved.carPatch.rect);
+      else if (saved.carPatch && hasVisibleModel(preview)) applyModelPatch(preview, saved.carPatch.tile, saved.carPatch.rect);
       else saved.onImage = image => {
         if (preview?.parentElement === root) {
           showingImage.current = image;
@@ -468,7 +474,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         // A hidden home iframe can drop its WebGL frame when the charging page
         // was open. Bridge the first frames of the pop with the last good car
         // crop, then hand straight back to the live canvas.
-        const patch = here === '#/home' ? goodCarPatch(visualScope, front.clientWidth) : undefined;
+        const patch = here === '#/home' ? goodCarPatch(visualScope, front.clientWidth, here) : undefined;
         const host = patch ? front.querySelector<HTMLElement>('.home-model') : undefined;
         if (patch && host) applyModelInset(host, patch.tile);
         page.classList.add('page-leaving');
@@ -511,7 +517,8 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       } else if (lastBar && Math.abs(lastBar.scrollTop - snap.scrollTop) <= 2) {
         snap.image = lastBar.url;
       } else {
-        snap.carPatch = goodCarPatch(visualScope, front.clientWidth);
+        snap.carPatch = hasVisibleModel(snap.page)
+          ? goodCarPatch(visualScope, front.clientWidth, here) : undefined;
       }
       // Re-warm the exact bitmap this slide will display; the idle layer may
       // have moved on to another capture since this one was cached.
