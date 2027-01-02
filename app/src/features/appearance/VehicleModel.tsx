@@ -508,7 +508,11 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
       target.postMessage({ t: 'motion', level: latestSurface.current === 'home' ? latestMotion.current : 0 }, origin);
       target.postMessage(latestPose.current, origin);
     }
-    target?.postMessage({ t: 'visibility', visible: latestVisibility.current }, origin);
+    // While the drive animation is rolling, keep the viewer drawing even when
+    // another page covers home: pausing it made WKWebView rebuild the WebGL
+    // frame on return, so the car vanished for ~0.25s only when simulating
+    // (or actually) driving.
+    target?.postMessage({ t: 'visibility', visible: latestVisibility.current || latestMotion.current > 0 }, origin);
   }, [isolated]);
   const sendOrbit = useCallback((message: OrbitMessage) => {
     frame.current?.contentWindow?.postMessage(message, isolated ? '*' : location.origin);
@@ -570,6 +574,13 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     if (viewer && visible && home && phase === 'full')
       frame.current?.contentWindow?.postMessage({ t: 'motion', level: visual.motionLevel }, isolated ? '*' : location.origin);
   }, [viewer, visible, home, phase, isolated, visual.motionLevel]);
+  // Leaving home while the drive animation runs keeps the viewer alive (see
+  // sendPresentation); once it stops or the page returns, sync the real state
+  // so a covered viewer can still park itself.
+  useEffect(() => {
+    if (!viewer) return;
+    frame.current?.contentWindow?.postMessage({ t: 'visibility', visible: visible || visual.motionLevel > 0 }, isolated ? '*' : location.origin);
+  }, [viewer, visible, isolated, visual.motionLevel]);
   useEffect(() => {
     if (viewer && visible && phase === 'full')
       frame.current?.contentWindow?.postMessage(visual.pose, isolated ? '*' : location.origin);
