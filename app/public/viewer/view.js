@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 56;
+const WRAPPER_VERSION = 57;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -119,9 +119,11 @@ function schedulePreview(delay=0){
     try{
       if(!redraw(true))return;
       const src=window.viewer.renderer.domElement;
-      const cssW=src.clientWidth||src.width, cssH=src.clientHeight||src.height;
-      const scale=Math.min(1.5,720/Math.max(1,cssW));
-      const targetW=Math.max(1,Math.round(cssW*scale)), targetH=Math.max(1,Math.round(cssH*scale));
+      // Scale from the canvas' own pixel dimensions so the still always keeps
+      // the exact aspect ratio of the live WebGL frame, even during a layout pass.
+      const srcW=src.width||src.clientWidth, srcH=src.height||src.clientHeight;
+      const scale=Math.min(1,720/Math.max(1,srcW));
+      const targetW=Math.max(1,Math.round(srcW*scale)), targetH=Math.max(1,Math.round(srcH*scale));
       let frame;
       try{
         frame=await createImageBitmap(src,{resizeWidth:targetW,resizeHeight:targetH,resizeQuality:'medium'});
@@ -1275,7 +1277,7 @@ function driveTick(now){
 }
 function syncMotion(){
   syncChargeFlow();
-  if(driveLevel&&full&&released&&canDraw()&&inView&&!reduced?.matches&&
+  if(driveLevel&&full&&released&&canDraw()&&inView&&!document.hidden&&!reduced?.matches&&
      (shared?desiredSurface==='home':homeView)&&!savedView&&!dashboardTires&&!tireView){
     if(wheels===undefined)wheels=rollingWheels()||[];
     if(!driveFrame){
@@ -1298,7 +1300,7 @@ reduced?.addEventListener?.('change',()=>{
   syncMotion();
   if(savedView)setTireView(tireView,true);
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOrbit();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOrbit();syncMotion();});
 window.addEventListener('resize',()=>{
   cancelAnimationFrame(tireResizeFrame);
   // 包装层监听先于 SDK 注册；等 SDK 更新 viewport/aspect 后再计算投影。

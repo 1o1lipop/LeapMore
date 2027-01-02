@@ -25,7 +25,14 @@ type Drag = {
   peak: number; movedAt: number; speed: number;
 };
 const translate = (x: number) => `translateX(${x}px)`;
-const stackLimit = 4;
+// A cloned snapshot holds a 2D backing store for the car poster. Release it
+// when the snapshot leaves the DOM, otherwise repeated transitions accumulate
+// GPU textures and the whole WebView gets progressively slower.
+function releaseSnapshot(node: HTMLElement) {
+  node.remove();
+  node.querySelectorAll('canvas').forEach(canvas => { canvas.width = 0; canvas.height = 0; });
+}
+const stackLimit = 2;
 const dimOpacity = (progress: number) => .08 * (1 - progress);
 
 export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<HTMLDivElement>, route: string, scope: string, enabled: boolean) {
@@ -77,12 +84,18 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       animations = [];
       window.clearTimeout(resetTimer);
       cancelAnimationFrame(paintFrame);
-      underlay?.remove();
-      underlay = undefined;
+      // Snapshots kept in the navigation stack are reused for edge-swipe back;
+      // only release ones that are not cached there.
+      if (underlay) {
+        if (!layers.some(item => item.page === underlay)) releaseSnapshot(underlay);
+        else underlay.remove();
+        underlay = undefined;
+      }
       shade?.remove();
       shade = undefined;
       if (preview) {
-        preview.remove();
+        if (!layers.some(item => item.page === preview)) releaseSnapshot(preview);
+        else preview.remove();
         preview.classList.remove('page-handoff');
         preview.style.removeProperty('transform');
         preview = undefined;
@@ -149,7 +162,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         const leave = () => transition(page, underlay ?? front, front.clientWidth, 0, 1, () => {
           if (!underlay) { reset(); return; }
           // Let the native bar resume while its stand-in still covers the tab.
-          page.remove();
+          releaseSnapshot(page);
           afterPaint(reset);
         });
         // Pay the cost of restoring the parent before starting the clock.
@@ -179,7 +192,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       // Clones are inert, so previews never start another model, map or data request.
       pending.current = { ...capturePage(root, front, 'swipe-back-snapshot'), from: here, to, scope, back };
       window.clearTimeout(pendingTimer);
-      pendingTimer = window.setTimeout(() => { pending.current = undefined; }, 1000);
+      pendingTimer = window.setTimeout(() => { if (pending.current) releaseSnapshot(pending.current.page); pending.current = undefined; }, 1000);
     }
 
     function capture(event: MouseEvent) {
@@ -286,7 +299,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         if (ios && saved && saved.page === preview && saved.from === ended.href) {
           pending.current = { ...saved, to: ended.href, back: true, settled: true };
         }
-        resetTimer = window.setTimeout(() => { pending.current = undefined; reset(); }, 500);
+        resetTimer = window.setTimeout(() => { if (pending.current) releaseSnapshot(pending.current.page); pending.current = undefined; reset(); }, 500);
         ended.link.click();
       }, commit ? speed : -speed);
     }

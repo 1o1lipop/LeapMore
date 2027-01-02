@@ -14,6 +14,17 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
     @available(iOS 26.0, *)
     override var prefersInterfaceOrientationLocked: Bool { true }
 
+    // WebKit's double-tap text loupe is owned by the text interaction pipeline,
+    // not by a top-level gesture recognizer. Disable it before the WKWebView is
+    // created so double-tapping never pops a magnifier capsule over the UI.
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let configuration = super.webViewConfiguration(for: instanceConfiguration)
+        if #available(iOS 14.5, *) {
+            configuration.preferences.isTextInteractionEnabled = false
+        }
+        return configuration
+    }
+
     private enum EdgeBackPhase: String { case began, moved, committed, cancelled }
     private var lastEdgeBackUpdate: TimeInterval = 0
 
