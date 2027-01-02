@@ -512,11 +512,34 @@ final class LeapSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDel
         // implementation in source form: rebuilding the App binary on upstream
         // sync used to drop the previously injected machine-code patch.
         if let kind = call.getString("__haptic") {
+            // 0 = off, 1 = light, 2 = medium (默认), 3 = strong; 缺省按 2 处理以兼容旧前端。
+            let level = max(0, min(3, call.getInt("__hapticLevel") ?? 2))
             DispatchQueue.main.async {
-                let style: UIImpactFeedbackGenerator.FeedbackStyle = kind == "commit" ? .medium : .light
+                guard level > 0 else {
+                    call.resolve(["state": "off"])
+                    return
+                }
+                let commit = kind == "commit"
+                let style: UIImpactFeedbackGenerator.FeedbackStyle
+                let intensity: CGFloat
+                switch level {
+                case 1:
+                    style = .light
+                    intensity = commit ? 0.85 : 0.55
+                case 3:
+                    style = commit ? .heavy : .medium
+                    intensity = 1
+                default:
+                    style = commit ? .medium : .light
+                    intensity = 1
+                }
                 let generator = UIImpactFeedbackGenerator(style: style)
                 generator.prepare()
-                generator.impactOccurred()
+                if #available(iOS 13.0, *) {
+                    generator.impactOccurred(intensity: intensity)
+                } else {
+                    generator.impactOccurred()
+                }
                 call.resolve(["state": "ok"])
             }
             return

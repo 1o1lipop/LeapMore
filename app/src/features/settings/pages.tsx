@@ -23,6 +23,8 @@ import type { AndroidBackgroundCheck, AppIcon } from '../../platform/settings';
 import type { OperationMode } from '../../platform/operationAuth';
 import { themeAccents, themeModes, useSetting } from '../../data/preferences';
 import type { ThemeAccent, ThemeMode } from '../../data/preferences';
+import { hapticStrengthLabels, hapticStrengths, hapticVibrate, readHapticStrength, setHapticStrength } from '../../ui/haptics';
+import type { HapticStrength } from '../../ui/haptics';
 import { AppBar, Hint, Row, Section, Seg, Sheet, SheetButtons, Switch, asset, stamp } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
 import { ChildPageLink, useReturnToParent, useSavedPageView } from '../../ui/pageNavigation';
@@ -79,6 +81,12 @@ export function AppAppearance({ androidGlass, setAndroidGlass }: {
 }) {
   const { theme, setTheme, themeAccent, setThemeAccent, colorScheme } = useModelContext();
   const { iconsOnly, setIconsOnly } = useHomeTileButtons();
+  const [haptic, setHapticState] = useState<HapticStrength>(readHapticStrength);
+  const chooseHaptic = (value: HapticStrength) => {
+    setHapticStrength(value);
+    setHapticState(value);
+    if (value !== 'off') hapticVibrate('commit');
+  };
   return <SettingsPage title="应用外观" className="theme-page">
     <Section title="界面模式" className="app-theme-modes">
       <div role="group" aria-label="主题" className="theme-modes">
@@ -103,6 +111,11 @@ export function AppAppearance({ androidGlass, setAndroidGlass }: {
     <Section title="首页悬浮按钮">
       <Seg label="首页悬浮按钮" options={[['icon', '仅图标'], ['label', '图标与文字']]}
         current={iconsOnly ? 'icon' : 'label'} choose={style => setIconsOnly(style === 'icon')} />
+    </Section>
+    <Section title="触感反馈">
+      <Seg label="触感反馈" options={hapticStrengths.map(value => [value, hapticStrengthLabels[value]] as const)}
+        current={haptic} choose={chooseHaptic} />
+      <p className="tiny muted">长按快捷按钮、座椅与风量调节时的震动强度，选择后立即试震。</p>
     </Section>
     <AppIconSettings />
   </SettingsPage>;
