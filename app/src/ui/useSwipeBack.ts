@@ -498,7 +498,9 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         if (patch && host) applyModelInset(host, patch.tile, patch.rect);
         page.classList.add('page-leaving');
         transition(page, front, front.clientWidth, 0, 1, () => {
-          if (host) window.setTimeout(() => removeModelPatch(host, 'page-return-car-patch'), 560);
+          // Hold the crop past the ~250ms WebGL repaint on WKWebView before
+          // handing back to the live canvas.
+          if (host) window.setTimeout(() => removeModelPatch(host, 'page-return-car-patch'), 900);
           reset();
         });
       } else {

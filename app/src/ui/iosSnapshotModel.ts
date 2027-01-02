@@ -159,10 +159,13 @@ export function rememberGoodCar(check: ModelCheck, rect: Rect | null, scope: str
 
 // Sub-pixel layout shifts between capture and return (a settling hero, a
 // rounding difference at 3x) must not discard the patch; the crop is still in
-// the right place. Genuine layout changes still reject it.
+// the right place. Genuine layout changes still reject it. On the first frames
+// of a return the model may still report `loading`, so there is no live rect to
+// measure: the same-route/theme/width crop is still the right bridge until the
+// WebGL canvas paints, and rejecting it exposed a ~250ms blank car.
 function sameStamp(captured: string, current: string) {
-  if (captured === current) return true;
-  if (captured === '-' || current === '-') return false;
+  if (captured === current || current === '-') return true;
+  if (captured === '-') return false;
   const a = captured.split(':').map(Number), b = current.split(':').map(Number);
   if (a.length !== 4 || b.length !== 4 || a.some(value => !Number.isFinite(value)) || b.some(value => !Number.isFinite(value))) return false;
   return a.every((value, index) => Math.abs(value - b[index]) <= 3);

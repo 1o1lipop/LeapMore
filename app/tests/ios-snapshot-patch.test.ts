@@ -44,3 +44,10 @@ test('car patch tolerates tiny layout rounding but rejects real shifts', () => {
   assert.equal(goodCarPatch('light|accent', 393, '#/home', '0:-43:393:393')?.tile, 'home-car');
   assert.equal(goodCarPatch('light|accent', 393, '#/home', '0:-20:393:393'), undefined);
 });
+
+test('returning home while the model still reports loading keeps the car patch', () => {
+  rememberGoodCar(check('home-car'), rect, 'light|accent', 393, '#/home', '0:-44:393:393');
+  assert.equal(goodCarPatch('light|accent', 393, '#/home', '-')?.tile, 'home-car');
+  assert.equal(goodCarPatch('light|accent', 393, '#/home', '0:-44:393:393')?.tile, 'home-car');
+  assert.equal(goodCarPatch('light|accent', 393, '#/home', '0:-20:393:393'), undefined);
+});

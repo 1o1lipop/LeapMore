@@ -170,23 +170,35 @@ export function PublishWidget() {
   const restoring = model.live && !model.expired && !model.client;
   const ready = model.booted && !restoring && commands.demoControlsReady &&
     (!summary || model.simulated || model.mode === 'ha' || model.controlStateReady || model.scenario === 'offline');
+  const lastPublished = useRef('');
+  const lastPublishedAt = useRef(0);
   useEffect(() => {
     if (!ready) return;
     const next = JSON.parse(serialized) as typeof summary;
     const ios = Capacitor.getPlatform() === 'ios';
     let generation = 0;
     let timer: number | undefined;
-    async function publish(attempt = 0) {
+    async function publish(attempt = 0, force = false) {
       window.clearTimeout(timer);
+      // WidgetKit rate-limits reloadTimelines. Re-publishing an unchanged
+      // summary on focus regain, resync or a settling map query can keep a
+      // freshly installed card stuck on its blank placeholder, so write only
+      // when the payload changes (or an explicit resync is due).
+      const now = Date.now();
+      if (lastPublished.current === serialized && (!force || now - lastPublishedAt.current < 5_000)) return;
       const ticket = ++generation;
       const ok = await (next ? widgetBridge.update(next, cacheScope) : widgetBridge.clear());
+      if (ok) {
+        lastPublished.current = serialized;
+        lastPublishedAt.current = Date.now();
+      }
       if (ticket !== generation || !ios) return;
       window.dispatchEvent(new CustomEvent('leapmore-widget-written', { detail: ok }));
-      if (!ok && attempt < 2) timer = window.setTimeout(() => void publish(attempt + 1), attempt ? 5000 : 1000);
+      if (!ok && attempt < 2) timer = window.setTimeout(() => void publish(attempt + 1, true), attempt ? 5000 : 1000);
     }
-    void publish();
+    void publish(0, true);
     if (!ios) return;
-    const retry = () => void publish();
+    const retry = () => void publish(0, true);
     const stop = focusManager.subscribe(active => { if (active) retry(); });
     window.addEventListener('leapmore-widget-resync', retry);
     return () => {
