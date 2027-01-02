@@ -214,7 +214,12 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
         if (!target(direction)) { tracking = undefined; return; }
         if (!event.cancelable) { reset(); return; }
         tracking.horizontal = true;
-        if (!reduced.matches) root!.classList.add('tab-swipe-active', 'tab-swipe-dragging');
+        if (!reduced.matches) {
+          root!.classList.add('tab-swipe-active', 'tab-swipe-dragging');
+          // Gate the live 3D iframe for the drag itself, not only the release
+          // slide; a 2D poster covers it so touchmove never re-composites WebGL.
+          gate(true);
+        }
       }
       // Claim only a horizontal drag, leaving scrolling, pinch zoom and taps to the WebView.
       if (event.cancelable) event.preventDefault();

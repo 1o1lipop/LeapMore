@@ -119,7 +119,7 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
       const frame = (event as CustomEvent<ImageBitmap>).detail;
       const canvas = poster.current;
       if (!canvas || !frame?.width || !frame.height) return;
-      const scale = Math.min(1, 480 / frame.width);
+      const scale = Math.min(1, 400 / frame.width);
       const width = Math.max(1, Math.round(frame.width * scale));
       const height = Math.max(1, Math.round(frame.height * scale));
       // Reassigning canvas dimensions reallocates its backing store even when

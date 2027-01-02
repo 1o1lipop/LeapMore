@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 63;
+const WRAPPER_VERSION = 66;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -137,25 +137,29 @@ function redraw(force){
 // Page-transition snapshots need one still frame of the live 3D canvas. Only
 // an explicit request from the parent triggers readback, throttled and capped
 // in resolution so GPU readback never stalls WebGL or the parent's animation.
-let previewEnabled=false, previewTimer=0, previewVersion=0, lastPreviewAt=0;
+let previewEnabled=false, previewTimer=0, previewVersion=0, lastPreviewAt=0, previewPending=false;
 function captureStill(immediate=false){
   clearTimeout(previewTimer);
   const version=++previewVersion;
-  if(!appViewer||!released||!canDraw()||!window.createImageBitmap||transitionGate)return;
+  if(!appViewer||!released||!canDraw()||!window.createImageBitmap)return;
   if(!previewEnabled&&!immediate)return;
+  // A GPU readback on the same frames as a WAAPI slide costs 20-44ms and
+  // stretches every transition. Defer it until the transition gate opens.
+  if(transitionGate){ previewPending=true; previewTimer=0; return; }
   // While driving, refresh the poster less often; a click requests an
   // immediate frame so every page snapshot carries the current car.
-  const interval=immediate?250:driveFrame?1500:600;
+  const interval=immediate?600:driveFrame?1500:600;
   const wait=Math.max(0,interval-(performance.now()-lastPreviewAt));
   previewTimer=setTimeout(async()=>{
-    if(!canDraw()||transitionGate)return;
+    if(transitionGate){ previewPending=true; return; }
+    if(!canDraw())return;
     try{
       if(!redraw(true))return;
       const src=window.viewer.renderer.domElement;
       // Scale from the canvas' own pixel dimensions so the still always keeps
       // the exact aspect ratio of the live WebGL frame, even during a layout pass.
       const srcW=src.width||src.clientWidth, srcH=src.height||src.clientHeight;
-      const scale=Math.min(1,480/Math.max(1,srcW));
+      const scale=Math.min(1,400/Math.max(1,srcW));
       const targetW=Math.max(1,Math.round(srcW*scale)), targetH=Math.max(1,Math.round(srcH*scale));
       let frame;
       try{
@@ -1285,10 +1289,11 @@ function updateTrackScroll(u){
 }
 function driveTick(now){
   driveFrame=requestAnimationFrame(driveTick);
-  // During a page transition render at a lower rate and pixel ratio instead of
-  // stopping completely: a blank WebGL backing store makes the car disappear
-  // for the whole slide whenever the iframe resizes.
-  const interval=transitionGate?1000/12:(quality==='power'?1000/15:1000/20);
+  // The 2D poster covers the iframe for the whole slide. Rendering WebGL at
+  // 12fps behind it only competes with the WAAPI slide on WebKit's shared
+  // main thread; pause redraws while gated and resume on the first frame after.
+  if(transitionGate){ driveTime=now; return; }
+  const interval=quality==='power'?1000/15:1000/20;
   // The vendor SDK may keep auto-rotating its orbit controls while the render
   // loop is active, which turns the whole scene (car + road + horizon) during
   // driving and makes the car look like it drives sideways. Hold the camera at
@@ -1538,6 +1543,14 @@ window.addEventListener("message",ev=>{
     // backing store here, or every transition reallocates the GPU buffer twice.
     transitionGate=d.active===true;
     driveTime=performance.now();
+    // A readback on the very frame the Back slide finishes is felt as a
+    // distinct hitch right at the end of the animation. Wait until the page
+    // has been idle for 600ms before refreshing the resident still.
+    if(!transitionGate&&previewPending){
+      previewPending=false;
+      clearTimeout(previewTimer);
+      previewTimer=setTimeout(()=>{ if(!transitionGate&&canDraw())captureStill(true); },600);
+    }
   }else if(d.t==="surface"&&shared&&['home','appearance','wrap'].includes(d.view)){
     if(d.view!=='home'){
       dashboardTires=null;

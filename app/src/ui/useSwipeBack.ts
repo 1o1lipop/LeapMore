@@ -5,6 +5,7 @@ import { pageNavigationEvent } from './pageNavigation';
 import { capturePage, releaseSnapshot } from './pageSnapshot';
 import { iosSwipeTiming, motionTiming } from './iosMotion';
 import { probeEvent } from './perfProbe';
+import { nativeTransitionAvailable, nativeCapture, nativeSlide, onNativeBack } from './nativeTransition';
 import './pageTransition.css';
 
 const protectedControls = 'input, select, textarea, dialog, [role="slider"], [contenteditable], [data-no-swipe-back], .amap-view, .sample-timeline, .energy-plot, .model-orbit, .paint-picker, .wrap-editor, .trip-metrics-handle';
@@ -28,7 +29,6 @@ type Drag = {
 const translate = (x: number) => `translateX(${x}px)`;
 const round = (n: number) => Math.round(n * 100) / 100;
 const stackLimit = 2;
-const dimOpacity = (progress: number) => .08 * (1 - progress);
 
 export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<HTMLDivElement>, route: string, scope: string, enabled: boolean) {
   const stack = useRef<Snapshot[]>([]);
@@ -63,13 +63,14 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     let settling = false;
     let preview: HTMLElement | undefined;
     let underlay: HTMLElement | undefined;
-    let shade: HTMLElement | undefined;
     let paintFrame = 0;
     let automatic = false;
     let tracking = false;
     let animations: Animation[] = [];
     let resetTimer: number | undefined;
     let pendingTimer: number | undefined;
+    let nativeGestureLink: HTMLAnchorElement | undefined;
+    let nativeGestureHref: string | undefined;
     const gateTransition = (active: boolean) => {
       document.documentElement.classList.toggle('ios-transitioning', active);
       window.dispatchEvent(new CustomEvent('leapmore:transition', { detail: { active } }));
@@ -103,8 +104,6 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         underlay.classList.remove('page-handoff', 'page-leaving');
         underlay = undefined;
       }
-      shade?.remove();
-      shade = undefined;
       if (preview) {
         if (!layers.some(item => item.page === preview)) releaseSnapshot(preview);
         else preview.remove();
@@ -128,16 +127,6 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       return saved.page;
     }
 
-    function dim(aboveView: boolean) {
-      if (!shade) {
-        shade = document.createElement('div');
-        shade.className = 'page-dim';
-        shade.style.zIndex = aboveView ? '39' : '0';
-        root.append(shade);
-      }
-      return shade;
-    }
-
     function afterPaint(action: () => void) {
       // Cancel any unfinished double-rAF chain: a stale callback firing after
       // the effect was torn down could start an orphan animation or re-add a
@@ -157,26 +146,64 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
         : { duration: 115 + 135 * remaining, easing: 'cubic-bezier(.22,.8,.3,1)' };
       const timing: KeyframeAnimationOptions = { ...travel, fill: 'both' };
       const started = performance.now();
-      const main = child.animate([childFrame(from), childFrame(to)], timing);
-      animations = [main];
-      // The live front view holds the resident WebGL iframe. Translating it on
-      // every slide forces WKWebView to recomposite the 3D layer for the whole
-      // 320ms and makes the slide stutter. Keep the parallax only for inert
-      // 2D snapshots; on a plain Back the home page simply stays put.
-      if (parent !== front) animations.push(parent.animate([parentFrame(from), parentFrame(to)], timing));
-      if (ios) dim(child !== front).style.opacity = String(dimOpacity(to));
-      // Yield the GPU to the native transition clock: a rolling 3D WebGL loop
-      // competing with the WAAPI slide is what makes the animation stutter.
-      gateTransition(true);
-      main.onfinish = () => {
-        // Never clear shade's inline opacity here: .page-dim is a full-screen
-        // black overlay whose default opacity is 1. Removing opacity:0 turns
-        // the whole WebView solid black for the 2 frames until reset() removes
-        // the shade, which is exactly the flash seen at the end of a Back slide.
-        probeEvent('transition-end', { expectedMs: Math.round(travel.duration || 0),
-          actualMs: Math.round(performance.now() - started) });
-        done();
+      const finishProbe = (native: boolean) => probeEvent('transition-end', {
+        expectedMs: Math.round(travel.duration || 0),
+        actualMs: Math.round(performance.now() - started), native,
+      });
+      const runWaapi = () => {
+        const main = child.animate([childFrame(from), childFrame(to)], timing);
+        animations = [main];
+        // The live front view holds the resident WebGL iframe. Translating it on
+        // every slide forces WKWebView to recomposite the 3D layer for the whole
+        // 320ms and makes the slide stutter. Keep the parallax only for inert
+        // 2D snapshots; on a plain Back the home page simply stays put.
+        if (parent !== front) animations.push(parent.animate([parentFrame(from), parentFrame(to)], timing));
+        main.onfinish = () => { finishProbe(false); done(); };
       };
+      gateTransition(true);
+      if (automatic && ios && nativeTransitionAvailable()) {
+        // One UIKit snapshot carries the outgoing page; CoreAnimation slides it
+        // above a completely still WKWebView. Any capture failure falls back to
+        // the existing WAAPI slide.
+        const direction: 'enter' | 'back' = arrival?.back ? 'back' : 'enter';
+        const captureSource = direction === 'enter' ? parent : child;
+        const revealLayer = direction === 'enter' ? child : parent;
+        const restore = () => {
+          captureSource.style.removeProperty('z-index');
+          captureSource.style.removeProperty('transform');
+          revealLayer.style.removeProperty('z-index');
+          revealLayer.style.removeProperty('transform');
+          if (captureSource !== front) captureSource.classList.remove('page-handoff');
+        };
+        const runNative = async () => {
+          captureSource.style.removeProperty('transform');
+          captureSource.style.zIndex = '20';
+          if (captureSource !== front) captureSource.classList.add('page-handoff');
+          revealLayer.style.removeProperty('transform');
+          revealLayer.style.zIndex = '10';
+          await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          let shot: { ok?: boolean };
+          try { shot = await nativeCapture(); } catch { restore(); return false; }
+          if (!shot.ok) { restore(); return false; }
+          probeEvent('native-capture', { direction });
+          if (captureSource !== front) captureSource.remove();
+          else captureSource.style.zIndex = '0';
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+          let moved: { ok?: boolean };
+          try { moved = await nativeSlide(direction, (travel.duration || 320) / 1000); }
+          catch { moved = { ok: false }; }
+          probeEvent('native-slide', { direction, ok: moved.ok === true });
+          return moved.ok === true;
+        };
+        runNative().then(ok => {
+          if (ok) { finishProbe(true); done(); }
+          else { restore(); runWaapi(); }
+        });
+        probeEvent('transition', { mode: 'auto-native', ios, android,
+          duration: Math.round(travel.duration || 0), from: round(from), to: round(to), parallax });
+        return;
+      }
+      runWaapi();
       probeEvent('transition', { mode: automatic ? 'auto' : 'gesture', ios, android,
         duration: Math.round(travel.duration || 0), from: round(from), to: round(to), parallax });
     }
@@ -262,6 +289,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     }
 
     function start(event: TouchEvent) {
+      if (nativeGestureLink) return;
       if (event.touches.length !== 1) { if (drag?.touch) reset(); return; }
       const point = event.touches[0];
       const bounds = root.getBoundingClientRect();
@@ -295,6 +323,11 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
           preview = attach(saved);
         }
         if (!reduced.matches) root.classList.add('swipe-back-previewing');
+        // Gate the live 3D iframe for the whole drag, not only the release
+        // animation. A touchmove that translates the WebGL layer every frame
+        // makes the return drag stutter; the 2D poster covers it instead.
+        // reset() closes the gate on commit, cancel and cleanup.
+        if (!reduced.matches && preview) gateTransition(true);
       }
       const distance = Math.max(0, Math.min(dx, gesture.width));
       if (distance !== gesture.dx) {
@@ -307,13 +340,11 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (reduced.matches) return;
       tracking = true;
       front.style.transform = translate(preview ? distance : Math.min(distance * .27, 56));
-      if (preview) {
-        preview.style.transform = translate((distance - gesture.width) * parallax);
-        if (ios) dim(false).style.opacity = String(dimOpacity(distance / gesture.width));
-      }
+      if (preview) preview.style.transform = translate((distance - gesture.width) * parallax);
     }
 
     function move(event: TouchEvent) {
+      if (nativeGestureLink) { if (event.cancelable) event.preventDefault(); return; }
       const gesture = drag, origin = gesture?.touch;
       if (!gesture || !origin) return;
       if (event.touches.length !== 1 || modalOpen()) { reset(); return; }
@@ -346,6 +377,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     }
 
     function finish(event: TouchEvent) {
+      if (nativeGestureLink) return;
       const ended = drag, origin = ended?.touch;
       if (!ended || !origin) return;
       if (!ended.active) { drag = undefined; return; }
@@ -401,11 +433,40 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       root.addEventListener('touchend', finish, { passive: true });
       root.addEventListener('touchcancel', finish, { passive: true });
     }
+    const offNativeBack = onNativeBack(phase => {
+      if (phase === 'began') {
+        // UIKit owns this drag. Keep an inert parent snapshot underneath and
+        // gate the resident 3D layer until the native overlay is removed.
+        reset();
+        const link = visibleBackLink(root), href = link?.getAttribute('href');
+        const saved = layers.at(-1);
+        if (!link || !href || !saved || saved.from !== href || reduced.matches) return;
+        preview = attach(saved);
+        nativeGestureLink = link;
+        nativeGestureHref = href;
+        root.classList.add('swipe-back-previewing');
+        gateTransition(true);
+      } else if (phase === 'committed') {
+        const link = nativeGestureLink, href = nativeGestureHref;
+        nativeGestureLink = nativeGestureHref = undefined;
+        if (!link || !href) { reset(); return; }
+        const saved = layers.at(-1);
+        if (saved && saved.page === preview && saved.from === href) {
+          pending.current = { ...saved, to: href, back: true, settled: true };
+        }
+        reset();
+        link.click();
+      } else {
+        nativeGestureLink = nativeGestureHref = undefined;
+        reset();
+      }
+    });
     document.addEventListener('visibilitychange', onVisibilityChange);
     reduced.addEventListener('change', reset);
     window.addEventListener('resize', reset);
     return () => {
       reset();
+      offNativeBack();
       window.clearTimeout(pendingTimer);
       observer?.disconnect();
       root.removeEventListener('click', capture, true);

@@ -27,6 +27,7 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
 
     private enum EdgeBackPhase: String { case began, moved, committed, cancelled }
     private var lastEdgeBackUpdate: TimeInterval = 0
+    private var nativeDragging = false
 
     private lazy var edgeBack: UIScreenEdgePanGestureRecognizer = {
         let recognizer = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleEdgeBack(_:)))
@@ -47,6 +48,7 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
         bridge?.registerPluginInstance(LeapSettingsPlugin())
         bridge?.registerPluginInstance(LeapMapPlugin())
         bridge?.registerPluginInstance(LeapGlassNavigationPlugin())
+        bridge?.registerPluginInstance(LeapTransitionPlugin())
         bridge?.registerPluginInstance(VehicleBluetoothPlugin())
         bridge?.registerPluginInstance(DelegatedVehicleBluetoothPlugin())
         bridge?.registerPluginInstance(LeapCheckInPlugin())
@@ -102,6 +104,42 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
         case .cancelled, .failed:
             phase = .cancelled
         default:
+            return
+        }
+        // Native snapshot drag: UIKit moves the composited screen while WebKit
+        // stays frozen. On snapshot failure, fall back to the JS edgeback path.
+        if gesture.state == .began, presentedViewController == nil, !nativeDragging {
+            nativeDragging = LeapNativeTransition.shared.capture()
+            if nativeDragging {
+                bridge?.triggerWindowJSEvent(eventName: "leapmore:nativeback", data: "{\"phase\":\"began\"}")
+                return
+            }
+        }
+        if nativeDragging {
+            switch gesture.state {
+            case .changed:
+                LeapNativeTransition.shared.moveDrag(max(0, translation.x))
+            case .ended:
+                nativeDragging = false
+                let velocity = gesture.velocity(in: gesture.view).x
+                let width = gesture.view?.bounds.width ?? 390
+                let farEnough = translation.x >= min(112, width * 0.28)
+                let flick = translation.x >= 76 && velocity > 650
+                let forward = velocity >= -180 && translation.x > abs(translation.y)
+                let commit = forward && (farEnough || flick)
+                LeapNativeTransition.shared.endDrag(commit: commit, velocity: velocity) { [weak self] in
+                    let phaseName = commit ? "committed" : "cancelled"
+                    self?.bridge?.triggerWindowJSEvent(eventName: "leapmore:nativeback",
+                                                      data: "{\"phase\":\"\(phaseName)\"}")
+                }
+            case .cancelled, .failed:
+                nativeDragging = false
+                LeapNativeTransition.shared.endDrag(commit: false, velocity: 0) { [weak self] in
+                    self?.bridge?.triggerWindowJSEvent(eventName: "leapmore:nativeback", data: "{\"phase\":\"cancelled\"}")
+                }
+            default:
+                break
+            }
             return
         }
         let distance = Int(max(0, translation.x).rounded())
