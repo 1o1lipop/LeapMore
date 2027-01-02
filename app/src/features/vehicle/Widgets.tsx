@@ -172,12 +172,14 @@ export function PublishWidget() {
     (!summary || model.simulated || model.mode === 'ha' || model.controlStateReady || model.scenario === 'offline');
   const lastPublished = useRef('');
   const lastPublishedAt = useRef(0);
+  const mountedAt = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
   useEffect(() => {
     if (!ready) return;
     const next = JSON.parse(serialized) as typeof summary;
     const ios = Capacitor.getPlatform() === 'ios';
     let generation = 0;
     let timer: number | undefined;
+    let bootTimer: number | undefined;
     async function publish(attempt = 0, force = false) {
       window.clearTimeout(timer);
       // WidgetKit rate-limits reloadTimelines. Re-publishing an unchanged
@@ -196,7 +198,14 @@ export function PublishWidget() {
       window.dispatchEvent(new CustomEvent('leapmore-widget-written', { detail: ok }));
       if (!ok && attempt < 2) timer = window.setTimeout(() => void publish(attempt + 1, true), attempt ? 5000 : 1000);
     }
-    void publish(0, true);
+    // On cold start the 3x map raster settles ~2s after the first summary.
+    // Give it that brief window before the first write so the extension gets a
+    // complete payload and one reloadTimelines instead of two close together.
+    const bootWait = ios && mountedAt.current && performance.now() - mountedAt.current < 2300 &&
+      !serialized.includes('"mapImage"');
+    if (bootWait) bootTimer = window.setTimeout(() => void publish(0, true),
+      Math.max(0, 2300 - (performance.now() - mountedAt.current)));
+    else void publish(0, true);
     if (!ios) return;
     const retry = () => void publish(0, true);
     const stop = focusManager.subscribe(active => { if (active) retry(); });
@@ -204,6 +213,7 @@ export function PublishWidget() {
     return () => {
       ++generation;
       window.clearTimeout(timer);
+      window.clearTimeout(bootTimer);
       stop();
       window.removeEventListener('leapmore-widget-resync', retry);
     };

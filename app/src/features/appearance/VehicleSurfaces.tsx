@@ -47,16 +47,19 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
     return () => observer.disconnect();
   }, [view, basicState]);
 
-  return <div className="vehicle-surfaces" data-view={view ?? 'off'} data-night-sky={nightSky || undefined}
-    style={atHome && visual.scale > 100 ? { '--model-extra': visual.scale - 100 + 'px' } as CSSProperties : undefined}
-    data-icons={iconsOnly || undefined} ref={root}>
-    <div hidden={view === 'appearance'}><Home active={atHome} modelSlot={homeSlot} basicState={basicState}
-      driveReview={__LEAPMORE_DRIVE_REVIEW__ ? visual : undefined} /></div>
-    <div className="appearance-route" hidden={view !== 'appearance'}>
-      {view === 'appearance' && <AppearancePage active show={panel} setShow={setPanel} visual={visual} setPaused={setPaused} modelStatus={status} modelSlot={appearanceSlot} focusFace={focusFace} />}
+  return <>
+    {!view && <div className="surfaces-cover" aria-hidden="true" />}
+    <div className="vehicle-surfaces" data-view={view ?? 'off'} data-night-sky={nightSky || undefined}
+      style={atHome && visual.scale > 100 ? { '--model-extra': visual.scale - 100 + 'px' } as CSSProperties : undefined}
+      data-icons={iconsOnly || undefined} ref={root}>
+      <div hidden={view === 'appearance'}><Home active={atHome} modelSlot={homeSlot} basicState={basicState}
+        driveReview={__LEAPMORE_DRIVE_REVIEW__ ? visual : undefined} /></div>
+      <div className="appearance-route" hidden={view !== 'appearance'}>
+        {view === 'appearance' && <AppearancePage active show={panel} setShow={setPanel} visual={visual} setPaused={setPaused} modelStatus={status} modelSlot={appearanceSlot} focusFace={focusFace} />}
+      </div>
+      <div className="vehicle-scene" ref={scene} hidden={basicState}>
+        <VehicleModel visual={visual} home={atHome} editingWrap={view === 'appearance' && panel === 'wrap'} onStatus={setStatus} />
+      </div>
     </div>
-    <div className="vehicle-scene" ref={scene} hidden={basicState}>
-      <VehicleModel visual={visual} home={atHome} editingWrap={view === 'appearance' && panel === 'wrap'} onStatus={setStatus} />
-    </div>
-  </div>;
+  </>;
 }

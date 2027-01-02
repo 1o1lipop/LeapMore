@@ -207,20 +207,23 @@ html.widget-control-window, .widget-control-window body, .widget-control-window 
 .home-mini-map, .home-mini-map .amap-preview { border-radius: inherit; overflow: hidden; }
 .vehicle-surfaces { position: relative; }
 .vehicle-surfaces[data-view='appearance'] { height: 100%; }
-/* Covered by another page: hide the surfaces visually but keep their layout
-   boxes alive so the 3D iframe never collapses to 0x0 and has to rebuild on
-   the way back. `display: none` here caused a visible stutter on return from
-   the driving-lock page. */
+/* Covered by another page: keep the surfaces (and their 3D iframe) visible and
+   participating in compositing, but park them on the lowest layer behind an
+   opaque cover. Both `display: none` and any visibility/opacity change on the
+   iframe's ancestor make WKWebView discard the WebGL frame buffer; with the
+   drive animation rolling that costs a ~0.3s blank sky/car on returning home.
+   Keeping the iframe alive also keeps its layout box, so it never resizes to
+   0x0 and rebuilds on return. */
 .vehicle-surfaces[data-view='off'] {
-  position: fixed; inset: 0; width: 100%; height: 100%;
-  visibility: hidden; pointer-events: none; overflow: hidden;
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0;
+  pointer-events: none; overflow: hidden;
 }
-/* Map tiles set visibility: visible inline, which beats an inherited hidden.
-   Override only those inline overrides instead of setting opacity: 0 on the
-   whole surfaces: an opacity layer change on the 3D iframe's ancestor made
-   WKWebView drop its WebGL frame for ~0.23s when returning home. */
-.vehicle-surfaces[data-view='off'] [style*='visibility: visible'] {
-  visibility: hidden !important;
+/* Opaque cover over the parked surfaces; every routed page sits above it. */
+.surfaces-cover {
+  position: fixed; inset: 0; z-index: 1; background: var(--bg); pointer-events: none;
+}
+.app-view :is(.app-scroll-content > :not(.vehicle-surfaces, .surfaces-cover, .appbar), .energy-screen > .page, .appbar) {
+  position: relative; z-index: 2;
 }
 .vehicle-scene { position: absolute; z-index: 2; }
 .vehicle-scene > :is(.home-model, .c3d-stage) { inset: 0; }
