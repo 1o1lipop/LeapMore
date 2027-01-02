@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { MouseEvent, PointerEvent, RefObject } from 'react';
-import { capturePage } from './pageSnapshot';
+import { capturePage, releaseSnapshot } from './pageSnapshot';
 import { motionDuration, motionEasing } from './iosMotion';
 import { GESTURE_LOCK_EVENT, gesturesLocked } from './gestureLock';
 
@@ -22,7 +22,12 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
   const arrival = useRef<{ route: string; direction: number; displacement: number; outgoing: ReturnType<typeof capturePage> }>();
   const onSelect = useRef(select);
   useLayoutEffect(() => { onSelect.current = select; }, [select]);
-  useLayoutEffect(() => { cache.current.clear(); arrival.current = undefined; }, [scope]);
+  useLayoutEffect(() => {
+    cache.current.forEach(saved => releaseSnapshot(saved.page));
+    cache.current.clear();
+    if (arrival.current) releaseSnapshot(arrival.current.outgoing.page);
+    arrival.current = undefined;
+  }, [scope]);
   const [previous, next] = neighbors;
   const enabled = !!(previous || next);
   useLayoutEffect(() => {
@@ -51,7 +56,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
     function removePreview() {
       livePreview?.unmount();
       livePreview = undefined;
-      preview?.remove();
+      if (preview) releaseSnapshot(preview);
       preview = undefined;
     }
     function reset() {
@@ -133,11 +138,17 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
         const saved = capturePage(root!, viewport, 'tab-swipe-snapshot');
         saved.page.classList.remove('tab-swipe-active', 'tab-swipe-dragging');
         saved.page.querySelector<HTMLElement>('.app-view')?.style.removeProperty('translate');
+        const replaced = cache.current.get(route);
         cache.current.delete(route);
+        if (replaced) releaseSnapshot(replaced.page);
         if (cacheCurrent) cache.current.set(route, saved);
         if (cache.current.size > 5) {
           const oldest = cache.current.keys().next();
-          if (!oldest.done) cache.current.delete(oldest.value);
+          if (!oldest.done) {
+            const dropped = cache.current.get(oldest.value);
+            if (dropped && dropped.page !== preview) releaseSnapshot(dropped.page);
+            cache.current.delete(oldest.value);
+          }
         }
         // With no destination snapshot, slide in the live route beside the outgoing snapshot.
         if (!preview) {
@@ -145,7 +156,11 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
           root!.classList.remove('tab-swipe-dragging');
           bar?.style.setProperty('--nav-swipe-position', String(targetTab(direction)));
           arrival.current = { route: tabSwipeRouteKey(destination), direction, displacement, outgoing: saved };
-          timeout = window.setTimeout(() => { arrival.current = undefined; reset(); }, 500);
+          timeout = window.setTimeout(() => {
+            if (arrival.current) releaseSnapshot(arrival.current.outgoing.page);
+            arrival.current = undefined;
+            reset();
+          }, 500);
           onSelect.current(destination);
           return;
         }

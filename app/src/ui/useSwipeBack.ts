@@ -2,8 +2,9 @@ import { Capacitor } from '@capacitor/core';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { pageNavigationEvent } from './pageNavigation';
-import { capturePage } from './pageSnapshot';
+import { capturePage, releaseSnapshot } from './pageSnapshot';
 import { iosSwipeTiming, motionTiming } from './iosMotion';
+import { probeEvent } from './perfProbe';
 import './pageTransition.css';
 
 const protectedControls = 'input, select, textarea, dialog, [role="slider"], [contenteditable], [data-no-swipe-back], .amap-view, .sample-timeline, .energy-plot, .model-orbit, .paint-picker, .wrap-editor, .trip-metrics-handle';
@@ -25,13 +26,7 @@ type Drag = {
   peak: number; movedAt: number; speed: number;
 };
 const translate = (x: number) => `translateX(${x}px)`;
-// A cloned snapshot holds a 2D backing store for the car poster. Release it
-// when the snapshot leaves the DOM, otherwise repeated transitions accumulate
-// GPU textures and the whole WebView gets progressively slower.
-function releaseSnapshot(node: HTMLElement) {
-  node.remove();
-  node.querySelectorAll('canvas').forEach(canvas => { canvas.width = 0; canvas.height = 0; });
-}
+const round = (n: number) => Math.round(n * 100) / 100;
 const stackLimit = 2;
 const dimOpacity = (progress: number) => .08 * (1 - progress);
 
@@ -52,14 +47,16 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     const arrival = pending.current?.to === here && pending.current.scope === scope ? pending.current : undefined;
     pending.current = undefined;
     const layers = stack.current;
+    const clearStack = () => { while (layers.length) releaseSnapshot(layers.pop()!.page); };
     const previous = layers.at(-1);
     const returning = ios && previous?.scope === scope && previous.from === here ? previous : undefined;
-    if (!enabled || layers.at(-1)?.scope !== scope) layers.length = 0;
+    if (!enabled || layers.at(-1)?.scope !== scope) clearStack();
     if (enabled && arrival && !arrival.back) {
       layers.push(arrival);
-      if (layers.length > stackLimit) layers.shift();
-    } else if (layers.at(-1)?.from === here) layers.pop();
-    if (layers.at(-1)?.to !== here) layers.length = 0;
+      if (layers.length > stackLimit) releaseSnapshot(layers.shift()!.page);
+    } else if (layers.at(-1)?.from === here) releaseSnapshot(layers.pop()!.page);
+    if (layers.at(-1)?.to !== here) clearStack();
+    probeEvent('stack', { route: here, enabled, arrival: arrival ? `${arrival.from}>${arrival.to}` : '', back: !!arrival?.back, depth: layers.length });
 
     let drag: Drag | undefined;
     let settling = false;
@@ -89,6 +86,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (underlay) {
         if (!layers.some(item => item.page === underlay)) releaseSnapshot(underlay);
         else underlay.remove();
+        // A cached underlay is re-attached on the next return. Leaving
+        // .page-handoff on it makes VehicleSurfaces.position() skip geometry
+        // updates forever, so the 3D car returns squashed or mis-sized.
+        underlay.classList.remove('page-handoff', 'page-leaving');
         underlay = undefined;
       }
       shade?.remove();
@@ -96,7 +97,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       if (preview) {
         if (!layers.some(item => item.page === preview)) releaseSnapshot(preview);
         else preview.remove();
-        preview.classList.remove('page-handoff');
+        preview.classList.remove('page-handoff', 'page-leaving');
         preview.style.removeProperty('transform');
         preview = undefined;
       }
@@ -106,6 +107,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     }
 
     function attach(saved: Snapshot) {
+      saved.page.classList.remove('page-handoff', 'page-leaving');
       root.append(saved.page);
       saved.page.querySelector<HTMLElement>('.app-view')?.scrollTo(0, saved.scrollTop);
       for (const { name, left, top } of saved.scrolls)
@@ -141,6 +143,8 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       animations = [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
       if (ios) animations.push(dim(child !== front).animate([{ opacity: dimOpacity(from) }, { opacity: dimOpacity(to) }], timing));
       main.onfinish = done;
+      probeEvent('transition', { mode: automatic ? 'auto' : 'gesture', ios, android,
+        duration: Math.round(travel.duration || 0), from: round(from), to: round(to), parallax });
     }
 
     if (native && arrival && (arrival.back || enabled) && !document.documentElement.dataset.androidPage && !reduced.matches && !modalOpen()) {

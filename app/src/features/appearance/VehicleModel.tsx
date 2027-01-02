@@ -24,6 +24,7 @@ import { useModelContext, useNavigationModel } from '../context';
 import type { MarketSelection } from './MarketPicker';
 import { canUseBackendPreview, fallbackSource, mayReadPicture, viewerEvent, viewerWait, type ViewerPhase } from './modelFallback';
 import { saveModelPreview } from '../../ui/modelPreview';
+import { probeViewerStat, type ViewerStat } from '../../ui/perfProbe';
 
 export type Face = 'front' | 'rear' | 'left' | 'right' | 'top';
 const ImportedModel = lazy(() => import('./ImportedModel').then(module => ({ default: module.ImportedModel })));
@@ -535,6 +536,10 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
         saveModelPreview(frame.current, (data as { frame: ImageBitmap }).frame);
         return;
       }
+      if (data.t === 'perf-stat') {
+        probeViewerStat(data as unknown as ViewerStat);
+        return;
+      }
       const { step, phase } = viewerEvent(data, backendPreview);
       if (trace && step && !recorded.has(step)) {
         recorded.add(step);
@@ -551,6 +556,13 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     window.addEventListener('message', message);
     return () => window.removeEventListener('message', message);
   }, [viewer, isolated, sendPresentation, trace, setPhase, backendPreview]);
+  useEffect(() => {
+    const send = (enabled: boolean) => frame.current?.contentWindow?.postMessage(
+      { t: 'perf-probe', enabled }, isolated ? '*' : location.origin);
+    const onChange = (event: Event) => send((event as CustomEvent<{ enabled: boolean }>).detail.enabled);
+    window.addEventListener('leapmore:perf-probe', onChange);
+    return () => { window.removeEventListener('leapmore:perf-probe', onChange); send(false); };
+  }, [isolated]);
   useEffect(() => {
     if (Capacitor.getPlatform() !== 'ios' || !visible || !viewer || status !== 'full') return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');

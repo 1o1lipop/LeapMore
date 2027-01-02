@@ -27,6 +27,7 @@ import { loadStateIdentity, saveStateIdentity } from '../platform/stateIdentity'
 import type { StateIdentity } from '../data/cloud/stateIdentity';
 import { observeRead, responseShape } from '../data/cloud/stateReadTrace';
 import { CloudSessionExpired, mapState, nativeVehicleFailure, vehicleCredentialsRejected, vehicleRenewalDue } from '../data/cloud/LiveClient';
+import { setPerfProbeEnabled } from '../ui/perfProbe';
 import type { LiveVehicles } from '../data/cloud/LiveClient';
 import type { VehicleService } from '../data/backend/client';
 import { backendRecordingState, backendVehicles, newestPermittedState, restrictVehicle, type BackendState } from '../data/backend/protocol';
@@ -175,6 +176,8 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
   const defaultPaint = { hex: '#C4C4BC', name: '苔原灰' };
   const [debug, setDebug] = useState(normalDemo);
   const [testDriving, setTestDriving] = useState(false);
+  const [perfProbe, setPerfProbe] = useState(() => new URLSearchParams(window.location.search).has('perf'));
+  useEffect(() => { setPerfProbeEnabled(perfProbe); }, [perfProbe]);
   useEffect(() => {
     if (!debug.chargeUnlocked) return;
     const timer = setTimeout(() => setDebug(s => ({ ...s, chargeUnlocked: false })), 60_000);
@@ -1206,7 +1209,7 @@ function useModel(widgetControl: boolean, setToast: (notice: Notice) => void) {
         setVehicleEnergySettings(values => ({ ...values, [energyScope]: settings }));
       }
     },
-    demo: mode === 'demo', simulated, debug, setDebug, testDriving, setTestDriving, expired, canSee, grants, scenario, current, canResolveVehicleAddress, records, tripsLoading, chargesLoading, tripScope, canDeleteTrip, deleteTrip, canDeleteCharge, deleteCharge, ha, background, client, cloudKey, cloudRecords, manualTrip: demoRecorder.available ? demoRecorder : { ...manualTrip, issue: manualTrip.issue || historyIssue }, operationScope,
+    demo: mode === 'demo', simulated, debug, setDebug, testDriving, setTestDriving, perfProbe, setPerfProbe, expired, canSee, grants, scenario, current, canResolveVehicleAddress, records, tripsLoading, chargesLoading, tripScope, canDeleteTrip, deleteTrip, canDeleteCharge, deleteCharge, ha, background, client, cloudKey, cloudRecords, manualTrip: demoRecorder.available ? demoRecorder : { ...manualTrip, issue: manualTrip.issue || historyIssue }, operationScope,
     chargeFees, visibleCharges, canSeeTripLocation, combineHistory, localTrack,
     vinHistoryError: !!verifiedVin && (vinHistory.isError || previous?.incomplete || writeIssue === verifiedVin),
     demoTrip, endDemoTrip,

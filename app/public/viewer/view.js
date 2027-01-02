@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 57;
+const WRAPPER_VERSION = 58;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -75,6 +75,20 @@ let viewApplied=false, skyCache=null, poseCar=null, appliedPose={}, revealing=fa
 const started=performance.now();
 const parentOrigin=window.viewerParentOrigin||location.origin;
 const post=m=>{if(parent!==window)parent.postMessage(m,parentOrigin)};
+let perfProbeOn=false,perfTimer=0,perfRaf=0,perfFrames=0,perfRedraws=0,perfRedrawMs=0;
+function perfLoop(){if(!perfProbeOn)return;perfFrames++;perfRaf=requestAnimationFrame(perfLoop)}
+function perfReport(){
+  const c=window.viewer?.renderer?.domElement,info=window.viewer?.renderer?.info;
+  post({t:'perf-stat',fps:perfFrames,redraws:perfRedraws,redrawMs:Math.round(perfRedrawMs),drive:driveFrame?1:0,
+    geometries:info?.memory?.geometries||0,textures:info?.memory?.textures||0,programs:info?.programs?.length||0,
+    canvasW:c?.width||0,canvasH:c?.height||0});
+  perfFrames=0;perfRedraws=0;perfRedrawMs=0;
+}
+function setPerfProbe(on){
+  perfProbeOn=on===true;
+  if(perfProbeOn){if(!perfTimer){perfTimer=setInterval(perfReport,1000);perfRaf=requestAnimationFrame(perfLoop)}}
+  else if(perfTimer){clearInterval(perfTimer);cancelAnimationFrame(perfRaf);perfTimer=0;perfRaf=0}
+}
 post({t:'viewer-boot'});
 window.addEventListener('webglcontextcreationerror', () => post({t:'runtime-error', kind:'webgl-create'}), true);
 window.addEventListener('webglcontextlost', () => post({t:'runtime-error', kind:'webgl-lost'}), true);
@@ -96,13 +110,14 @@ function skyNode(){
   return skyCache;
 }
 function redraw(force){
+  const t0=perfProbeOn?performance.now():0;
   const v=window.viewer, s=sceneOf();
   if(!v?.renderer||!v.camera||!s||(appViewer&&released&&!canDraw()&&!force))return false;
   const prior=forcedDraw;
   if(force)forcedDraw=true;
   try{
     v.renderer.render(s,v.camera);
-  }finally{forcedDraw=prior}
+  }finally{forcedDraw=prior;if(perfProbeOn){perfRedraws++;perfRedrawMs+=performance.now()-t0}}
   return true;
 }
 // Page-transition snapshots need one still frame of the live 3D canvas. Only
@@ -1490,6 +1505,8 @@ window.addEventListener("message",ev=>{
   if(d.t==='model-preview'&&appViewer&&shared){
     const initial=!previewEnabled;
     previewEnabled=d.enabled===true;schedulePreview(initial?0:100);
+  }else if(d.t==='perf-probe'){
+    setPerfProbe(d.enabled===true);
   }else if(d.t==="surface"&&shared&&['home','appearance','wrap'].includes(d.view)){
     if(d.view!=='home'){
       dashboardTires=null;

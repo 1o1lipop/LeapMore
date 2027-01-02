@@ -1,7 +1,17 @@
 import { copyModelPreview } from './modelPreview';
 import { copyIosBar } from './useIosGlassNavigation';
+import { perfProbeEnabled, probeEvent } from './perfProbe';
+
+// Every retained snapshot owns cloned DOM and 2D poster canvases. Dropping the
+// node alone keeps its backing stores alive in WKWebView until GC, so repeated
+// navigation accumulates GPU textures and progressively slows every transition.
+export function releaseSnapshot(node: HTMLElement) {
+  node.remove();
+  node.querySelectorAll('canvas').forEach(canvas => { canvas.width = 0; canvas.height = 0; });
+}
 
 export function capturePage(root: HTMLElement, viewport: HTMLElement, className: string) {
+  const at = performance.now();
   // On a tab change the incoming preview and glass rail already live beside
   // the viewport. Avoid cloning them just to discard them on finger-up.
   const tab = className === 'tab-swipe-snapshot';
@@ -31,5 +41,14 @@ export function capturePage(root: HTMLElement, viewport: HTMLElement, className:
   // after mounting the snapshot, when scroll ranges are available again.
   const scrolls = Array.from(viewport.querySelectorAll<HTMLElement>('[data-snapshot-scroll]'),
     el => ({ name: el.dataset.snapshotScroll, left: el.scrollLeft, top: el.scrollTop }));
+  if (perfProbeEnabled()) {
+    const canvases = page.querySelectorAll('canvas');
+    let px = 0;
+    canvases.forEach(c => { px += c.width * c.height; });
+    probeEvent('capture', { kind: className, ms: round(performance.now() - at),
+      nodes: page.querySelectorAll('*').length, canvas: canvases.length, canvasPx: px });
+  }
   return { page, scrollTop: viewport.scrollTop, scrolls };
 }
+
+const round = (n: number) => Math.round(n * 10) / 10;

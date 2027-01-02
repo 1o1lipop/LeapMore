@@ -3,6 +3,7 @@ import { Home } from '../vehicle/Home';
 import { AppearancePage } from './pages';
 import type { AppearancePanel } from './pages';
 import { useHomeTileButtons, useVehicleVisual, VehicleModel } from './VehicleModel';
+import { perfProbeEnabled, probeEvent, probeSceneBox } from '../../ui/perfProbe';
 import type { Face, ModelStatus } from './VehicleModel';
 
 export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance' | null; nightSky: boolean }) {
@@ -29,28 +30,39 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
     const slot = view === 'home' ? homeSlot.current : view === 'appearance' ? appearanceSlot.current : null;
     if (!container || !target || !slot) return;
     function position() {
+      const probing = perfProbeEnabled();
+      const fmt = (b: DOMRect) => `${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.width)}x${Math.round(b.height)}`;
       // A page transition temporarily resizes the home slot while the live 3D
       // iframe is still compositing. Adopting that transient box squashes the
       // car until the next layout pass; keep the last settled geometry instead.
-      if (document.querySelector('.page-staging, .page-entering, .page-leaving, .page-handoff, .swipe-back-previewing, .swipe-back-snapshot')) return;
+      const blocking = document.querySelector('.page-staging, .page-entering, .page-leaving, .page-handoff, .swipe-back-previewing, .swipe-back-snapshot');
+      if (blocking) { if (probing) probeSceneBox(fmt(slot!.getBoundingClientRect()), lastSceneBox.current, 'blocked:' + blocking.className); return; }
       const outer = container!.getBoundingClientRect();
       const box = slot!.getBoundingClientRect();
+      const boxText = probing ? fmt(box) : '';
       // While another page covers the surfaces the slot has no layout box; keep
       // the last scene size instead of collapsing the 3D iframe to 0x0, which
       // forced a full resize/re-allocation and showed up as a stutter on return.
-      if (box.width < 1 || box.height < 1) return;
+      if (box.width < 1 || box.height < 1) { if (probing) probeSceneBox(boxText, lastSceneBox.current, 'collapsed'); return; }
       const previous = lastSceneBox.current.split('|').map(Number);
       if (previous.length === 4 && previous[2] > 0 && previous[3] > 0 &&
-        (box.width < previous[2] * .7 || box.height < previous[3] * .7)) return;
+        (box.width < previous[2] * .7 || box.height < previous[3] * .7)) {
+        if (probing) probeSceneBox(boxText, lastSceneBox.current, 'shrink-guard');
+        return;
+      }
       const top = box.top - outer.top;
       const left = box.left - outer.left;
       const stamp = `${top}|${left}|${box.width}|${box.height}`;
       // Writing identical geometry across a view change still triggers an
       // iframe resize in WKWebView and drops a rolling WebGL frame.
-      if (stamp === lastSceneBox.current) return;
+      if (stamp === lastSceneBox.current) { if (probing) probeSceneBox(boxText, stamp, 'same'); return; }
       lastSceneBox.current = stamp;
       target!.style.setProperty('--scene-top', top + 'px');
       Object.assign(target!.style, { top: top + 'px', left: left + 'px', width: box.width + 'px', height: box.height + 'px' });
+      if (probing) {
+        probeSceneBox(boxText, stamp, 'applied');
+        probeEvent('scene-geometry', { view, stamp, slot: boxText });
+      }
     }
     position();
     const observer = new ResizeObserver(position);

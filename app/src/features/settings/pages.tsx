@@ -60,7 +60,7 @@ function AppIconSettings() {
 }
 
 export function Experiments({ liquidGlass, setLiquidGlass }: { liquidGlass: boolean; setLiquidGlass: (enabled: boolean) => void }) {
-  const { autoCheckIn, mode, expired, testDriving, setTestDriving } = useModelContext();
+  const { autoCheckIn, mode, expired, testDriving, setTestDriving, perfProbe, setPerfProbe } = useModelContext();
   const note = mode === 'ha' ? '登录零跑账号后可使用自动签到。' : expired ? '请重新登录零跑账号。'
     : !autoCheckIn.available ? '请在手机 App 中使用自动签到。' : mode === 'demo' ? '演示账号模拟每日签到。'
     : '每天打开或返回 App 时，通过零跑官方页面为当前账号签到。';
@@ -71,6 +71,9 @@ export function Experiments({ liquidGlass, setLiquidGlass }: { liquidGlass: bool
     <div className="list-card"><Row list icon="car" title="模拟行驶中"
       sub="按行驶状态显示界面，用于验证行驶态与页面转场"
       right={<Switch label="模拟行驶中" checked={testDriving} action={() => setTestDriving(!testDriving)} />} /></div>
+    <div className="list-card"><Row list icon="lineChart" title="性能诊断"
+      sub="记录帧率、长帧、快照与3D车模几何；开启后按提示复现，点浮层「分享报告」"
+      right={<Switch label="性能诊断" checked={perfProbe} action={() => setPerfProbe(!perfProbe)} />} /></div>
     {Capacitor.getPlatform() === 'web' && <>
       <div className="list-card"><Row list icon="spark" title="液态玻璃底栏" right={<Switch label="液态玻璃底栏" checked={liquidGlass}
         action={() => setLiquidGlass(!liquidGlass)} />} /></div>
