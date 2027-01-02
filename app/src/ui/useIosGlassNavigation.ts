@@ -2,6 +2,7 @@ import { registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import { probeEvent } from './perfProbe';
 
 const name = 'LeapGlassNavigation';
 const bridge = registerPlugin<{
@@ -18,14 +19,17 @@ const bridge = registerPlugin<{
 export function syncIosTabBarNow() {}
 
 const iconMasks = new Map<string, Promise<string>>();
-// No page pixels here, only UIKit's four items. A quick second push can
-// reuse the same bar before the newly mounted controller has settled.
-let cachedBar: { key: string; image: HTMLImageElement } | undefined;
+// No page pixels here, only UIKit's four items. Cache one still per tab so
+// rapid tab switching never re-runs native drawHierarchy readback.
+const barCache = new Map<string, HTMLImageElement>();
 let activeKey = '';
 let retireFrame = 0;
+let previewInFlight = false;
+let lastPreviewAt = 0;
 
 export function copyIosBar() {
-  if (cachedBar?.key === activeKey) return cachedBar.image.cloneNode() as HTMLImageElement;
+  const image = activeKey ? barCache.get(activeKey) : undefined;
+  return image ? image.cloneNode() as HTMLImageElement : undefined;
 }
 
 function iconMask(svg: SVGSVGElement) {
@@ -81,12 +85,21 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
       clearPreview();
       if (!shown || reduced.matches) return;
       const key = activeKey = JSON.stringify([previous, innerWidth, innerHeight, devicePixelRatio]);
-      if (cachedBar?.key === key) return;
-      cachedBar = undefined;
+      if (barCache.has(key) || previewInFlight) return;
+      // Every native preview() calls drawHierarchy(afterScreenUpdates: true)
+      // on the main thread. During rapid tab taps those readbacks pile up and
+      // stall WKWebView's compositor for ~80ms at a time. Keep at least 1.2s
+      // between readbacks and cache each tab's still for reuse.
+      if (performance.now() - lastPreviewAt < 1200) return;
       // Render once the system selection animation is at rest, never on tap.
       previewTimer = window.setTimeout(async () => {
+        if (!active) return;
+        previewInFlight = true;
+        const at = performance.now();
         try {
           const { image, height } = await bridge.preview();
+          lastPreviewAt = performance.now();
+          probeEvent('bar-preview', { ms: Math.round(lastPreviewAt - at), key });
           if (!image || !height) return;
           const bar = new Image();
           bar.className = 'ios-bar-preview';
@@ -94,12 +107,16 @@ export function useIosGlassNavigation(source: RefObject<HTMLDivElement>, selecte
           bar.style.height = height + 'px';
           bar.src = 'data:image/png;base64,' + image;
           await bar.decode();
-          if (active && shown && activeKey === key && !reduced.matches) cachedBar = { key, image: bar };
+          if (active && !reduced.matches) {
+            if (barCache.size >= 8) barCache.delete(barCache.keys().next().value!);
+            barCache.set(key, bar);
+          }
         } catch { /* The system bar remains usable on an older native bridge. */ }
+        finally { previewInFlight = false; }
       }, 380);
     }
     const hide = (unmount = false) => {
-      const handoff = unmount && cachedBar?.key === activeKey && !document.hidden;
+      const handoff = unmount && !!activeKey && barCache.has(activeKey) && !document.hidden;
       clearPreview();
       if (!shown) return;
       shown = false;
