@@ -12,6 +12,23 @@ final class LeapGlassNavigationPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private var systemTabBar: SystemGlassTabBar?
 
+    override func load() {
+        super.load()
+        // iOS shows a circular text-loupe magnifier on double-tap in WKWebView.
+        // Disable only those recognizers, leaving scrolling and zoom intact.
+        for delay in [0.1, 0.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let webView = self?.bridge?.webView else { return }
+                for recognizer in webView.gestureRecognizers ?? [] {
+                    let name = String(describing: type(of: recognizer)).lowercased()
+                    if name.contains("loupe") || name.contains("magnif") {
+                        recognizer.isEnabled = false
+                    }
+                }
+            }
+        }
+    }
+
     @objc func update(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
             guard let self else {

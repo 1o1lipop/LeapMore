@@ -554,12 +554,14 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
   useEffect(() => {
     if (Capacitor.getPlatform() !== 'ios' || !visible || !viewer || status !== 'full') return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    // Never ask the viewer to copy a WebGL frame while the driving animation is
+    // running: readback competes with the road shader and makes the app stutter.
     const request = () => frame.current?.contentWindow?.postMessage(
-      { t: 'model-preview', enabled: !reduced.matches }, isolated ? '*' : location.origin);
+      { t: 'model-preview', enabled: !reduced.matches && visual.motionLevel === 0 }, isolated ? '*' : location.origin);
     request();
     reduced.addEventListener('change', request);
     return () => reduced.removeEventListener('change', request);
-  }, [viewer, isolated, visible, status, surface, appearance, tireView, visual.pose]);
+  }, [viewer, isolated, visible, status, surface, appearance, tireView, visual.pose, visual.motionLevel]);
   useEffect(() => {
     if (!backendPreview || !viewer || phase !== 'loading') return;
     const pending = viewerWait(() => { trace?.('timeout'); setPhase('timeout'); });
