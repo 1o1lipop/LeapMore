@@ -1,5 +1,5 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 62;
+const WRAPPER_VERSION = 63;
 const q0 = new URLSearchParams(window.viewerParams || location.search);
 if (q0.has('app')) {
   // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
@@ -55,9 +55,9 @@ function applyQuality() {
   // A 1072x1072 WebGL surface running continuously during simulated driving
   // saturates the GPU and degenerates into thermal throttling after a few
   // minutes. Cap the idle ratio and drop further while moving / transitioning.
-  const idleCap=quality==='power'?1:software?1.5:1.85;
+  const idleCap=quality==='power'?1:software?1.1:1.25;
   const pixelBudget=Math.max(1,Math.sqrt(1400000/Math.max(1,innerWidth*innerHeight)));
-  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,moving?(software?1:1.15):Infinity);
+  desiredRatio=Math.min(devicePixelRatio||1,idleCap,pixelBudget,moving?1:Infinity);
   let resized=false;
   if(v.getTargetPixelRatio&&v.viewportSetter?.setViewport){
     if(ratioViewer!==v){
@@ -1288,7 +1288,7 @@ function driveTick(now){
   // During a page transition render at a lower rate and pixel ratio instead of
   // stopping completely: a blank WebGL backing store makes the car disappear
   // for the whole slide whenever the iframe resizes.
-  const interval=transitionGate?1000/20:(quality==='power'?1000/15:1000/24);
+  const interval=transitionGate?1000/12:(quality==='power'?1000/15:1000/20);
   // The vendor SDK may keep auto-rotating its orbit controls while the render
   // loop is active, which turns the whole scene (car + road + horizon) during
   // driving and makes the car look like it drives sideways. Hold the camera at
@@ -1493,7 +1493,7 @@ function updateVisibility(){
     applyQuality();
     scheduleSurface();
     if(appearance&&appearance!==appliedAppearance)void applyAppearance(appearance);
-    redraw();
+    redraw(true);
   }
   syncMotion();
 }

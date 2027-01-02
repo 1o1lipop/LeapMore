@@ -1,4 +1,5 @@
 import { motionTiming } from './ui/iosMotion';
+import { probeEvent } from './ui/perfProbe';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
@@ -310,12 +311,13 @@ function Screen() {
     // slide afterwards read as a bounce on every tab change.
     if ((location.state as { tabSwipe?: boolean } | null)?.tabSwipe) return;
     if (!main || from < 0 || from === tab || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const forward = tab > from;
-    // Older Android WebViews re-rasterize the whole scroller on transform.
-    const entry = body.current?.animate?.(platform === 'android' ? [{ opacity: .65 }, { opacity: 1 }] : [
-      { opacity: .88, transform: `translateX(${forward ? 8 : -8}px)` },
-      { opacity: 1, transform: 'translateX(0)' },
-    ], motionTiming('tab', 170));
+    // On iOS the live 3D WebGL iframe stays mounted underneath every tab.
+    // Opacity/transform on the whole scroller forces WKWebView to rasterise
+    // that WebGL layer into an offscreen backing store on every tap; rapid tab
+    // switching then piles up compositing tiles, drops whole black frames and
+    // gets progressively slower. Native UITabBar switches content instantly.
+    if (platform !== 'android') return;
+    const entry = body.current?.animate?.([{ opacity: .65 }, { opacity: 1 }], motionTiming('tab', 170));
     return () => entry?.cancel();
   }, [main, tab, platform]);
   const focus = useRef(path);
@@ -359,7 +361,9 @@ function Screen() {
   }, [vehicleView, homeKey, diagnosticViewer]);
 
   function changeTab(index: number) {
-    if (index !== tab) navigate(tabs[index][0], { replace: true });
+    if (index === tab) return;
+    probeEvent('tab-switch', { from: tabs[tab]?.[0], to: tabs[index]?.[0] });
+    navigate(tabs[index][0], { replace: true });
   }
   const content = (
     <div className={'app-scroll-content' + (atAppearance ? ' appearance-scroll-content' : path === '/climate' ? ' climate-scroll-content' : '')}>

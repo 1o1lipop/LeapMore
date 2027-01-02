@@ -30,6 +30,7 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
     const container = root.current, target = scene.current;
     const slot = view === 'home' ? homeSlot.current : view === 'appearance' ? appearanceSlot.current : null;
     if (!container || !target || !slot) return;
+    let writeTimer: number | undefined;
     function position() {
       const probing = perfProbeEnabled();
       const fmt = (b: DOMRect) => `${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.width)}x${Math.round(b.height)}`;
@@ -62,12 +63,29 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
       // Writing identical geometry across a view change still triggers an
       // iframe resize in WKWebView and drops a rolling WebGL frame.
       if (stamp === lastSceneBox.current) { if (probing) probeSceneBox(boxText, stamp, 'same'); return; }
-      lastSceneBox.current = stamp;
-      target!.style.setProperty('--scene-top', top + 'px');
-      Object.assign(target!.style, { top: top + 'px', left: left + 'px', width: box.width + 'px', height: box.height + 'px' });
-      if (probing) {
-        probeSceneBox(boxText, stamp, 'applied');
-        probeEvent('scene-geometry', { view, stamp, slot: boxText });
+      // Rapid tab taps swing the hidden home slot through transient boxes.
+      // Debounce the write so WKWebView resizes the WebGL framebuffer once
+      // after layout settles instead of reallocating it on every tap.
+      window.clearTimeout(writeTimer);
+      if (!lastSceneBox.current) apply();
+      else {
+        if (probing) probeSceneBox(boxText, lastSceneBox.current, 'debounced');
+        writeTimer = window.setTimeout(apply, 90);
+      }
+      function apply() {
+        const live = slot!.getBoundingClientRect();
+        if (live.width < 1 || live.height < 1) return;
+        const outerNow = container!.getBoundingClientRect();
+        const t = live.top - outerNow.top, l = live.left - outerNow.left;
+        const next = `${t}|${l}|${live.width}|${live.height}`;
+        if (next === lastSceneBox.current) return;
+        lastSceneBox.current = next;
+        target!.style.setProperty('--scene-top', t + 'px');
+        Object.assign(target!.style, { top: t + 'px', left: l + 'px', width: live.width + 'px', height: live.height + 'px' });
+        if (probing) {
+          probeSceneBox(fmt(live), next, 'applied');
+          probeEvent('scene-geometry', { view, stamp: next, slot: fmt(live) });
+        }
       }
     }
     position();
@@ -76,7 +94,7 @@ export function VehicleSurfaces({ view, nightSky }: { view: 'home' | 'appearance
     // Insets change hero padding and height together, leaving the content box unchanged.
     if (slot.parentElement) observer.observe(slot.parentElement, { box: 'border-box' });
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => { window.clearTimeout(writeTimer); observer.disconnect(); };
   }, [view, basicState]);
   // During a page slide WebKit re-composites the whole WebGL iframe every
   // frame, including its iframe layer and glass backdrop filters. Composite a

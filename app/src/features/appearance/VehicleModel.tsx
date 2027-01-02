@@ -514,11 +514,9 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
       sendToViewer({ t: 'motion', level: latestSurface.current === 'home' ? latestMotion.current : 0 });
       sendToViewer(latestPose.current);
     }
-    // While the drive animation is rolling, keep the viewer drawing even when
-    // another page covers home: pausing it made WKWebView rebuild the WebGL
-    // frame on return, so the car vanished for ~0.25s only when simulating
-    // (or actually) driving.
-    if (ready) sendToViewer({ t: 'visibility', visible: latestVisibility.current || latestMotion.current > 0 });
+    // The 2D still poster covers the scene on every slide, so the covered WebGL
+    // iframe no longer needs to burn GPU while another tab is active.
+    if (ready) sendToViewer({ t: 'visibility', visible: latestVisibility.current });
   }, [sendToViewer]);
   const sendOrbit = useCallback((message: OrbitMessage) => {
     sendToViewer(message);
@@ -628,13 +626,14 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     if (viewer && phase === 'full' && (visible || visual.motionLevel > 0))
       sendToViewer({ t: 'motion', level: visual.motionLevel });
   }, [viewer, visible, home, phase, visual.motionLevel, sendToViewer]);
-  // Leaving home while the drive animation runs keeps the viewer alive (see
-  // sendPresentation); once it stops or the page returns, sync the real state
-  // so a covered viewer can still park itself.
+  // Suspend the covered WebGL loop while any other tab/page is active. Rapid
+  // tab switching otherwise keeps a 720px WebGL surface rendering beneath the
+  // cover and starves the WKWebView compositor. Returning to home resumes it
+  // behind the 2D transition poster before the iframe is revealed.
   useEffect(() => {
     if (!viewer) return;
-    sendToViewer({ t: 'visibility', visible: visible || visual.motionLevel > 0 });
-  }, [viewer, visible, visual.motionLevel, sendToViewer]);
+    sendToViewer({ t: 'visibility', visible });
+  }, [viewer, visible, sendToViewer]);
   useEffect(() => {
     if (viewer && visible && phase === 'full')
       sendToViewer(visual.pose);

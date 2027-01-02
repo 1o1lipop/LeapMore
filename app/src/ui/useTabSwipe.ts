@@ -51,6 +51,8 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
     let animations: Animation[] = [];
     let settling = false;
     let timeout: number | undefined;
+    const gate = (active: boolean) =>
+      window.dispatchEvent(new CustomEvent('leapmore:transition', { detail: { active } }));
     const entry = arrival.current;
     arrival.current = undefined;
     function removePreview() {
@@ -60,6 +62,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       preview = undefined;
     }
     function reset() {
+      gate(false);
       tracking = undefined;
       settling = false;
       window.clearTimeout(timeout);
@@ -82,6 +85,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       settling = true;
       const arrivalAnimation = animate(viewport, entry.displacement + entry.direction * width, 0);
       animations.push(arrivalAnimation, animate(preview, entry.displacement, -entry.direction * width));
+      gate(true);
       arrivalAnimation.onfinish = reset;
     }
 
@@ -177,6 +181,7 @@ export function useTabSwipe(view: RefObject<HTMLDivElement>, route: string, scop
       const front = animate(viewport, displacement, destination && preview ? -direction * width : 0);
       animations.push(front);
       if (preview) animations.push(animate(preview, previewOffset, destination ? 0 : Math.sign(previewOffset || -displacement) * width));
+      gate(true);
       front.onfinish = commit;
     }
 
