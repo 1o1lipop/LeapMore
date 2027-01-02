@@ -2,6 +2,8 @@ name: Build LeapMore App binary
 
 on:
   workflow_dispatch:
+  push:
+    branches: [v18-map023]
 
 permissions:
   contents: read
