@@ -36,6 +36,7 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
         bridge?.registerPluginInstance(LeapSettingsPlugin())
         bridge?.registerPluginInstance(LeapMapPlugin())
         bridge?.registerPluginInstance(LeapGlassNavigationPlugin())
+        bridge?.registerPluginInstance(LeapCarScenePlugin())
         bridge?.registerPluginInstance(VehicleBluetoothPlugin())
         bridge?.registerPluginInstance(DelegatedVehicleBluetoothPlugin())
         bridge?.registerPluginInstance(LeapCheckInPlugin())
@@ -44,6 +45,11 @@ final class LeapBridgeViewController: CAPBridgeViewController, UIGestureRecogniz
             bridge?.registerPluginInstance(LeapTripPlugin())
         }
 
+        // The UI WebView is transparent over the hero car slot so the separate
+        // native 3D WebView mounted beneath it stays live through page slides.
+        webView?.isOpaque = false
+        webView?.backgroundColor = .clear
+        webView?.scrollView.backgroundColor = .clear
         webView?.addGestureRecognizer(edgeBack)
     }
 

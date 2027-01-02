@@ -409,7 +409,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       }
       tracking = false;
       showingImage.current = undefined;
-      root.classList.remove('swipe-back-previewing', 'page-entering');
+      root.classList.remove('swipe-back-previewing', 'page-entering', 'page-leaving');
       pruneImages();
     }
 
@@ -442,7 +442,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
     }
 
     // Progress 0 shows the child, 1 shows its parent. Both layers travel on the same clock.
-    function transition(child: HTMLElement, parent: HTMLElement, width: number, from: number, to: number, done: () => void, velocity = 0) {
+    function transition(child: HTMLElement, parent: HTMLElement, width: number, from: number, to: number, done: () => void, velocity = 0, noDim = false) {
       const ios = platform === 'ios';
       const fade = automatic && android;
       const childFrame = (p: number) => ({ transform: translate(width * p * (fade ? .16 : 1)), opacity: fade ? 1 - p : 1 });
@@ -464,7 +464,7 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       // layers made WKWebView stall for 3-5 frames near the end of a push/pop
       // and then jump the remaining 12-60% in one frame, which read as a shake.
       animations = ios ? [main] : [main, parent.animate([parentFrame(from), parentFrame(to)], timing)];
-      if (ios) {
+      if (ios && !noDim) {
         const layer = dim ?? createDim(parent === front);
         animations.push(layer.animate([dimFrame(from), dimFrame(to)], timing));
       }
@@ -485,33 +485,41 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
 
     if (native && arrival && (arrival.back || enabled) && !reduced.matches && !modalOpen()) {
       automatic = true;
+      const underlay = root.querySelector<HTMLElement>('.home-underlay');
+      // UINavigationController-style push off the home/appearance surfaces:
+      // those surfaces (including the live 3D iframe) stay stationary in the
+      // underlay, so only the opaque incoming route layer needs to translate.
+      // No cloned page or native bitmap is painted underneath it, which keeps
+      // the car in sync and avoids the double-page ghosting of a bare clone.
+      const livePush = !arrival.back && !!underlay && (arrival.from === '#/home' || arrival.from === '#/appearance');
       // Pushing off a tab page hides the native bar in the same frame, so the
       // clone must not paint the bar baked into the native bitmap while the
       // incoming page slides over it.
-      const page = mount(arrival, !arrival.back && !mainTabs.has(arrival.to));
+      const page = livePush ? undefined : mount(arrival, !arrival.back && !mainTabs.has(arrival.to));
       if (arrival.back) {
+        root.classList.add('page-leaving');
         // A hidden home iframe can drop its WebGL frame when the charging page
         // was open. Bridge the first frames of the pop with the last good car
         // crop, then hand straight back to the live canvas.
         const patch = here === '#/home' ? goodCarPatch(visualScope, front.clientWidth, here, modelLayoutStamp(front)) : undefined;
         const host = patch ? front.querySelector<HTMLElement>('.home-model') : undefined;
         if (patch && host) applyModelInset(host, patch.tile, patch.rect);
-        page.classList.add('page-leaving');
-        transition(page, front, front.clientWidth, 0, 1, () => {
+        page!.classList.add('page-leaving');
+        transition(page!, front, front.clientWidth, 0, 1, () => {
           // Hold the crop past the ~250ms WebGL repaint on WKWebView before
           // handing back to the live canvas.
           if (host) window.setTimeout(() => removeModelPatch(host, 'page-return-car-patch'), 900);
           reset();
         });
       } else {
-        // The native bar cannot slide with the page. The home clone underneath
-        // already carries its real tab-bar pixels, so hide the native overlay
+        // The native bar cannot slide with the page. Hide the native overlay
         // in this same layout commit - before the incoming page translates a
         // single pixel - otherwise it floats above the entering page for a few
         // frames and then vanishes, which reads as a blink.
-        if (page.classList.contains('with-nav') && !mainTabs.has(arrival.to)) hideIosTabBarNow();
+        if ((livePush ? root : page!).classList.contains('with-nav') && !mainTabs.has(arrival.to)) hideIosTabBarNow();
         root.classList.add('page-entering');
-        transition(front, page, front.clientWidth, 1, 0, reset);
+        if (livePush && underlay) transition(front, underlay, front.clientWidth, 1, 0, reset, 0, true);
+        else transition(front, page!, front.clientWidth, 1, 0, reset);
       }
     }
 

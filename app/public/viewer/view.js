@@ -1,5 +1,19 @@
 // App wrapper revision. Keep view.html in sync without modifying the model SDK.
-const WRAPPER_VERSION = 51;
+const WRAPPER_VERSION = 54;
+const q0 = new URLSearchParams(window.viewerParams || location.search);
+if (q0.has('app')) {
+  // Root cause of the covered-iframe blank: WebKit is free to discard a WebGL
+  // drawing buffer after compositing. Keeping the buffer lets the last drawn
+  // car frame stay valid when the iframe is uncovered, without any 2D fake
+  // frame layered over the live canvas. Must be installed before the SDK loads.
+  const rawGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+      return rawGetContext.call(this, type, Object.assign({}, attrs, { preserveDrawingBuffer: true }));
+    }
+    return rawGetContext.call(this, type, attrs);
+  };
+}
 const q = new URLSearchParams(window.viewerParams||location.search);
 const year = q.get("year");
 let homeView = q.has('home');
@@ -17,7 +31,7 @@ const cfg = {
 };
 if(q.has("alias")) cfg.alias=q.get("alias");
 const c01Compat = cfg.carType === 'C01' && q.get('c01Compat') === '1';
-let quality = 'high', hostVisible=true, moving=false, testedRenderer=null, softwareRenderer=false;
+let quality = 'high', hostVisible=true, moving=false, testedRenderer=null, softwareRenderer=false, forcedDraw=false;
 let ratioViewer=null, desiredRatio=1;
 function canDraw(){return hostVisible&&!document.hidden&&innerWidth>0&&innerHeight>0}
 function rendererUsesSoftware(renderer){
@@ -60,7 +74,7 @@ document.documentElement.style.colorScheme=["night","aurora","blueprint"].includ
 let viewApplied=false, skyCache=null, poseCar=null, appliedPose={}, revealing=false;
 const started=performance.now();
 const parentOrigin=window.viewerParentOrigin||location.origin;
-const post=m=>{if(parent!==window)parent.postMessage(m,parentOrigin)};
+const post=m=>{if(parent!==window)parent.postMessage(m,parentOrigin);if(window.webkit?.messageHandlers?.leapCarNative)window.webkit.messageHandlers.leapCarNative.postMessage(m)};
 post({t:'viewer-boot'});
 window.addEventListener('webglcontextcreationerror', () => post({t:'runtime-error', kind:'webgl-create'}), true);
 window.addEventListener('webglcontextlost', () => post({t:'runtime-error', kind:'webgl-lost'}), true);
@@ -81,10 +95,15 @@ function skyNode(){
   sceneOf()?.traverse(o=>{if(o.material?.uniforms?.nightTexture)skyCache=o});
   return skyCache;
 }
-function redraw(){
+function redraw(force){
   const v=window.viewer, s=sceneOf();
-  if(!v?.renderer||!v.camera||!s||(appViewer&&released&&!canDraw()))return false;
-  v.renderer.render(s,v.camera);return true;
+  if(!v?.renderer||!v.camera||!s||(appViewer&&released&&!canDraw()&&!force))return false;
+  const prior=forcedDraw;
+  if(force)forcedDraw=true;
+  try{
+    v.renderer.render(s,v.camera);
+  }finally{forcedDraw=prior}
+  return true;
 }
 function guardRenderer(){
   const renderer=window.viewer?.renderer;
@@ -92,7 +111,7 @@ function guardRenderer(){
   renderer.__leapVisibilityGuard=true;
   const render=renderer.render;
   renderer.render=function(...args){
-    if(!released||canDraw())return render.apply(this,args);
+    if(forcedDraw||!released||canDraw())return render.apply(this,args);
   };
 }
 // setRadius 会 reset 相机方向；只在整车定景时用，后续尺寸变化保留用户旋转角度。

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { useSystemBars } from './platform/useSystemBars';
 import { focusManager } from '@tanstack/react-query';
-import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { Navigate, NavigationType, Route, Routes, UNSAFE_LocationContext, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import type { Location } from 'react-router-dom';
 import { BackendConnect } from './features/account/BackendConnect';
 import { receiveInvitation } from './data/backend/pairing';
 import { VehicleEnergy } from './features/account/VehicleEnergy';
@@ -28,7 +30,7 @@ import { useSetting } from './data/preferences';
 import { IosTabBar, SlidingSelector } from './ui/SlidingSelector';
 import { usePageScroll } from './ui/usePageScroll';
 import { restorePageScroll, useSavedPageView } from './ui/pageNavigation';
-import { useSwipeBack } from './ui/useSwipeBack';
+import { usePageLayers } from './ui/usePageLayers';
 import { motionDuration, motionEasing } from './ui/iosMotion';
 import { tabSwipeRouteKey, useTabSwipe } from './ui/useTabSwipe';
 import { Icon } from './ui/Icon';
@@ -325,8 +327,11 @@ function Screen() {
     [tab, navIndex(previousPage), navIndex(nextPage)],
     path === '/records' && hasRecordTabs ? mountRecordPreview : undefined, !(atRecords && recentRecords));
   const swipeBack = !main;
-  const previewScope = JSON.stringify([homeKey, m.profileScope, m.theme, m.colorScheme, m.themeAccent]);
-  useSwipeBack(screen, body, path + location.search, snapshotScope, swipeBack, previewScope);
+  const { layers, activeKey } = usePageLayers(location, swipeBack, screen);
+  // Each visited route keeps its own live React tree cached under its history
+  // key. Non-top layers render that exact element with their own location
+  // context, so they stay mounted and never read the top page's route.
+  const layerContent = useRef(new Map<string, ReactNode>());
   const expiredAccount = m.mode === 'backend' ? null : m.expired ? 'cloud' :
     m.haExpired ? 'ha' : null;
   const energyKey = homeKey && (m.mode === 'ha' ? JSON.stringify([homeKey, m.haUrl, m.haVin]) : homeKey);
@@ -397,82 +402,108 @@ function Screen() {
   function changeTab(index: number) {
     if (index !== tab) navigate(tabs[index][0], { replace: true });
   }
+  const layerRoutes = (loc: Location) => <UNSAFE_LocationContext.Provider value={{ location: loc, navigationType: NavigationType.Pop }}>
+    {m.resumeIssue ? <div className="page">
+      <h2>上次切换尚未完成</h2>
+      <p>暂时无法读取或保存本机授权。请解锁手机，确认可用存储空间后重试。无需重新登录零跑。</p>
+      <button type="button" className="btn accent" onClick={m.retryHandoff}>重试恢复连接</button>
+    </div> : !m.booted ? <Routes location={loc}>
+      <Route path="/trips/:id" element={<TripDetail restoringSession />} />
+      <Route path="/charges/:id" element={<ChargeDetail restoringSession />} />
+      <Route path="*" element={<p className="loading">正在读取会话…</p>} />
+    </Routes> :
+    staleLogin ? <Navigate to="/home" replace /> :
+    !m.mode && !publicRoutes.includes(loc.pathname) && !preview ? <Navigate to="/welcome" replace /> :
+    m.mode === 'backend' && (['/welcome', '/login', '/login/code', '/subaccount'].includes(loc.pathname) ||
+      m.expired && ['/vehicles', '/vehicle-access'].includes(loc.pathname)) ? <Navigate to="/backend" replace /> :
+    m.expired && ![...authRoutes, '/vehicle-access', '/vehicles', '/states', ...mineRoutes].includes(loc.pathname) ?
+      <Navigate to={m.mode === 'backend' ? '/backend' : '/login'} replace /> :
+    m.mode && !m.activeId && ![...publicRoutes, '/vehicles', '/states', '/quick-action', '/quick-controls', ...mineRoutes].includes(loc.pathname) ? <Navigate to="/vehicles" replace /> :
+    <Routes location={loc}>
+      <Route path="/" element={<Navigate to={m.activeId ? '/home' : '/vehicles'} replace />} />
+      <Route path="/welcome" element={<Login />} />
+      <Route path="/login" element={<Login />}><Route path="code" /></Route>
+      <Route path="/subaccount" element={<Subaccount />} />
+      <Route path="/vehicles" element={<VehicleList />} />
+      <Route path="/vehicle-access" element={<VehicleAccess />} />
+      <Route path="/home" element={null} />
+      <Route path="/control" element={<VehicleControl />} />
+      <Route path="/control/remote" element={<CabinRemotePage />} />
+      <Route path="/control/:feature" element={<Navigate to="/control" replace />} />
+      <Route path="/climate" element={<ClimatePage key={m.vehicleId} />} />
+      <Route path="/charging" element={<ChargingPage key={m.vehicleId} />} />
+      <Route path="/location" element={null} />
+      <Route path="/appearance" element={null} />
+      <Route path="/driving-lock" element={<DrivingLock />} />
+      <Route path="/records" element={new URLSearchParams(loc.search).get('tab') === 'cost' ? <Navigate to="/energy?section=cost" replace /> : null} />
+      <Route path="/trips/:id" element={<TripDetail />} />
+      <Route path="/charges/:id" element={<ChargeDetail />} />
+      <Route path="/records-source" element={<RecordsSource />} />
+      <Route path="/data-management" element={<DataManagement />} />
+      <Route path="/energy" element={null} />
+      <Route path="/backend" element={<BackendConnect />} />
+      <Route path="/ha" element={m.server ? <Navigate to="/backend" replace /> : <HAConnect />} />
+      <Route path="/ha-mapping" element={<Navigate to="/ha" replace />} />
+      <Route path="/mine" element={<Mine showBack={!main} />} />
+      <Route path="/mine/experiments" element={<Experiments liquidGlass={experimentalGlass} setLiquidGlass={setExperimentalGlass} />} />
+      <Route path="/mine/profile" element={<AccountProfile key={m.profileScope} edit />} />
+      <Route path="/mine/privacy" element={<PrivacyPage />} />
+      <Route path="/mine/cache" element={<CachePage />} />
+      <Route path="/mine/about" element={<AboutPage simulateUpdate={m.simulateUpdate} />} />
+      <Route path="/mine/reward" element={<RewardPage />} />
+      <Route path="/mine/appearance" element={<AppAppearance androidGlass={androidGlass} setAndroidGlass={setAndroidGlass} />} />
+      <Route path="/vehicle-manage/energy" element={<VehicleEnergy key={m.vehicleId} />} />
+      <Route path="/vehicle-manage/nickname" element={<VehicleName key={m.vehicleId} />} />
+      <Route path="/vehicle-manage" element={<VehicleList manage />} />
+      <Route path="/operation-pin" element={<OperationPin />} />
+      <Route path="/background-guide" element={<BackgroundGuide />} />
+      <Route path="/amap" element={<AmapSettings />} />
+      <Route path="/states" element={<States />} />
+      <Route path="/states/identity" element={<StateIdentitySettings />} />
+      <Route path="/widgets/*" element={<WidgetPreview />} />
+      <Route path="/quick-controls" element={<QuickControlSettings />} />
+      <Route path="/quick-action" element={<QuickAction key={loc.key} />} />
+      <Route path="/widget-action" element={<WidgetAction key={loc.key} />} />
+      <Route path="*" element={<Navigate to={m.activeId ? '/home' : '/vehicles'} replace />} />
+    </Routes>}
+  </UNSAFE_LocationContext.Provider>;
+
   return <div ref={screen} data-route={path.split('/')[1]} data-nav-concealed={navigationHidden || undefined}
     className={'screen app-screen' + (compact ? ' compact' : '') + (path === '/home' ? ' home-screen bg-sky' : '') + (main ? ' with-nav' : '') + (swipeBack ? ' swipe-back-enabled' : '')}>
-    <div className="view app-view" ref={body} tabIndex={-1} {...tabSwipe} onScroll={atEnergy ? event => {
-      energyScroll.current = { key: energyKey, top: event.currentTarget.scrollTop };
-    } : undefined}>
-      <div className={'app-scroll-content' + (atAppearance ? ' appearance-scroll-content' : path === '/climate' ? ' climate-scroll-content' : '')}>
-      {homeKey && !diagnosticViewer && (vehicleView || openedVehicle === homeKey) && <VehicleSurfaces key={'vehicle:' + homeKey} view={vehicleView} nightSky={nightSky} />}
-      {homeKey && (atLocation || atHome && openedLocation === homeKey) &&
-        <LocationPage key={'location:' + homeKey} active={atLocation} />}
-      {m.resumeIssue ? <div className="page">
-        <h2>上次切换尚未完成</h2>
-        <p>暂时无法读取或保存本机授权。请解锁手机，确认可用存储空间后重试。无需重新登录零跑。</p>
-        <button type="button" className="btn accent" onClick={m.retryHandoff}>重试恢复连接</button>
-      </div> : !m.booted ? <Routes>
-        <Route path="/trips/:id" element={<TripDetail restoringSession />} />
-        <Route path="/charges/:id" element={<ChargeDetail restoringSession />} />
-        <Route path="*" element={<p className="loading">正在读取会话…</p>} />
-      </Routes> :
-      staleLogin ? <Navigate to="/home" replace /> :
-      !m.mode && !publicRoutes.includes(path) && !preview ? <Navigate to="/welcome" replace /> :
-      m.mode === 'backend' && (['/welcome', '/login', '/login/code', '/subaccount'].includes(path) ||
-        m.expired && ['/vehicles', '/vehicle-access'].includes(path)) ? <Navigate to="/backend" replace /> :
-      m.expired && ![...authRoutes, '/vehicle-access', '/vehicles', '/states', ...mineRoutes].includes(path) ?
-        <Navigate to={m.mode === 'backend' ? '/backend' : '/login'} replace /> :
-      m.mode && !m.activeId && ![...publicRoutes, '/vehicles', '/states', '/quick-action', '/quick-controls', ...mineRoutes].includes(path) ? <Navigate to="/vehicles" replace /> :
-      <Routes>
-        <Route path="/" element={<Navigate to={m.activeId ? '/home' : '/vehicles'} replace />} />
-        <Route path="/welcome" element={<Login />} />
-        <Route path="/login" element={<Login />}><Route path="code" /></Route>
-        <Route path="/subaccount" element={<Subaccount />} />
-        <Route path="/vehicles" element={<VehicleList />} />
-        <Route path="/vehicle-access" element={<VehicleAccess />} />
-        <Route path="/home" element={null} />
-        <Route path="/control" element={<VehicleControl />} />
-        <Route path="/control/remote" element={<CabinRemotePage />} />
-        <Route path="/control/:feature" element={<Navigate to="/control" replace />} />
-        <Route path="/climate" element={<ClimatePage key={m.vehicleId} />} />
-        <Route path="/charging" element={<ChargingPage key={m.vehicleId} />} />
-        <Route path="/location" element={null} />
-        <Route path="/appearance" element={null} />
-        <Route path="/driving-lock" element={<DrivingLock />} />
-        <Route path="/records" element={recordTab === 'cost' ? <Navigate to="/energy?section=cost" replace /> : null} />
-        <Route path="/trips/:id" element={<TripDetail />} />
-        <Route path="/charges/:id" element={<ChargeDetail />} />
-        <Route path="/records-source" element={<RecordsSource />} />
-        <Route path="/data-management" element={<DataManagement />} />
-        <Route path="/energy" element={null} />
-        <Route path="/backend" element={<BackendConnect />} />
-        <Route path="/ha" element={m.server ? <Navigate to="/backend" replace /> : <HAConnect />} />
-        <Route path="/ha-mapping" element={<Navigate to="/ha" replace />} />
-        <Route path="/mine" element={<Mine showBack={!main} />} />
-        <Route path="/mine/experiments" element={<Experiments liquidGlass={experimentalGlass} setLiquidGlass={setExperimentalGlass} />} />
-        <Route path="/mine/profile" element={<AccountProfile key={m.profileScope} edit />} />
-        <Route path="/mine/privacy" element={<PrivacyPage />} />
-        <Route path="/mine/cache" element={<CachePage />} />
-        <Route path="/mine/about" element={<AboutPage simulateUpdate={m.simulateUpdate} />} />
-        <Route path="/mine/reward" element={<RewardPage />} />
-        <Route path="/mine/appearance" element={<AppAppearance androidGlass={androidGlass} setAndroidGlass={setAndroidGlass} />} />
-        <Route path="/vehicle-manage/energy" element={<VehicleEnergy key={m.vehicleId} />} />
-        <Route path="/vehicle-manage/nickname" element={<VehicleName key={m.vehicleId} />} />
-        <Route path="/vehicle-manage" element={<VehicleList manage />} />
-        <Route path="/operation-pin" element={<OperationPin />} />
-        <Route path="/background-guide" element={<BackgroundGuide />} />
-        <Route path="/amap" element={<AmapSettings />} />
-        <Route path="/states" element={<States />} />
-        <Route path="/states/identity" element={<StateIdentitySettings />} />
-        <Route path="/widgets/*" element={<WidgetPreview />} />
-        <Route path="/quick-controls" element={<QuickControlSettings />} />
-        <Route path="/quick-action" element={<QuickAction key={location.key} />} />
-        <Route path="/widget-action" element={<WidgetAction key={location.key} />} />
-        <Route path="*" element={<Navigate to={m.activeId ? '/home' : '/vehicles'} replace />} />
-      </Routes>}
-      {homeKey && <RecordSurfaces key={recordKey} active={atRecords ? onCharges ? 1 : 0 : undefined} preview={recordPreview} />}
-      {energyKey && (atEnergy || openedEnergy === energyKey) && <EnergySurface key={'energy:' + energyKey} active={atEnergy} scope={recordKey} />}
+    {/* The home/appearance surfaces and their live 3D iframe stay mounted here
+        for the whole vehicle session. A routed page slides in as an opaque
+        layer above this one, like a UINavigationController push: the car is
+        never unloaded, hidden or covered by a stale bitmap mid-transition. */}
+    <div className="view app-view home-underlay">
+      <div className="app-scroll-content">
+        {homeKey && !diagnosticViewer && (vehicleView || openedVehicle === homeKey) && <VehicleSurfaces key={'vehicle:' + homeKey} view={vehicleView} nightSky={nightSky} />}
       </div>
     </div>
+    {layers.map(layer => {
+      const entry = layer.entry;
+      const layerPath = entry.location.pathname;
+      const layerTab = tabs.findIndex(t => t[0] === layerPath);
+      if (layer.active) layerContent.current.set(entry.key, layerRoutes(entry.location));
+      return <div key={entry.key} data-entry-key={entry.key} data-active={layer.active ? 'true' : 'false'}
+        data-route={layerPath.split('/')[1]}
+        className={'view app-view ios-page' + (layer.exiting ? ' ios-page-exiting' : '') +
+          (layer.active && layerPath === '/home' ? ' home-screen bg-sky' : '') +
+          (main && layerTab >= 0 ? ' with-nav' : '')}
+        ref={layer.active ? body : undefined} tabIndex={layer.active ? -1 : undefined}
+        {...(layer.active ? tabSwipe : {})}
+        onScroll={layer.active && atEnergy ? event => {
+          energyScroll.current = { key: energyKey, top: event.currentTarget.scrollTop };
+        } : undefined}>
+        <div className={'app-scroll-content' + (layer.active && atAppearance ? ' appearance-scroll-content' : layer.active && path === '/climate' ? ' climate-scroll-content' : '')}>
+          {layer.active && homeKey && (atLocation || atHome && openedLocation === homeKey) &&
+            <LocationPage key={'location:' + homeKey} active={atLocation} />}
+          {layerContent.current.get(entry.key)}
+          {layer.active && homeKey && <RecordSurfaces key={recordKey} active={atRecords ? onCharges ? 1 : 0 : undefined} preview={recordPreview} />}
+          {layer.active && energyKey && (atEnergy || openedEnergy === energyKey) &&
+            <EnergySurface key={'energy:' + energyKey} active={atEnergy} scope={recordKey} />}
+        </div>
+      </div>;
+    })}
     <SentryCheck allowed={!!main || (m.booted && path === '/control')} />
     <ScreenNotice checkUpdates={!!main && (atHome || path === '/mine') && !commandOpen && !expiredAccount} />
     {platform === 'ios'

@@ -297,7 +297,12 @@ html[data-platform=android] .app-screen.with-nav:not([data-nav-concealed]):has(>
   .btn, .link, .tap, .iconbtn, .tabbar .tab svg { transition: none; }
   :is(.iconbtn,.link,.tap,.btn):not(:disabled):active, .tabbar[data-dragging] .tab[data-highlighted=true] svg { transform: none; }
 }
-.app-screen[data-route=climate], .appbar.climate-bar { background: var(--card-2); }
+/* Keep the climate screen on the same opaque base as .surfaces-cover. The
+   cabin artwork is transparent, so any difference between the app bar, page
+   and cover paints a hard horizontal seam right under the temperature bar
+   (and mixes with the sliding snapshot during push/pop). */
+.app-screen[data-route=climate], .appbar.climate-bar,
+.app-screen[data-route=climate] > .app-view, .climate-page { background: var(--bg); }
 /* Reserve the space under the floating buttons before a drag, so the slider never moves under the finger. */
 .vehicle-surfaces[data-view="appearance"] { --photo-inset: max(0px, calc(var(--safe-top) - 16px)); }
 .appearance-route .appearance-layout[data-settings-open=true]:not([data-wrap-editor]) {

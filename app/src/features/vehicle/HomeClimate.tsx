@@ -30,17 +30,9 @@ function FanLevelIcon({ level, min, max }: { level: number | null; min: number; 
     <i className="fan-level-badge">{known ? level : '—'}</i>
   </span>;
 }
-// Paint the fade as part of each stroke. An outer CSS mask leaves stale tiles in some Android WebViews.
-const air = <svg aria-hidden="true" className="air" viewBox="0 0 245 94" fill="none" stroke="url(#home-airflow)" strokeWidth=".68">
-  <defs><linearGradient id="home-airflow" gradientUnits="userSpaceOnUse" x1="115" x2="181">
-    <stop stopColor="currentColor" stopOpacity="0" /><stop offset="1" stopColor="currentColor" />
-  </linearGradient></defs>
-  {Array.from({ length: 20 }, (_, i) => {
-    const a = i / 19;
-    return <path key={i} opacity={.1 + Math.sin(a * Math.PI) * .33}
-      d={`M-5 ${43+a*34} C49 ${98-a*26},68 ${-7+a*84},125 ${35+a*18} S180 ${75-a*37},250 ${3+a*36}`} />;
-  })}
-</svg>;
+// The airflow artwork is a fixed bitmap: WKWebView rasterised the inline SVG
+// gradient at two different scales depending on compositing history, so cold
+// launch and returning from a subpage showed different backgrounds.
 
 type Hold = { id: number; x: number; y: number; start: number; next: number; travel: number; timer: number };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -131,7 +123,7 @@ export function HomeClimate({ active }: { active: boolean }) {
   }, []);
   return <><section className="card climate" data-adjusting={adjusting || undefined}>
     <Link className="climate-link" to="/climate" aria-label={'车内空调，车内温度 ' + degrees(m.current.inside) + '℃，目标温度 ' + (target == null ? '未上报' : degrees(target) + '℃')}>
-      {air}
+      <img aria-hidden="true" className="air" src="/climate-air.png" alt="" />
       <span className="temp-main">{degrees(m.current.inside)}<i>℃</i></span>
       <span className="tile-title">车内空调</span>
       <span className="temp-target">目标 <span className="temp-reading" ref={reading}>{degrees(target)}</span>℃</span>

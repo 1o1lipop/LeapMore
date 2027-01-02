@@ -22,6 +22,7 @@ import { Icon } from '../../ui/Icon';
 import { useModelContext, useNavigationModel } from '../context';
 import type { MarketSelection } from './MarketPicker';
 import { canUseBackendPreview, fallbackSource, mayReadPicture, viewerEvent, viewerWait, type ViewerPhase } from './modelFallback';
+import { attachNativeCarScene, hasNativeCarScene, onNativeCarMessage, postNativeCarMessage, setNativeCarBackground, setNativeCarVisible } from '../../ui/leapCarScene';
 
 export type Face = 'front' | 'rear' | 'left' | 'right' | 'top';
 const ImportedModel = lazy(() => import('./ImportedModel').then(module => ({ default: module.ImportedModel })));
@@ -459,6 +460,11 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
   const cloudAsset = cloud.data;
   const trace = cloudAsset?.trace;
   const isolated = !!cloudAsset?.webId;
+  const nativeCar = hasNativeCarScene();
+  const sendToViewer = useCallback((message: unknown) => {
+    if (postNativeCarMessage(message)) return;
+    frame.current?.contentWindow?.postMessage(message, isolated ? '*' : location.origin);
+  }, [isolated]);
   const image = visual.picture?.[1];
   const prototypePhoto = visual.reviewC10 && visual.picture?.[0] === 'local';
   const { files } = visual;
@@ -498,35 +504,34 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
   latestScale.current = visual.scale;
   const sendPresentation = useCallback(() => {
     const target = frame.current?.contentWindow;
-    const origin = isolated ? '*' : location.origin;
-    if (target && latestVisibility.current) {
+    const ready = nativeCar || !!target;
+    if (ready && latestVisibility.current) {
       // The night panorama can also be chosen while the rest of the app is light.
       const floor = getComputedStyle(document.documentElement).getPropertyValue('--night-floor').trim();
-      target.postMessage({ t: 'surface', view: latestSurface.current }, origin);
-      target.postMessage({ t: 'model-scale', percent: latestScale.current }, origin);
-      target.postMessage({ ...latestAppearance.current, floor }, origin);
-      target.postMessage({ t: 'motion', level: latestSurface.current === 'home' ? latestMotion.current : 0 }, origin);
-      target.postMessage(latestPose.current, origin);
+      sendToViewer({ t: 'surface', view: latestSurface.current });
+      sendToViewer({ t: 'model-scale', percent: latestScale.current });
+      sendToViewer({ ...latestAppearance.current, floor });
+      sendToViewer({ t: 'motion', level: latestSurface.current === 'home' ? latestMotion.current : 0 });
+      sendToViewer(latestPose.current);
     }
     // While the drive animation is rolling, keep the viewer drawing even when
     // another page covers home: pausing it made WKWebView rebuild the WebGL
     // frame on return, so the car vanished for ~0.25s only when simulating
     // (or actually) driving.
-    target?.postMessage({ t: 'visibility', visible: latestVisibility.current || latestMotion.current > 0 }, origin);
-  }, [isolated]);
+    if (ready) sendToViewer({ t: 'visibility', visible: latestVisibility.current || latestMotion.current > 0 });
+  }, [nativeCar, sendToViewer]);
   const sendOrbit = useCallback((message: OrbitMessage) => {
-    frame.current?.contentWindow?.postMessage(message, isolated ? '*' : location.origin);
-  }, [isolated]);
+    sendToViewer(message);
+  }, [sendToViewer]);
   useEffect(() => { onStatus?.(status); }, [onStatus, status]);
   useEffect(() => {
     if (!viewer) return;
     setPhase('loading');
     trace?.('viewer');
     const recorded = new Set<string>();
-    function message(event: MessageEvent) {
-      if (event.source !== frame.current?.contentWindow || event.origin !== (isolated ? 'null' : location.origin)) return;
-      const data = event.data;
-      if (!data || typeof data !== 'object') return;
+    function handleData(raw: unknown) {
+      if (!raw || typeof raw !== 'object') return;
+      const data = raw as Parameters<typeof viewerEvent>[0] & { ms?: number; t?: string };
       const { step, phase } = viewerEvent(data, backendPreview);
       if (trace && step && !recorded.has(step)) {
         recorded.add(step);
@@ -536,9 +541,14 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
       if (step === 'first' || step === 'full') wait.current?.progress();
       if (phase) setPhase(phase);
     }
+    function message(event: MessageEvent) {
+      if (nativeCar || event.source !== frame.current?.contentWindow || event.origin !== (isolated ? 'null' : location.origin)) return;
+      handleData(event.data);
+    }
+    const offNative = nativeCar ? onNativeCarMessage(handleData) : undefined;
     window.addEventListener('message', message);
-    return () => window.removeEventListener('message', message);
-  }, [viewer, isolated, sendPresentation, trace, setPhase, backendPreview]);
+    return () => { window.removeEventListener('message', message); offNative?.(); };
+  }, [viewer, isolated, nativeCar, sendPresentation, trace, setPhase, backendPreview]);
   useEffect(() => {
     if (!backendPreview || !viewer || phase !== 'loading') return;
     const pending = viewerWait(() => { trace?.('timeout'); setPhase('timeout'); });
@@ -568,48 +578,57 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
   // Dragging the slider must not transfer the wrap textures or rebuild the viewer.
   useEffect(() => {
     if (viewer && visible)
-      frame.current?.contentWindow?.postMessage({ t: 'model-scale', percent: visual.scale }, isolated ? '*' : location.origin);
-  }, [viewer, visible, isolated, visual.scale]);
+      sendToViewer({ t: 'model-scale', percent: visual.scale });
+  }, [viewer, visible, visual.scale, sendToViewer]);
+  // While the drive animation runs, keep the covered viewer's motion state in
+  // sync too. Otherwise the first frames after returning from a subpage show
+  // the parked road and wheels before the motion message arrives.
   useEffect(() => {
-    if (viewer && visible && home && phase === 'full')
-      frame.current?.contentWindow?.postMessage({ t: 'motion', level: visual.motionLevel }, isolated ? '*' : location.origin);
-  }, [viewer, visible, home, phase, isolated, visual.motionLevel]);
+    if (viewer && phase === 'full' && (visible || visual.motionLevel > 0))
+      sendToViewer({ t: 'motion', level: visual.motionLevel });
+  }, [viewer, visible, home, phase, visual.motionLevel, sendToViewer]);
   // Leaving home while the drive animation runs keeps the viewer alive (see
   // sendPresentation); once it stops or the page returns, sync the real state
   // so a covered viewer can still park itself.
   useEffect(() => {
     if (!viewer) return;
-    frame.current?.contentWindow?.postMessage({ t: 'visibility', visible: visible || visual.motionLevel > 0 }, isolated ? '*' : location.origin);
-  }, [viewer, visible, isolated, visual.motionLevel]);
+    sendToViewer({ t: 'visibility', visible: visible || visual.motionLevel > 0 });
+  }, [viewer, visible, visual.motionLevel, sendToViewer]);
   useEffect(() => {
     if (viewer && visible && phase === 'full')
-      frame.current?.contentWindow?.postMessage(visual.pose, isolated ? '*' : location.origin);
-  }, [viewer, visible, isolated, phase, visual.pose]);
+      sendToViewer(visual.pose);
+  }, [viewer, visible, phase, visual.pose, sendToViewer]);
   useEffect(() => {
     const target = frame.current?.contentWindow;
-    if (!viewer || !target || !onTireProjection) return;
+    if (!viewer || (!nativeCar && !target) || !onTireProjection) return;
     const origin = isolated ? '*' : location.origin;
     if (!tireView && !tireRequest.current) return;
     const id = ++tireRequest.current;
     if (!tireView) {
-      target.postMessage({ t: 'tire-view', id, open: false }, origin);
+      sendToViewer({ t: 'tire-view', id, open: false });
       return;
     }
     // Geometry only. A sandboxed model never receives tire readings or vehicle identifiers.
     const timer = window.setTimeout(() => onTireProjection(null), 1800);
-    function receive(event: MessageEvent) {
-      if (event.source !== target || event.origin !== (isolated ? 'null' : location.origin)) return;
-      if (event.data?.t !== 'tire-projection' || event.data.id !== id) return;
+    function handleProjection(raw: unknown) {
+      const data = raw as { t?: string; id?: number; wheels?: Parameters<typeof tireProjection>[0] } | null;
+      if (data?.t !== 'tire-projection' || data.id !== id) return;
       window.clearTimeout(timer);
-      onTireProjection?.(tireProjection(event.data.wheels));
+      onTireProjection?.(tireProjection(data.wheels));
     }
+    function receive(event: MessageEvent) {
+      if (nativeCar || event.source !== target || event.origin !== origin) return;
+      handleProjection(event.data);
+    }
+    const offNative = nativeCar ? onNativeCarMessage(handleProjection) : undefined;
     window.addEventListener('message', receive);
-    target.postMessage({ t: 'tire-view', id, open: true, ...tireView }, origin);
+    sendToViewer({ t: 'tire-view', id, open: true, ...tireView });
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('message', receive);
+      offNative?.();
     };
-  }, [viewer, isolated, tireView, onTireProjection]);
+  }, [viewer, isolated, nativeCar, tireView, onTireProjection, sendToViewer]);
   let nativeUrl = viewer;
   if (!isolated && viewer) {
     const url = new URL(viewer, location.href);
@@ -617,6 +636,21 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
     url.searchParams.set('shared', '1');
     nativeUrl = url.href;
   }
+  useEffect(() => {
+    if (!nativeCar || !viewer || isolated || !nativeUrl) return;
+    let active = true;
+    void attachNativeCarScene(nativeUrl).then(ok => {
+      if (!active || !ok) return;
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff';
+      setNativeCarBackground(bg);
+      setNativeCarVisible(latestVisibility.current || latestMotion.current > 0);
+      sendPresentation();
+    });
+    return () => { active = false; };
+  }, [nativeCar, viewer, isolated, nativeUrl, sendPresentation]);
+  useEffect(() => {
+    if (nativeCar) setNativeCarVisible(status === 'loading' || status === 'full');
+  }, [nativeCar, status]);
   const landscape = visual.demoC10 || prototypePhoto;
   const scaleStyle = { '--model-scale': visual.scale / 100 } as CSSProperties;
   const carImage = image && <img className="static3d contain" data-landscape={landscape || undefined}
@@ -636,7 +670,7 @@ export function VehicleModel({ visual, home = false, editingWrap = false, onStat
         visible={visible} quality={quality} scale={visual.scale / 100} background={background} motionLevel={visual.motionLevel} onReady={loaded} onError={failed}
         tireView={tireView} onTireProjection={onTireProjection} />
     </Suspense>}
-    {viewer && (status === 'loading' || status === 'full') &&
+    {!nativeCar && viewer && (status === 'loading' || status === 'full') &&
       <iframe key={trace?.id ?? viewer} ref={frame} title={home ? '首页 3D 车模' : '3D 车模'} tabIndex={-1} src={isolated ? undefined : nativeUrl} srcDoc={cloudAsset?.document}
         data-revealed={status === 'full'}
         sandbox={isolated ? 'allow-scripts' : undefined} referrerPolicy="no-referrer" onLoad={event => {

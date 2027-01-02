@@ -207,6 +207,13 @@ export function PublishWidget() {
       Math.max(0, 2300 - (performance.now() - mountedAt.current)));
     else void publish(0, true);
     if (!ios) return;
+    // After an over-install WidgetKit can miss the first reload while the
+    // extension is still being re-registered. One spaced follow-up (past the
+    // 5s throttle) gives it a second chance without a reload storm.
+    let lateTimer: number | undefined;
+    if (mountedAt.current && performance.now() - mountedAt.current < 2300) {
+      lateTimer = window.setTimeout(() => void publish(0, true), 8000);
+    }
     const retry = () => void publish(0, true);
     const stop = focusManager.subscribe(active => { if (active) retry(); });
     window.addEventListener('leapmore-widget-resync', retry);
@@ -214,6 +221,7 @@ export function PublishWidget() {
       ++generation;
       window.clearTimeout(timer);
       window.clearTimeout(bootTimer);
+      window.clearTimeout(lateTimer);
       stop();
       window.removeEventListener('leapmore-widget-resync', retry);
     };
