@@ -164,7 +164,10 @@ export function useSwipeBack(screen: RefObject<HTMLDivElement>, view: RefObject<
       // competing with the WAAPI slide is what makes the animation stutter.
       gateTransition(true);
       main.onfinish = () => {
-        shade?.style.removeProperty('opacity');
+        // Never clear shade's inline opacity here: .page-dim is a full-screen
+        // black overlay whose default opacity is 1. Removing opacity:0 turns
+        // the whole WebView solid black for the 2 frames until reset() removes
+        // the shade, which is exactly the flash seen at the end of a Back slide.
         probeEvent('transition-end', { expectedMs: Math.round(travel.duration || 0),
           actualMs: Math.round(performance.now() - started) });
         done();
