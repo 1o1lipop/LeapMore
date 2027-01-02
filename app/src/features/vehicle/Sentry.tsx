@@ -67,7 +67,9 @@ export function SentryControl({ compact = false }: { compact?: boolean }) {
   const [info, setInfo] = useState<HTMLButtonElement>();
   if (sentryAccessIssue(m.vehicle)) return null;
   const blocked = c.reason('sentry');
-  const status = blocked?.[0] ?? (c.keepSentry ? c.sentry ? '保持哨兵' : '保持哨兵 · 本次未开启' : c.sentry ? '仅本次开启' : '已关闭');
+  // 行驶中的原因只用于禁用滑块，不替换哨兵自身状态文案，避免常驻提醒。
+  const blockedNote = blocked && blocked[1] !== '/driving-lock' ? blocked[0] : null;
+  const status = blockedNote ?? (c.keepSentry ? c.sentry ? '保持哨兵' : '保持哨兵 · 本次未开启' : c.sentry ? '仅本次开启' : '已关闭');
   const row = <div className={compact ? 'sentry-compact' : 'sentry-row' + (blocked ? ' unavailable' : '')}>
     {!compact && <span className="control-icon"><Icon name="sentry" size={22} /></span>}
     <div className="sentry-label"><div className="sentry-compact-head"><strong>哨兵模式</strong>

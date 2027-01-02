@@ -40,6 +40,8 @@ function ControlPanel({ scope, bluetooth, close }: { scope: string; bluetooth: V
   const canEdit = canPrepare && m.canSee('control') && (m.simulated || !!m.client);
   const prepareBlock = cmd.reason('prepare');
   const scheduleBlock = cmd.reason('prepareSchedule');
+  // 行驶中的原因只用于禁用入口，不再作为常驻文案显示。
+  const scheduleNote = scheduleBlock && scheduleBlock[1] !== '/driving-lock' ? scheduleBlock[0] : null;
   const options = saved.presets.map(preset => {
     try {
       const content = m.vehicle && preparationContent(preset, m.vehicle);
@@ -108,7 +110,7 @@ function ControlPanel({ scope, bluetooth, close }: { scope: string; bluetooth: V
         <button type="button" aria-label="蓝牙钥匙" onClick={() => setPanel('key')}>
           蓝牙钥匙<Icon name="chevron" size={16} /></button>
         {m.cabin.action(361) && <button type="button" aria-label="预约备车" disabled={!!scheduleBlock} onClick={() => showSchedules(true)}>
-          预约备车<small>{scheduleBlock?.[0] ?? (count == null ? '' : count ? count + ' 条已开启' : '未开启')}</small><Icon name="chevron" size={16} /></button>}
+          预约备车<small>{scheduleNote ?? (count == null ? '' : count ? count + ' 条已开启' : '未开启')}</small><Icon name="chevron" size={16} /></button>}
         {m.cabin.action(120) && <button type="button" disabled={!!cmd.reason('find')} onClick={cmd.find}>
           鸣笛寻车<Icon name="chevron" size={16} /></button>}
       </div>
@@ -120,7 +122,7 @@ function ControlPanel({ scope, bluetooth, close }: { scope: string; bluetooth: V
     <BluetoothKeyCard key={String(bluetooth.keyLive)} bluetooth={bluetooth} scope={scope} />
     <SentryControl />
     {presets}
-    {m.cabin.action(361) && <Section className="schedule-entry"><Row icon="clock" title="预约备车" sub={scheduleBlock?.[0]} disabled={!!scheduleBlock} onClick={() => showSchedules(true)} /></Section>}
+    {m.cabin.action(361) && <Section className="schedule-entry"><Row icon="clock" title="预约备车" sub={scheduleNote ?? undefined} disabled={!!scheduleBlock} onClick={() => showSchedules(true)} /></Section>}
     {editors}
   </div>;
 }

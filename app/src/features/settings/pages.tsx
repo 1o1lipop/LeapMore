@@ -220,6 +220,11 @@ export function Mine({ showBack = true }: { showBack?: boolean }) {
       <Row list icon="map" title="地图服务" right={key ? '已配置' : '未配置'} to="/amap" keepOrigin />
       <Row list icon="cache" title="缓存管理" to="/mine/cache" keepOrigin />
     </Section>
+    {/* TEMP-TEST: 无实车时验证「行驶中」界面，测试完成后删除。 */}
+    <Section title="测试工具（临时）">
+      <Row list icon="car" title="模拟行驶中" sub={m.testDriving ? '已按行驶中显示，关闭后恢复真实车况' : '无实车时用于验证行驶中界面'}
+        right={<Switch label="模拟行驶中" checked={m.testDriving} action={() => m.setTestDriving(!m.testDriving)} />} />
+    </Section>
     <Section title="帮助与支持">
       <Row list icon="file" title="故障诊断" to="/states" keepOrigin />
       <Row list icon="shield" title="隐私与免责声明" to="/mine/privacy" keepOrigin />

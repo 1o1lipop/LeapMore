@@ -702,9 +702,16 @@ export function CommandProvider({ children, onClose }: { children: ReactNode; on
 export function useCommands() { return useContext(Context)!; }
 export function ControlNotice() {
   const { reason } = useCommands();
+  const m = useModelContext();
   const blocked = reason();
+  // TEMP-TEST: 仅在「模拟行驶中」时保留「查看原因」入口，便于无实车复测行驶限制；
+  // 正式版仍隐藏整条提醒（测试完成后删除该分支）。
+  if (blocked?.[1] === '/driving-lock') {
+    if (!m.testDriving) return null;
+    return <p className="driving-notice" role="status"><Icon name="alert" size={15} /><span>模拟行驶中（测试）</span><Link className="link" to={blocked[1]}>{blocked[2]}</Link></p>;
+  }
   // 行驶中的常驻提醒不再显示；远程操作仍由 reason() 拦截并提示，避免误触。
-  if (!blocked || blocked[1] === '/driving-lock') return null;
+  if (!blocked) return null;
   const Destination = blocked[1] === '/vehicle-access' ? ChildPageLink : Link;
   return <Hint kind="warn" icon="alert"><span>{blocked[0]}</span> <Destination className="link" to={blocked[1]}>{blocked[2]}</Destination></Hint>;
 }
